@@ -141,12 +141,12 @@ a{color:inherit;text-decoration:none}
 .nbar span{color:#a1a1a2;font-size:18px}
 .ncard{background:#1e222b;border:1px solid #2c313b;border-radius:18px;overflow:hidden;height:136px;display:flex;flex-direction:column}
 .ncard .stripe{display:none}
-.prev .fbig.large img,.prev .nbig img{width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;display:block}.prev .fbig.medium img{width:150px;height:75px}
+.prev .fbig.large img,.prev .fbig.medium img,.prev .nbig img{width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;display:block}.prev .fbig.medium img,.prev .nbig.medium img{aspect-ratio:3/1}.prev .fbig.beside img{width:calc(50% - 6px);height:auto;aspect-ratio:2/1}
 .prev .fbig,.prev .nbig,.prev .nline{max-width:393px}
 .fbig{background:#1e222b;border:1px solid #5a4716;border-radius:16px;overflow:hidden}
 .fbig.large img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
-.fbig.medium{display:flex;align-items:center;gap:12px;padding:10px}.fbig.medium img{width:150px;height:75px;border-radius:10px;object-fit:cover;flex:none}
-.fbig .ft{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.fbig.large .ft{padding:11px 14px 13px}
+.fbig.beside{display:flex;align-items:center;gap:12px;padding:10px}.fbig.beside img{border-radius:10px;object-fit:cover;flex:none}
+.fbig .ft{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.fbig.large .ft,.fbig.medium .ft{padding:11px 14px 13px}
 .fbig .ft div{flex:1;min-width:0}.fbig small{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#f5c04a}
 .fbig b{display:block;font-size:16px;margin:2px 0}.fbig i{display:block;font-style:normal;font-size:12.5px;color:#a1a1a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fbig .buy{display:inline-block;background:#87c232;color:#14181b;font-weight:700;font-size:14px;padding:8px 13px;border-radius:10px;margin-top:4px}
@@ -408,17 +408,22 @@ function pv() {
   const d = draft, el = $('pv'); if (!el) return;
   const crest = T.crest ? `<img src="${esc(T.crest)}" alt="">` : '';
   const z = sizeOf(d);
-  if (d.kind === 'fundraiser' && z !== 'small') {
+  // Ken 2026-11-29: Small = picture beside the words, Medium = a shorter
+  // picture with the words under, Large = the full picture with words under.
+  if (d.kind === 'fundraiser') {
     const img = d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : '';
-    el.innerHTML = `<div class="prev"><div class="fbig ${z}">${img}<div class="ft"><div><small>Fundraiser${d.price_label ? ' · ' + esc(d.price_label) : ''}</small><b>${esc(d.title || 'Your title')}</b>${z === 'large' && d.body ? `<i>${esc(d.body)}</i>` : ''}${z === 'medium' ? `<span class="buy">${esc(d.link_label || 'Buy tickets')}</span>` : ''}</div>${z === 'large' ? `<span class="buy">${esc(d.link_label || 'Buy tickets')}</span>` : ''}</div></div></div>`;
+    const lab = `<small>Fundraiser${d.price_label ? ' · ' + esc(d.price_label) : ''}</small>`, buy = `<span class="buy">${esc(d.link_label || 'Buy tickets')}</span>`;
+    el.innerHTML = z === 'small'
+      ? `<div class="prev"><div class="fbig beside">${img}<div class="ft"><div>${lab}<b>${esc(d.title || 'Your title')}</b>${buy}</div></div></div></div>`
+      : `<div class="prev"><div class="fbig ${z}">${img}<div class="ft"><div>${lab}<b>${esc(d.title || 'Your title')}</b>${d.body ? `<i>${esc(d.body)}</i>` : ''}</div>${buy}</div></div></div>`;
     return;
   }
-  if (d.kind === 'news' && (!d.image_url || z === 'small')) {
+  if (d.kind === 'news' && !d.image_url) {
     el.innerHTML = `<div class="prev"><div class="nline"><small>NEW · TODAY</small><b>${esc(d.title || 'Your title')}</b></div></div>`;
     return;
   }
-  if (d.kind === 'news' && z === 'large') {
-    el.innerHTML = `<div class="prev"><div class="nbig"><img src="${esc(d.image_url)}" alt=""><div><small>NEW · TODAY</small><b>${esc(d.title || 'Your title')}</b>${d.body ? `<p>${esc(d.body)}</p>` : ''}</div></div></div>`;
+  if (d.kind === 'news' && z !== 'small') {
+    el.innerHTML = `<div class="prev"><div class="nbig ${z}"><img src="${esc(d.image_url)}" alt=""><div><small>NEW · TODAY</small><b>${esc(d.title || 'Your title')}</b>${d.body ? `<p>${esc(d.body)}</p>` : ''}</div></div></div>`;
     return;
   }
   if (d.kind === 'fundraiser') {
@@ -436,11 +441,11 @@ function pv() {
 }
 // Size of the card on the app's club Home (Ken 2026-11-29). Nothing picked:
 // fundraisers Large, notices Medium; a notice with no photo is always Small.
-function sizeOf(d) { return d.card_size || (d.kind === 'fundraiser' ? 'large' : 'medium'); }
+function sizeOf(d) { return d.card_size || (d.kind === 'fundraiser' ? 'large' : 'small'); }
 function sizeHint(d) {
   const z = sizeOf(d);
-  if (d.kind === 'news' && !d.image_url) return 'With no photo a notice is always a slim line. Add a photo for Medium or Large.';
-  return z === 'small' ? 'A slim row with a small picture.' : z === 'medium' ? 'A bigger picture beside the words.' : 'The full-width picture with the words under it.';
+  if (d.kind === 'news' && !d.image_url) return 'With no photo a notice is always a slim line. Add a photo to pick a size.';
+  return z === 'small' ? 'The picture beside the words.' : z === 'medium' ? 'A shorter, wide picture with the words under it.' : 'The full picture with the words under it.';
 }
 function pushHint() {
   const d = draft; if (!d.push) return 'Off. It still pops up when people open the app.';

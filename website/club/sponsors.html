@@ -303,7 +303,7 @@ function editSheet(id) {
    <div class="ck"><label id="f_home_l"><input type="checkbox" id="f_home" ${s.on_home ? 'checked' : ''}>Home</label><label><input type="checkbox" id="f_events" ${s.on_events ? 'checked' : ''}>Event screens</label><label><input type="checkbox" id="f_live" ${s.on_live ? 'checked' : ''}>Live scores</label></div>
    <div id="f_size_w"><label class="fl">Size on Home</label>
    <div class="ck">${[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([v, l]) => `<label><input type="radio" name="f_size" value="${v}" ${(s.home_size || 'large') === v ? 'checked' : ''}>${l}</label>`).join('')}</div>
-   <small style="color:var(--muted);display:block;margin:-6px 0 10px">Small is a slim row with the logo, Medium puts a bigger logo beside the name, Large shows the logo full width. Event screens and live scores always use the slim card.</small></div>
+   <small style="color:var(--muted);display:block;margin:-6px 0 10px">Small puts the logo beside the name, Medium shows a shorter, wide logo panel with the name under it, Large shows the full logo panel with the name under it. Event screens and live scores always use the slim card.</small></div>
    <div class="two"><div><label class="fl">From (optional)</label><input id="f_from" type="date" value="${esc(s.starts_on || '')}"></div><div><label class="fl">Until (optional)</label><input id="f_to" type="date" value="${esc(s.ends_on || '')}"></div></div>
    <label class="fl">Status</label><select id="f_status">
     <option value="draft" ${s.status === 'draft' ? 'selected' : ''}>Draft: only club officers see it in the app, not counted</option>

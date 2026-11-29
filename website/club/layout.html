@@ -115,8 +115,9 @@ a{color:inherit;text-decoration:none}
 .cd{background:#1e222b;border:1px solid #2c313b;border-radius:16px;overflow:hidden;margin-bottom:10px}
 .cd.f{border-color:#5a4716}
 .L .im{aspect-ratio:2/1;background:#fff;display:flex;align-items:center;justify-content:center}.L .im img{width:100%;height:100%;object-fit:cover}.L .im.logo img{width:80%;height:80%;object-fit:contain}
+.L.medium .im,.nL.medium img{aspect-ratio:3/1}
 .L .t{padding:10px 13px 12px;display:flex;align-items:center;gap:10px}.L .t div{flex:1;min-width:0}.L .t b{display:block;font-size:15.5px;margin-top:2px}.L .t i{display:block;font-style:normal;font-size:12.5px;color:#a1a1a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.M{display:flex;gap:12px;padding:10px;align-items:center}.M .im{width:140px;height:70px;border-radius:10px;overflow:hidden;flex:none;background:#fff}.M .im img{width:100%;height:100%;object-fit:cover}.M .im.logo img{object-fit:contain;padding:4px}
+.M{display:flex;gap:12px;padding:10px;align-items:center}.M .im{flex:1;min-width:0;aspect-ratio:2/1;border-radius:10px;overflow:hidden;background:#fff}.M>div{flex:1;min-width:0}.M .im img{width:100%;height:100%;object-fit:cover}.M .im.logo img{object-fit:contain;padding:4px}
 .M div b{display:block;font-size:15px;margin:2px 0 4px}
 .S{display:flex;gap:12px;padding:12px;align-items:center}.S .im{width:96px;height:48px;border-radius:9px;overflow:hidden;flex:none;background:#fff}.S .im img{width:100%;height:100%;object-fit:cover}.S .im.logo img{object-fit:contain;padding:3px}.S div{flex:1;min-width:0}.S b{display:block;font-size:14.5px}
 .bt{display:inline-block;background:#87c232;color:#14181b;font-weight:700;font-size:13.5px;padding:7px 12px;border-radius:10px;white-space:nowrap}
@@ -306,22 +307,22 @@ async function reset() {
 }
 // ── Preview (each item at its own size) ───────────────────────────
 function pic(url, logo, cls) { return `<div class="im ${logo ? 'logo' : ''} ${cls || ''}">${url ? `<img src="${esc(url)}" alt="">` : ''}</div>`; }
+// Ken 2026-11-29: Small = picture beside the words, Medium = a shorter (3:1)
+// picture with the words under it, Large = the full 2:1 picture, words under.
 function partner(s) {
   const z = s.home_size || 'large', lab = '<span class="lbl">Club partner</span>';
-  if (z === 'large') return `<div class="cd L">${pic(s.logo_url, true)}<div class="t"><div>${lab}<b>${esc(s.name)}</b><i>${esc(s.tagline || '')}</i></div><span class="chev">›</span></div></div>`;
-  if (z === 'medium') return `<div class="cd M">${pic(s.logo_url, true)}<div>${lab}<b>${esc(s.name)}</b><i style="font-style:normal;font-size:12.5px;color:#a1a1a2">${esc(s.tagline || '')}</i></div></div>`;
-  return `<div class="cd S">${pic(s.logo_url, true)}<div>${lab}<b>${esc(s.name)}</b></div><span class="chev">›</span></div>`;
+  if (z === 'small') return `<div class="cd M">${pic(s.logo_url, true)}<div>${lab}<b>${esc(s.name)}</b><i style="font-style:normal;font-size:12.5px;color:#a1a1a2">${esc(s.tagline || '')}</i></div></div>`;
+  return `<div class="cd L ${z}">${pic(s.logo_url, true)}<div class="t"><div>${lab}<b>${esc(s.name)}</b><i>${esc(s.tagline || '')}</i></div><span class="chev">›</span></div></div>`;
 }
 function fund(m) {
   const z = m.card_size || 'large', lab = `<span class="lbl gold">Fundraiser${m.price_label ? ' · ' + esc(m.price_label) : ''}</span>`, bt = `<span class="bt">${esc(m.link_label || 'Buy tickets')}</span>`;
-  if (z === 'large') return `<div class="cd f L">${pic(m.image_url)}<div class="t"><div>${lab}<b>${esc(m.title)}</b><i>${esc(m.body || '')}</i></div>${bt}</div></div>`;
-  if (z === 'medium') return `<div class="cd f M">${pic(m.image_url)}<div>${lab}<b>${esc(m.title)}</b>${bt}</div></div>`;
-  return `<div class="cd f S">${pic(m.image_url)}<div><b>${esc(m.title)}</b><span class="gold" style="font-size:12.5px;font-weight:600">Fundraiser</span></div>${bt}</div>`;
+  if (z === 'small') return `<div class="cd f M">${pic(m.image_url)}<div>${lab}<b>${esc(m.title)}</b>${bt}</div></div>`;
+  return `<div class="cd f L ${z}">${pic(m.image_url)}<div class="t"><div>${lab}<b>${esc(m.title)}</b><i>${esc(m.body || '')}</i></div>${bt}</div></div>`;
 }
 function notice(m) {
-  const z = !m.image_url ? 'small' : (m.card_size || 'medium'), k = '<small>' + esc(new Date(m.starts_at).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()) + '</small>';
-  if (z === 'large') return `<div class="nL"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
-  if (z === 'medium') return `<div class="nM"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
+  const z = !m.image_url ? 'slim' : (m.card_size || 'small'), k = '<small>' + esc(new Date(m.starts_at).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()) + '</small>';
+  if (z === 'large' || z === 'medium') return `<div class="nL ${z}"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
+  if (z === 'small') return `<div class="nM"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
   return `<div class="nS">${k}<b>${esc(m.title)}</b></div>`;
 }
 function phone() {
