@@ -374,6 +374,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
       for (final c in (_followerOnly ? _followed : _myClubs)) c.clubId
     ];
     v3LoadNewsletters(ids);
+    v3LoadHomeLayouts(ids);
     try {
       final posts = await ClubSocialPost.load(ids);
       if (mounted) setState(() => _social = posts);
@@ -714,7 +715,10 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
                     // menu pill's height in its bottom padding.
                     child: Builder(
                       builder: (c) => _onClubScreen
-                          ? _clubHome(MediaQuery.paddingOf(c).bottom)
+                          ? ValueListenableBuilder<int>(
+                              valueListenable: V3HomeLayouts.notifier,
+                              builder: (_, __, ___) =>
+                                  _clubHome(MediaQuery.paddingOf(c).bottom))
                           : _timeline(MediaQuery.paddingOf(c).bottom),
                     ),
                   ),
@@ -837,26 +841,30 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
           V3Track.event('club_home_pill', {'tab': v ? 'results' : 'fixtures'});
           setState(() => _clubShowResults = v);
         },
-        topCards: [
-          // Fundraisers straight under the club partner (Ken 2026-11-28),
-          // big, and a tap shows the details first (Ken 2026-11-29).
-          if (_msgs.fundraisers.where(_mine).isNotEmpty)
-            V3FundraiserRow(
-                items: _msgs.fundraisers.where(_mine).toList(),
-                size: V3CardSize.large,
-                onTap: (m) =>
-                    showFundraiserSheet(context, m, () => _openFundraiser(m))),
-          // This week's An Tarbh Times once approved (Ken 2026-11-29).
-          V3NewsletterSlot(
-              key: ValueKey('nl-slot-$_clubOnScreen'), clubId: _clubOnScreen),
-          // Important messages stay here until they end (Ken, 2026-11-26).
+        important: [
+          // Important messages stay at the top until they end (Ken,
+          // 2026-11-26 / 2026-11-29).
           for (final m in _msgs.pinned.where(_mine))
             Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 4),
               child: V3PinnedImportant(m, key: ValueKey('pinned-${m.id}')),
             ),
+        ],
+        sections: {
+          // Each fundraiser at its own size (large unless picked), and a
+          // tap shows the details first (Ken 2026-11-29).
+          if (_msgs.fundraisers.where(_mine).isNotEmpty)
+            'fundraisers': V3FundraiserRow(
+                items: _msgs.fundraisers.where(_mine).toList(),
+                size: V3CardSize.large,
+                perItem: true,
+                onTap: (m) =>
+                    showFundraiserSheet(context, m, () => _openFundraiser(m))),
+          // This week's An Tarbh Times once approved (Ken 2026-11-29).
+          'newsletter': V3NewsletterSlot(
+              key: ValueKey('nl-slot-$_clubOnScreen'), clubId: _clubOnScreen),
           if (_msgs.news.where(_mine).isNotEmpty)
-            Padding(
+            'notices': Padding(
               padding: const EdgeInsets.only(top: 6, bottom: 2),
               child: V3NewsCards(
                   news: _msgs.news.where(_mine).toList(),
@@ -866,9 +874,9 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
             ),
           // The club's own social posts (Ken, 2026-11-27): Club news.
           if (_socialInScope.isNotEmpty)
-            V3ClubSocialNews(
+            'socials': V3ClubSocialNews(
                 key: ValueKey('social-$_selectedClub'), posts: _socialInScope),
-        ],
+        },
       );
 
   // One club's page at a time, never mixed (Ken 2026-11-28).

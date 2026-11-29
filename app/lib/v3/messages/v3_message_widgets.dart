@@ -550,11 +550,17 @@ class _V3NewsCardsState extends State<V3NewsCards> {
               padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
               // A notice without a photo is one slim line; with a photo it
               // keeps the tile (Ken, 2026-11-27).
-              child: news[i].imageUrl.isEmpty
-                  ? _NoticeLine(news[i], onTap: _tap(news[i]))
-                  : SizedBox(
-                      height: 132,
-                      child: _NewsCard(news[i], onTap: _tap(news[i]))),
+              // Each notice at the size picked in ClubSmart (Ken
+              // 2026-11-29); without a photo it is always the slim line.
+              child: switch (news[i].imageUrl.isEmpty
+                  ? V3CardSize.small
+                  : v3SizeOf(news[i].cardSize, V3CardSize.medium)) {
+                V3CardSize.small => _NoticeLine(news[i], onTap: _tap(news[i])),
+                V3CardSize.medium => SizedBox(
+                    height: 132,
+                    child: _NewsCard(news[i], onTap: _tap(news[i]))),
+                V3CardSize.large => _NoticeBig(news[i], onTap: _tap(news[i])),
+              },
             )
         else
           SizedBox(
@@ -655,6 +661,76 @@ class _NoticeLine extends StatelessWidget {
                 ),
               ],
             ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A Large notice: the full-width 2:1 photo, the title and two lines
+/// (Ken 2026-11-29).
+class _NoticeBig extends StatelessWidget {
+  const _NoticeBig(this.m, {required this.onTap});
+  final AppMessage m;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final when = _when(m.startsAt).toUpperCase();
+    final kicker = [if (!m.seen) 'NEW', if (when.isNotEmpty) when].join(' · ');
+    return Material(
+      color: V3.card,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          foregroundDecoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: V3.line),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AspectRatio(
+                aspectRatio: 2,
+                child: Image.network(m.imageUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) =>
+                        const ColoredBox(color: V3.card2)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 13),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (kicker.isNotEmpty)
+                      Text(kicker,
+                          maxLines: 1,
+                          style: V3.inter(10.5,
+                              weight: FontWeight.w700,
+                              color: m.seen ? V3.muted : V3.green,
+                              letterSpacing: 1.0)),
+                    const SizedBox(height: 2),
+                    Text(m.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: V3.inter(16.5,
+                            weight: FontWeight.w700, height: 1.25)),
+                    if (m.body.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(m.body,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: V3.inter(13.5,
+                              color: V3.text.withValues(alpha: 0.75),
+                              height: 1.4)),
+                    ],
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -778,11 +854,19 @@ class V3FundraiserRow extends StatefulWidget {
       {super.key,
       required this.items,
       required this.onTap,
-      this.size = V3CardSize.small});
+      this.size = V3CardSize.small,
+      this.perItem = false});
   final List<AppMessage> items;
 
-  /// Club Home shows them bigger (Ken 2026-11-29).
+  /// The size when a fundraiser has none of its own (Ken 2026-11-29: each
+  /// is picked in ClubSmart; the club Home default is large).
   final V3CardSize size;
+
+  /// Club Home: each fundraiser at its own size; elsewhere all at [size].
+  final bool perItem;
+
+  V3CardSize sizeOf(AppMessage m) =>
+      perItem ? v3SizeOf(m.cardSize, size) : size;
   final void Function(AppMessage) onTap;
 
   @override
@@ -823,13 +907,49 @@ class _V3FundraiserRowState extends State<V3FundraiserRow> {
     final items = widget.items;
     if (items.isEmpty) return const SizedBox.shrink();
     if (_page >= items.length) _page = 0;
+    Widget card(AppMessage m) {
+      final z = widget.sizeOf(m);
+      return z == V3CardSize.small
+          ? _FundraiserTile(m, onTap: () => widget.onTap(m))
+          : V3PictureCard(
+              size: z,
+              imageUrl: m.imageUrl,
+              logo: false,
+              label: m.priceLabel.isEmpty
+                  ? 'Fundraiser'
+                  : 'Fundraiser · ${m.priceLabel}',
+              labelColour: V3.amberText,
+              title: m.title,
+              subtitle: m.body,
+              button: m.linkLabel.isEmpty ? 'Buy tickets' : m.linkLabel,
+              borderColour: V3.amberLine,
+              onTap: () => widget.onTap(m));
+    }
+
+    // Different sizes can't share one swipe row: one under another.
+    final sizes = {for (final m in items) widget.sizeOf(m)};
+    if (sizes.length > 1) {
+      return Padding(
+        padding: const EdgeInsets.only(top: 10),
+        child: Column(children: [
+          for (var i = 0; i < items.length; i++)
+            Padding(
+              padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
+              child: widget.sizeOf(items[i]) == V3CardSize.small
+                  ? SizedBox(height: 74, child: card(items[i]))
+                  : card(items[i]),
+            ),
+        ]),
+      );
+    }
+    final one = sizes.first;
     return Padding(
       padding: const EdgeInsets.only(top: 10),
       child: Column(
         children: [
           LayoutBuilder(
               builder: (_, box) => SizedBox(
-                    height: v3FundraiserHeight(widget.size, box.maxWidth),
+                    height: v3FundraiserHeight(one, box.maxWidth),
                     child: Listener(
                       onPointerDown: (_) => _pausedUntil =
                           DateTime.now().add(const Duration(seconds: 10)),
@@ -837,24 +957,7 @@ class _V3FundraiserRowState extends State<V3FundraiserRow> {
                         controller: _pc,
                         itemCount: items.length,
                         onPageChanged: (i) => setState(() => _page = i),
-                        itemBuilder: (_, i) => widget.size == V3CardSize.small
-                            ? _FundraiserTile(items[i],
-                                onTap: () => widget.onTap(items[i]))
-                            : V3PictureCard(
-                                size: widget.size,
-                                imageUrl: items[i].imageUrl,
-                                logo: false,
-                                label: items[i].priceLabel.isEmpty
-                                    ? 'Fundraiser'
-                                    : 'Fundraiser · ${items[i].priceLabel}',
-                                labelColour: V3.amberText,
-                                title: items[i].title,
-                                subtitle: items[i].body,
-                                button: items[i].linkLabel.isEmpty
-                                    ? 'Buy tickets'
-                                    : items[i].linkLabel,
-                                borderColour: V3.amberLine,
-                                onTap: () => widget.onTap(items[i])),
+                        itemBuilder: (_, i) => card(items[i]),
                       ),
                     ),
                   )),

@@ -46,6 +46,7 @@ class AppMessage {
     this.teamNames = const [],
     this.imageUrl = '',
     this.priceLabel = '',
+    this.cardSize = '',
     this.tapCount = 0,
     this.push = false,
     this.pushSentAt,
@@ -89,6 +90,7 @@ class AppMessage {
         ],
         imageUrl: _s(j['image_url']),
         priceLabel: _s(j['price_label']),
+        cardSize: _s(j['card_size']),
         tapCount: _int(j['tap_count']),
         push: j['push'] == true,
         pushSentAt: _date(j['push_sent_at']),
@@ -130,6 +132,10 @@ class AppMessage {
   /// Fundraiser only: the price line ("€10 a line"), and how many people
   /// tapped its button (sender's list).
   final String priceLabel;
+
+  /// Size on club Home picked in ClubSmart Messages (Ken 2026-11-29):
+  /// 'small', 'medium', 'large' or '' for the default.
+  final String cardSize;
   final int tapCount;
 
   /// Important only (sender's list): a push goes when it starts showing;
@@ -323,8 +329,8 @@ class MessagesApi {
   /// (for the confirm sheet before an Important push).
   Future<PushReach> countPushDetail(
       int? clubId, List<int> teamIds, MessageAudience a) async {
-    final r = await SupaFlow.client
-        .rpc('count_app_message_push_detail', params: {
+    final r =
+        await SupaFlow.client.rpc('count_app_message_push_detail', params: {
       'p_club_id': clubId,
       'p_team_ids': teamIds,
       'p_audience': a.name,

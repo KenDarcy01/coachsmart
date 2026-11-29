@@ -87,7 +87,8 @@ class V3ClubHome extends StatelessWidget {
     required this.onOpenMatch,
     required this.onOpenMatches,
     this.onJoinTeam,
-    this.topCards = const [],
+    this.important = const [],
+    this.sections = const {},
     this.results,
     this.showResults = false,
     this.onShowResults,
@@ -98,8 +99,13 @@ class V3ClubHome extends StatelessWidget {
   final bool showResults;
   final ValueChanged<bool>? onShowResults;
 
-  /// Club news cards and fundraisers, built by Home as for everyone.
-  final List<Widget> topCards;
+  /// Pinned important messages: always at the top.
+  final List<Widget> important;
+
+  /// Built by Home: 'fundraisers', 'newsletter', 'notices', 'socials'. The
+  /// club partner and the matches are built here; the club's Home layout
+  /// (ClubSmart, Ken 2026-11-29) sets the order and switches sections off.
+  final Map<String, Widget> sections;
 
   final List<FollowedClub> clubs;
 
@@ -160,44 +166,25 @@ class V3ClubHome extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(12, 4, 12, 24 + bottomInset),
           sliver: SliverList(
             delegate: SliverChildListDelegate([
-              // Club partner first (Ken 2026-11-28).
-              if (sponsor != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 6, bottom: 6),
-                  child: V3SponsorCard(
-                      key: ValueKey('club-sponsor-${sponsor.id}'),
-                      sponsor: sponsor,
-                      size: V3CardSize.large,
-                      place: V3SponsorPlace.home),
-                ),
-              ...topCards,
-              if (d == null)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 40),
-                  child: Center(
-                      child: SizedBox(
-                          width: 22,
-                          height: 22,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2.5, color: V3.green))),
-                )
-              else ...[
-                if (live.isNotEmpty) ...[
-                  _section('Live now', 'All matches', onOpenMatches),
-                  for (final m in live) _liveCard(m),
-                ],
-                _section(
-                    showResults ? 'Recent results' : 'Coming up',
-                    showResults || upcoming.isEmpty ? null : 'See all',
-                    onOpenMatches),
-                if (onShowResults != null) _pill(),
-                if (showResults)
-                  ..._resultsList()
-                else if (upcoming.isEmpty)
-                  _emptyCard('No club matches in the next two weeks.')
-                else
-                  _upcomingCard(upcoming.take(upcomingOnHome).toList()),
-              ],
+              ...important,
+              for (final (key, on) in V3HomeLayouts.forClub(_sel))
+                if (on)
+                  ...switch (key) {
+                    'partner' => [
+                        if (sponsor != null)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6, bottom: 6),
+                            child: V3SponsorCard(
+                                key: ValueKey('club-sponsor-${sponsor.id}'),
+                                sponsor: sponsor,
+                                size: v3SizeOf(
+                                    sponsor.homeSize, V3CardSize.large),
+                                place: V3SponsorPlace.home),
+                          ),
+                      ],
+                    'matches' => _matches(d, live, upcoming),
+                    _ => [if (sections[key] case final w?) w],
+                  },
               if (onJoinTeam != null) ...[
                 const SizedBox(height: 14),
                 _joinCard(),
@@ -208,6 +195,38 @@ class V3ClubHome extends StatelessWidget {
       ],
     );
   }
+
+  List<Widget> _matches(LiveMatchesData? d, List<LiveMatchRow> live,
+          List<LiveMatchRow> upcoming) =>
+      [
+        if (d == null)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 40),
+            child: Center(
+                child: SizedBox(
+                    width: 22,
+                    height: 22,
+                    child: CircularProgressIndicator(
+                        strokeWidth: 2.5, color: V3.green))),
+          )
+        else ...[
+          if (live.isNotEmpty) ...[
+            _section('Live now', 'All matches', onOpenMatches),
+            for (final m in live) _liveCard(m),
+          ],
+          _section(
+              showResults ? 'Recent results' : 'Coming up',
+              showResults || upcoming.isEmpty ? null : 'See all',
+              onOpenMatches),
+          if (onShowResults != null) _pill(),
+          if (showResults)
+            ..._resultsList()
+          else if (upcoming.isEmpty)
+            _emptyCard('No club matches in the next two weeks.')
+          else
+            _upcomingCard(upcoming.take(upcomingOnHome).toList()),
+        ],
+      ];
 
   Widget _header() {
     if (clubs.isNotEmpty) {

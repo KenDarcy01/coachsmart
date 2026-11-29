@@ -29,6 +29,7 @@ class V3Sponsor {
         logoUrl = '${j['logo_url'] ?? ''}',
         cardColour = _colour('${j['card_colour'] ?? ''}'),
         live = j['status'] == 'live',
+        homeSize = '${j['home_size'] ?? ''}',
         onHome = j['on_home'] != false,
         onEvents = j['on_events'] != false,
         onLive = j['on_live'] != false;
@@ -40,6 +41,10 @@ class V3Sponsor {
   final String name, tagline, linkUrl, logoUrl;
   final Color? cardColour;
   final bool live, onHome, onEvents, onLive;
+
+  /// Size on club Home picked on the ClubSmart Partners page (Ken
+  /// 2026-11-29); '' = large.
+  final String homeSize;
 
   bool showsOn(V3SponsorPlace p) => switch (p) {
         V3SponsorPlace.home => onHome && teamId == null,

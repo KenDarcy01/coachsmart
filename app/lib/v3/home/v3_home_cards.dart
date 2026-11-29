@@ -18,6 +18,14 @@ import '../v3_theme.dart';
 
 enum V3CardSize { small, medium, large }
 
+/// A size saved in ClubSmart ('small' / 'medium' / 'large'), else [fallback].
+V3CardSize v3SizeOf(String s, V3CardSize fallback) => switch (s) {
+      'small' => V3CardSize.small,
+      'medium' => V3CardSize.medium,
+      'large' => V3CardSize.large,
+      _ => fallback,
+    };
+
 /// The picture of a card: a photo fills its 2:1 box; a logo sits whole on
 /// white with room around it.
 Widget v3CardImage(String url,
@@ -537,3 +545,60 @@ class V3NewsletterSlot extends StatelessWidget {
 /// Fire and forget, for Home's refresh.
 void v3LoadNewsletters(List<int> clubIds) =>
     unawaited(V3Newsletters.load(clubIds));
+
+// ---- Home layout -----------------------------------------------------------
+
+/// The order of a club's Home sections, set on the ClubSmart Home layout
+/// page (Ken 2026-11-29). Important messages always stay at the top.
+class V3HomeLayouts {
+  V3HomeLayouts._();
+  static final notifier = ValueNotifier<int>(0);
+  static Map<int, List<(String, bool)>> _byClub = const {};
+
+  static const defaultOrder = <(String, bool)>[
+    ('partner', true),
+    ('fundraisers', true),
+    ('newsletter', true),
+    ('notices', true),
+    ('socials', true),
+    ('matches', true),
+  ];
+
+  static List<(String, bool)> forClub(int clubId) {
+    final saved = _byClub[clubId];
+    if (saved == null) return defaultOrder;
+    // A section added to the app later goes on the end, on.
+    return [
+      ...saved,
+      for (final d in defaultOrder)
+        if (!saved.any((e) => e.$1 == d.$1)) d
+    ];
+  }
+
+  static Future<void> load(List<int> clubIds) async {
+    if (clubIds.isEmpty) return;
+    try {
+      final r = await SupaFlow.client
+          .rpc('get_club_home_layouts', params: {'p_club_ids': clubIds});
+      final m = <int, List<(String, bool)>>{};
+      for (final j in (r is List ? r : const [])) {
+        if (j is! Map || j['sections'] is! List) continue;
+        final id = j['club_id'] is num
+            ? (j['club_id'] as num).toInt()
+            : int.tryParse('${j['club_id']}') ?? 0;
+        m[id] = [
+          for (final e in j['sections'] as List)
+            if (e is Map && e['key'] is String)
+              (e['key'] as String, e['on'] != false)
+        ];
+      }
+      _byClub = m;
+      notifier.value++;
+    } catch (_) {
+      // The default order is fine.
+    }
+  }
+}
+
+void v3LoadHomeLayouts(List<int> clubIds) =>
+    unawaited(V3HomeLayouts.load(clubIds));
