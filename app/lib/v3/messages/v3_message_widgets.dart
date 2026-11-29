@@ -689,9 +689,7 @@ class _NewsCard extends StatelessWidget {
           ),
           child: Column(
             children: [
-              // A white line on every card (Ken, 2026-11-27: club colours
-              // didn't work; the crest shows the club).
-              Container(height: 4, color: Colors.white),
+              // No coloured or white line on top (Ken 2026-11-29).
               Expanded(
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
