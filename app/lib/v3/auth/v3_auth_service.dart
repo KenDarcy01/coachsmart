@@ -13,6 +13,42 @@ const kResetPasswordUrl = 'https://my.coachsmart.app/updatePassword';
 class V3AuthService {
   static GoTrueClient get _auth => SupaFlow.client.auth;
 
+  // The account just created, kept in memory (never stored) so Check your
+  // email can sign in by itself once the link is tapped (Ken 2026-11-29).
+  static String? _newEmail;
+  static String? _newPassword;
+
+  static void rememberNewAccount(String email, String password) {
+    _newEmail = email.trim().toLowerCase();
+    _newPassword = password;
+  }
+
+  static bool holdsNewAccount(String email) =>
+      _newPassword != null && _newEmail == email.trim().toLowerCase();
+
+  static void forgetNewAccount() {
+    _newEmail = null;
+    _newPassword = null;
+  }
+
+  /// Tries to sign in the account just created. Returns true once signed
+  /// in; false while the email is still unconfirmed or nothing is held.
+  static Future<bool> trySignInNewAccount(String email) async {
+    final pw = _newPassword;
+    if (pw == null || _newEmail != email.trim().toLowerCase()) return false;
+    try {
+      await _auth.signInWithPassword(email: email.trim(), password: pw);
+    } catch (_) {
+      return false;
+    }
+    forgetNewAccount();
+    V3Track.event('login', {'method': 'email_auto'});
+    final meta = _auth.currentUser?.userMetadata ?? const {};
+    await ensureProfile(
+        '${meta['first_name'] ?? ''}', '${meta['last_name'] ?? ''}');
+    return true;
+  }
+
   /// Returns null on success, else a message. [notConfirmed] is set when the
   /// account exists but the email was never confirmed.
   static Future<String?> signIn(String email, String password,
@@ -26,6 +62,7 @@ class V3AuthService {
       final meta = res.user?.userMetadata ?? const {};
       await ensureProfile(
           '${meta['first_name'] ?? ''}', '${meta['last_name'] ?? ''}');
+      forgetNewAccount();
       return null;
     } on AuthException catch (e) {
       final m = e.message.toLowerCase();

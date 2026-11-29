@@ -310,9 +310,12 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     } catch (_) {}
     if (!mounted) return;
     // No team: onboarding, unless the user follows a club (2026-11-26).
+    // Onboarding replaces Home (go, not push): when it finishes it goes to
+    // a fresh Home that loads again. Pushed over this one, it came back to
+    // a Home still showing its spinner (first sign-in hang, 2026-11-29).
     final onTeam = data != null && data.userOnboarded == true;
     if (data == null || (!onTeam && followed.isEmpty)) {
-      context.pushNamed(OnBoardingWidget.routeName);
+      context.goNamed(OnBoardingWidget.routeName);
       return;
     }
     var homeClubs = const <FollowedClub>[];

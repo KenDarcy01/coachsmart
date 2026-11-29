@@ -85,15 +85,22 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
         FFRoute(
           name: '_initialize',
           path: '/',
-          builder: (context, _) =>
-              appStateNotifier.loggedIn ? V3HomePage() : V3SignInPage(),
+          // Every page is nested under '/', so this page sits under all of
+          // them. Build Home here only when '/' itself is open; otherwise a
+          // hidden second Home loaded everything twice (2026-11-29).
+          builder: (context, params) => params.state.uri.path != '/'
+              ? const ColoredBox(color: Color(0xFF14181B))
+              : appStateNotifier.loggedIn
+                  ? V3HomePage()
+                  : V3SignInPage(),
           routes: [
             // v3 sign-in screens replace the FlutterFlow Auth_Page and
             // ForgotPassword pages on the same routes (2026-11-09).
             FFRoute(
               name: V3SignInPage.routeName,
               path: V3SignInPage.routePath,
-              builder: (context, params) => V3SignInPage(),
+              builder: (context, params) => V3SignInPage(
+                  email: params.getParam('email', ParamType.String) ?? ''),
             ),
             FFRoute(
               name: V3CreateAccountPage.routeName,
