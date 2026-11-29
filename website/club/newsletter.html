@@ -424,10 +424,11 @@ function renderPreview() {
     <div class="pv"><iframe id="pvFrame" title="Preview"></iframe></div>
     ${iss.status !== 'approved' ? '<div class="chk w">Not published yet. Check it over, then approve to publish it and get the share link.</div>' : ''}
     ${iss.status === 'approved' ? `<div class="chk">✓ Approved ${esc(nice(iss.approved_at))} · <a href="${esc(iss.pdf_url)}" target="_blank" rel="noopener">open the PDF</a></div>
-      <div class="row2"><b>Share link</b><button class="lk" data-a="copy">Copy link</button></div>` : ''}
+      <div class="row2"><b>Share link</b><button class="lk" data-a="copy">Copy link</button></div>
+      <button class="add" style="margin-top:16px" data-a="reopen">Unpublish to make changes</button>` : ''}
   </div>
   <div class="bar"><div class="in"><button class="btn" data-a="backissue">Back to stories</button>
-    ${iss.status !== 'approved' ? '<button class="btn grn" data-a="approve">Approve and publish</button>' : '<button class="btn" data-a="reopen">Make changes</button>'}</div></div>`;
+    ${iss.status !== 'approved' ? '<button class="btn grn" data-a="approve">Approve and publish</button>' : '<button class="btn pri" data-a="copy">Copy share link</button>'}</div></div>`;
   const fr = $('pvFrame');
   fr.srcdoc = window.renderPaper(I, { width: 420, page: '#f6f1e6', live: true });
   fr.onload = () => { const h = () => { try { fr.style.height = fr.contentDocument.documentElement.scrollHeight + 'px'; } catch (_) { } }; h(); setTimeout(h, 400); setTimeout(h, 1500); };
@@ -579,7 +580,8 @@ document.addEventListener('click', async e => {
     const d = await pressing(async () => { const pdf = await buildPdf(); return api({ action: 'approve', issue_id: I.issue.issue_id, pdf }); });
     if (d) { I = d; view = 'preview'; render(); toast('Published! Copy the share link to send it out.'); } return;
   }
-  if (a === 'reopen') { const d = await busy('Opening for changes…', () => api({ action: 'reopen', issue_id: I.issue.issue_id })); if (d) { I = d; view = 'issue'; render(); } return; }
+  if (a === 'reopen') {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Tap again to unpublish (the share link stops working until you publish again)'; return; } const d = await busy('Opening for changes…', () => api({ action: 'reopen', issue_id: I.issue.issue_id })); if (d) { I = d; view = 'issue'; render(); } return; }
   if (a === 'copy') {
     const u = shareUrl(I.issue);
     try { await navigator.clipboard.writeText(u); toast('Link copied'); } catch (_) { toast(u); }
