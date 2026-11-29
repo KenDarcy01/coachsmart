@@ -199,7 +199,7 @@ class V3SponsorCard extends StatefulWidget {
     required this.place,
     this.eventId,
     this.teamId,
-    this.size = V3CardSize.small,
+    this.size = V3CardSize.slim,
   });
 
   /// Club Home shows it bigger (Ken 2026-11-29); elsewhere the slim row.
@@ -287,7 +287,7 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
   Widget build(BuildContext context) {
     final s = widget.sponsor;
     final bg = s.cardColour ?? V3.card;
-    if (widget.size != V3CardSize.small) {
+    if (widget.size != V3CardSize.slim) {
       return V3PictureCard(
         size: widget.size,
         imageUrl: s.logoUrl,

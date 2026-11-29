@@ -553,12 +553,14 @@ class _V3NewsCardsState extends State<V3NewsCards> {
               // Each notice at the size picked in ClubSmart (Ken
               // 2026-11-29); without a photo it is always the slim line.
               child: switch (news[i].imageUrl.isEmpty
-                  ? V3CardSize.small
-                  : v3SizeOf(news[i].cardSize, V3CardSize.medium)) {
-                V3CardSize.small => _NoticeLine(news[i], onTap: _tap(news[i])),
-                V3CardSize.medium => SizedBox(
+                  ? V3CardSize.slim
+                  : v3SizeOf(news[i].cardSize, V3CardSize.small)) {
+                V3CardSize.slim => _NoticeLine(news[i], onTap: _tap(news[i])),
+                V3CardSize.small => SizedBox(
                     height: 132,
                     child: _NewsCard(news[i], onTap: _tap(news[i]))),
+                V3CardSize.medium =>
+                  _NoticeBig(news[i], ratio: 3, onTap: _tap(news[i])),
                 V3CardSize.large => _NoticeBig(news[i], onTap: _tap(news[i])),
               },
             )
@@ -671,8 +673,11 @@ class _NoticeLine extends StatelessWidget {
 /// A Large notice: the full-width 2:1 photo, the title and two lines
 /// (Ken 2026-11-29).
 class _NoticeBig extends StatelessWidget {
-  const _NoticeBig(this.m, {required this.onTap});
+  const _NoticeBig(this.m, {required this.onTap, this.ratio = 2});
   final AppMessage m;
+
+  /// 2 for Large, 3 (a shorter picture) for Medium.
+  final double ratio;
   final VoidCallback onTap;
 
   @override
@@ -694,7 +699,7 @@ class _NoticeBig extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AspectRatio(
-                aspectRatio: 2,
+                aspectRatio: ratio,
                 child: Image.network(m.imageUrl,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>
@@ -854,7 +859,7 @@ class V3FundraiserRow extends StatefulWidget {
       {super.key,
       required this.items,
       required this.onTap,
-      this.size = V3CardSize.small,
+      this.size = V3CardSize.slim,
       this.perItem = false});
   final List<AppMessage> items;
 
@@ -909,7 +914,7 @@ class _V3FundraiserRowState extends State<V3FundraiserRow> {
     if (_page >= items.length) _page = 0;
     Widget card(AppMessage m) {
       final z = widget.sizeOf(m);
-      return z == V3CardSize.small
+      return z == V3CardSize.slim
           ? _FundraiserTile(m, onTap: () => widget.onTap(m))
           : V3PictureCard(
               size: z,
@@ -935,7 +940,7 @@ class _V3FundraiserRowState extends State<V3FundraiserRow> {
           for (var i = 0; i < items.length; i++)
             Padding(
               padding: EdgeInsets.only(top: i == 0 ? 0 : 10),
-              child: widget.sizeOf(items[i]) == V3CardSize.small
+              child: widget.sizeOf(items[i]) == V3CardSize.slim
                   ? SizedBox(height: 74, child: card(items[i]))
                   : card(items[i]),
             ),

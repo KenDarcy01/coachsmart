@@ -16,7 +16,11 @@ import '../messages/v3_messages_models.dart';
 import '../tracking/v3_track.dart';
 import '../v3_theme.dart';
 
-enum V3CardSize { small, medium, large }
+/// Ken 2026-11-29: Small = picture beside the words, Medium = a shorter
+/// (3:1) picture with the words under it, Large = the full 2:1 picture with
+/// the words under it. Slim is the old one-line row, kept for event screens,
+/// live scores and the Events tab.
+enum V3CardSize { slim, small, medium, large }
 
 /// A size saved in ClubSmart ('small' / 'medium' / 'large'), else [fallback].
 V3CardSize v3SizeOf(String s, V3CardSize fallback) => switch (s) {
@@ -107,31 +111,33 @@ class V3PictureCard extends StatelessWidget {
         _label(),
         const SizedBox(height: 3),
         Text(title,
-            maxLines: size == V3CardSize.large ? 1 : 2,
+            maxLines: size != V3CardSize.small || button != null ? 1 : 2,
             overflow: TextOverflow.ellipsis,
-            style: V3.inter(size == V3CardSize.large ? 16.5 : 15,
+            style: V3.inter(size == V3CardSize.small ? 15 : 16.5,
                 weight: FontWeight.w700, height: 1.25)),
-        if (subtitle.isNotEmpty && size == V3CardSize.large) ...[
+        if (subtitle.isNotEmpty &&
+            (size != V3CardSize.small || button == null)) ...[
           const SizedBox(height: 2),
           Text(subtitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: V3.inter(12.5, color: V3.text.withValues(alpha: 0.72))),
         ],
-        if (size == V3CardSize.medium && button != null) ...[
+        if (size == V3CardSize.small && button != null) ...[
           const SizedBox(height: 8),
           _trailing(),
         ],
       ],
     );
-    final Widget body = size == V3CardSize.large
+    final Widget body = size != V3CardSize.small
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
               if (hasImage)
                 AspectRatio(
-                    aspectRatio: 2, child: v3CardImage(imageUrl, logo: logo)),
+                    aspectRatio: size == V3CardSize.large ? 2 : 3,
+                    child: v3CardImage(imageUrl, logo: logo)),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 11, 12, 13),
                 child: Row(children: [
@@ -145,11 +151,13 @@ class V3PictureCard extends StatelessWidget {
         : Padding(
             padding: const EdgeInsets.all(10),
             child: Row(children: [
+              // Half the card for the picture (Ken 2026-11-29: a fixed
+              // 150px left half the row empty on wide screens).
               if (hasImage) ...[
-                SizedBox(
-                    width: 150,
-                    height: 75,
-                    child: v3CardImage(imageUrl, logo: logo, radius: 10)),
+                Expanded(
+                    child: AspectRatio(
+                        aspectRatio: 2,
+                        child: v3CardImage(imageUrl, logo: logo, radius: 10))),
                 const SizedBox(width: 12),
               ],
               Expanded(child: words),
@@ -181,8 +189,10 @@ class V3PictureCard extends StatelessWidget {
 /// Height a fundraiser card of [size] takes at [width] (the swipe row
 /// needs a fixed height).
 double v3FundraiserHeight(V3CardSize size, double width) => switch (size) {
-      V3CardSize.small => 74,
-      V3CardSize.medium => 97,
+      V3CardSize.slim => 74,
+      // Half-width 2:1 picture plus 10px padding and the border.
+      V3CardSize.small => ((width - 32) / 4 + 22).clamp(104.0, 400.0),
+      V3CardSize.medium => width / 3 + 74,
       V3CardSize.large => width / 2 + 74,
     };
 
