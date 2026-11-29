@@ -4,26 +4,32 @@ import FirebaseCore
 import FirebaseMessaging
 
 @main
-@objc class AppDelegate: FlutterAppDelegate {
+@objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    // Crash fix (2026-11-29, iPhone on iOS 27.2.1 crashed 0.1 s after every
-    // launch with 1018): Apple can hand back the APNs token before Dart has
-    // run Firebase.initializeApp(), and Messaging.messaging() with no
-    // Firebase app traps. Set Firebase up natively first; firebase_core
-    // reuses this default app when Dart initialises it.
+    // Set Firebase up natively first (2026-11-29) so an APNs token that
+    // arrives before Dart's Firebase.initializeApp() is safe to hand over;
+    // firebase_core reuses this default app.
     if FirebaseApp.app() == nil {
       FirebaseApp.configure()
     }
-    GeneratedPluginRegistrant.register(with: self)
     // v3 push (2026-11-22): v3 iPhone builds never got an APNs token, so
     // Firebase could not make a push token ("No APNs token from Apple.").
     // Ask Apple for the device token here ourselves instead of relying on the
     // plugin's launch hook (Flutter 3.47 builds run with a scene delegate).
     application.registerForRemoteNotifications()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
+  }
+
+  // UIScene lifecycle (2026-11-29): iOS 27 stops any app at launch that has
+  // not adopted scenes (Ken's iPhone crashed 0.1 s after opening 1018 with
+  // _UIApplicationEvaluateRuntimeIssueForNoSceneLifecycleAdoption).
+  // Info.plist now names FlutterSceneDelegate, which creates the engine, and
+  // plugins are registered here once that engine exists.
+  func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
+    GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
   }
 
   // Hand Apple's device token straight to Firebase Messaging (the Firebase
