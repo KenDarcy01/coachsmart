@@ -301,6 +301,9 @@ function editSheet(id) {
    <small id="f_team_note" style="color:var(--muted);display:block;margin:-4px 0 8px">A team sponsor shows on that team's events and live scores, in place of the club sponsor, never on Home.</small>
    <label class="fl">Show on</label>
    <div class="ck"><label id="f_home_l"><input type="checkbox" id="f_home" ${s.on_home ? 'checked' : ''}>Home</label><label><input type="checkbox" id="f_events" ${s.on_events ? 'checked' : ''}>Event screens</label><label><input type="checkbox" id="f_live" ${s.on_live ? 'checked' : ''}>Live scores</label></div>
+   <div id="f_size_w"><label class="fl">Size on Home</label>
+   <div class="ck">${[['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']].map(([v, l]) => `<label><input type="radio" name="f_size" value="${v}" ${(s.home_size || 'large') === v ? 'checked' : ''}>${l}</label>`).join('')}</div>
+   <small style="color:var(--muted);display:block;margin:-6px 0 10px">Small is a slim row with the logo, Medium puts a bigger logo beside the name, Large shows the logo full width. Event screens and live scores always use the slim card.</small></div>
    <div class="two"><div><label class="fl">From (optional)</label><input id="f_from" type="date" value="${esc(s.starts_on || '')}"></div><div><label class="fl">Until (optional)</label><input id="f_to" type="date" value="${esc(s.ends_on || '')}"></div></div>
    <label class="fl">Status</label><select id="f_status">
     <option value="draft" ${s.status === 'draft' ? 'selected' : ''}>Draft: only club officers see it in the app, not counted</option>
@@ -314,6 +317,7 @@ function teamPicked() {
   $('f_home').disabled = team; if (team) $('f_home').checked = false;
   $('f_home_l').style.opacity = team ? .45 : 1;
   $('f_team_note').style.display = team ? 'block' : 'none';
+  $('f_size_w').style.display = team ? 'none' : 'block';
 }
 // Landscape logos only (Ken, 2026-11-26): the app's logo tile is wide, so a
 // square or tall logo shows tiny. Warn, but still allow it.
@@ -329,7 +333,8 @@ function fileB64(f) { return new Promise((ok, no) => { const r = new FileReader(
 async function saveSponsor(id) {
   const colour = document.querySelector('input[name="f_col"]:checked').value === 'pick' ? $('f_colour').value : null;
   const sponsor = { sponsor_id: id || null, team_id: Number($('f_team').value) || null, name: $('f_name').value, tagline: $('f_tag').value, link_url: $('f_link').value, card_colour: colour,
-    on_home: $('f_home').checked, on_events: $('f_events').checked, on_live: $('f_live').checked, starts_on: $('f_from').value, ends_on: $('f_to').value, status: $('f_status').value };
+    on_home: $('f_home').checked, on_events: $('f_events').checked, on_live: $('f_live').checked, starts_on: $('f_from').value, ends_on: $('f_to').value, status: $('f_status').value,
+    home_size: (document.querySelector('input[name="f_size"]:checked') || {}).value || null };
   const f = $('f_logo').files[0];
   if (f && f.size > 2e6) return toast('The logo must be under 2 MB.');
   document.body.classList.add('busy');

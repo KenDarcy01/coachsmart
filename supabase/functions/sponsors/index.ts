@@ -151,6 +151,8 @@ async function save(sb: any, clubId: number, s: any, uid: string) {
     team_id: teamId,
     name, tagline: clip(s.tagline, 60), link_url: link, card_colour: colour,
     status: STATUSES.includes(s.status) ? s.status : "draft",
+    // Size of the card on v3 club Home (Ken 2026-11-29); null = Large.
+    home_size: ["small", "medium", "large"].includes(s.home_size) ? s.home_size : null,
     on_home: !teamId && s.on_home !== false, on_events: s.on_events !== false, on_live: s.on_live !== false,
     starts_on: date(s.starts_on), ends_on: date(s.ends_on), updated_at: new Date().toISOString(),
   };

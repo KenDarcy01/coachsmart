@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Home layout</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="/club/home-pill.js"></script>
+<script src="/club/shell.js"></script>
+<!--
+  Home layout (Ken 2026-11-29, thread "Make Home partner and fundraiser images
+  bigger"): coachsmart.app/club/layout.html?club=ID. Officers with the
+  "Messages" tick (and SuperUsers) set the order of the sections on the club's
+  v3 Home and switch sections off. Each card's size is set on the item itself
+  (Partners and Messages pages). Important messages always stay at the top.
+  Data: get_club_home_layouts / set_club_home_layout; the preview reads
+  get_my_sponsors, get_sent_app_messages and get_club_newsletters.
+-->
+<style>
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-500-normal.woff2) format('woff2');font-weight:500;font-display:swap}
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-600-normal.woff2) format('woff2');font-weight:600;font-display:swap}
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{--club:#1a1d23;--band:#1a1d23;--onband:#fff;--tint:#1a1d2314;--bg:#f3f4f7;--card:#fff;--text:#1a1d23;--muted:#667080;--line:#e6e8ec;--good:#2f9e44;--bad:#d9363e;--money:#8a5a00;--moneybg:#fdf6e3}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--text);font-family:DM,system-ui,sans-serif;font-size:16px;-webkit-font-smoothing:antialiased;min-height:100vh}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit;text-decoration:none}
+.band{background:var(--band);color:var(--onband);padding:14px 16px;padding-top:max(14px,env(safe-area-inset-top));position:sticky;top:0;z-index:3}
+.top{display:flex;align-items:center;gap:12px;max-width:812px;margin:0 auto}
+.back{font-size:26px;line-height:1;padding:0 6px 2px 0;background:none;border:0;color:var(--onband);cursor:pointer;opacity:.9}
+.crest{width:44px;height:44px;background:#fff;border-radius:50%;padding:3px;object-fit:contain;flex:none}
+.band h1{font-size:19px;font-weight:700;line-height:1.15}.band .sub{font-size:13px;opacity:.88;margin-top:2px}
+.wrap{padding:6px 24px 48px;max-width:860px;margin:0 auto}
+.card{background:var(--card);border-radius:18px;padding:20px 22px;margin-bottom:12px;box-shadow:0 1px 3px #0000000f}
+.h2{font-size:14.5px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.07em;margin:26px 6px 12px}
+.h2:first-child{margin-top:4px}
+.intro{color:var(--muted);font-size:16.5px;line-height:1.45;margin:0 4px 12px}
+.btn{display:block;width:100%;background:var(--club);color:#fff;border:0;border-radius:12px;padding:15px;font-weight:600;font-size:16.5px;text-align:center;cursor:pointer}
+.btn:disabled{opacity:.6}
+.btn.ghost{background:#fff;color:var(--bad);border:1.5px solid var(--bad);margin-top:10px}
+.person{display:flex;gap:12px;align-items:flex-start;cursor:pointer}
+.av{width:48px;height:48px;border-radius:50%;background:var(--tint);color:var(--club);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;font-size:16px}
+.av.p{background:#f1f2f5;color:#8a919c}
+.pname{font-weight:700;font-size:18px}.ptitle{color:var(--muted);font-size:15.5px;margin-top:1px}
+.pchev{margin-left:auto;color:#b4b9c2;font-size:20px;align-self:center}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.c{font-size:13.5px;font-weight:600;padding:5px 11px;border-radius:999px;background:#eef0f4;color:#3b4250;white-space:nowrap}
+.c.m{background:var(--moneybg);color:var(--money)}
+.c.k{background:var(--tint);color:var(--club)}
+.pend{font-size:11.5px;font-weight:700;color:#8a5a00;background:#fdf1cf;padding:2px 8px;border-radius:999px;margin-left:6px;vertical-align:2px;white-space:nowrap}
+.acts{display:flex;gap:8px;margin-top:10px}
+.sm{background:#fff;border:1.5px solid var(--line);border-radius:999px;padding:8px 16px;font-size:14.5px;font-weight:600;cursor:pointer}
+.log{font-size:15px;color:var(--muted);line-height:1.5}
+.log div{padding:7px 0;border-top:1px solid var(--line)}.log div:first-child{border:0;padding-top:0}
+.log b{color:var(--text);font-weight:600}
+.empty{color:var(--muted);font-size:16px;padding:4px 0}
+/* edit */
+.presets{display:flex;gap:6px;flex-wrap:wrap}
+.pre{font-size:14.5px;font-weight:600;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;color:#3b4250;cursor:pointer}
+.pre.on{border-color:var(--club);background:var(--tint);color:var(--club)}
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.row:first-child{border-top:0;padding-top:2px}
+.row>div{flex:1}.rn{font-weight:600;font-size:17px}.rd{color:var(--muted);font-size:14.5px;line-height:1.35;margin-top:2px}
+.row.off{cursor:default;opacity:.6}
+.tog{width:46px;height:28px;border-radius:999px;background:#d5d9e0;position:relative;flex:none;transition:background .15s}
+.tog::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:left .15s}
+.tog.on{background:var(--good)}.tog.on::after{left:21px}
+.moneybox{background:var(--moneybg);border-radius:14px;padding:14px;margin-bottom:10px}
+.moneybox .row{border-color:#f0e4c4}
+.note{display:flex;gap:8px;font-size:14px;color:var(--money);line-height:1.4;margin-bottom:6px}
+.kid{display:flex;gap:8px;font-size:14px;color:#9a3412;background:#fff4ed;border-radius:8px;padding:8px 10px;margin:2px 0 6px;line-height:1.4}
+.field{margin-bottom:12px}.field label{display:block;font-size:14.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+.field input,.field select{width:100%;border:1.5px solid var(--line);border-radius:10px;padding:11px 12px;background:#fff;font-size:16px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.msg{font-size:14px;color:var(--bad);min-height:20px;margin:8px 2px 0}.msg.ok{color:var(--good)}
+.state{padding:70px 30px;text-align:center;color:var(--muted);font-size:16px;line-height:1.5}
+.link{background:none;border:0;color:var(--muted);cursor:pointer;margin-top:12px;font-size:14px;text-decoration:underline}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#1a1d23;color:#fff;padding:10px 16px;border-radius:999px;font-size:14px;font-weight:600;z-index:9;display:none}
+.toast.on{display:block}
+/* sign in */
+.login{display:none;align-items:center;justify-content:center;padding:20px;min-height:100vh}
+.login.on{display:flex}
+.lbox{background:var(--card);border-radius:18px;padding:28px;width:100%;max-width:380px;box-shadow:0 4px 24px #0001}
+.lbox .icrest{display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 12px}
+.lbox h2{font-size:22px;margin-bottom:6px;text-align:center}.lbox p{color:var(--muted);font-size:14px;margin-bottom:18px;text-align:center}
+.lbox input{width:100%;background:#fff;border:1px solid #d6d9df;border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:16px}
+.lbox .link{display:block;margin:12px auto 0}
+
+.tt2{display:flex;align-items:flex-end;gap:16px;margin:22px 0 18px;flex-wrap:wrap}.tt2 h1{font-size:26px}.tt2 p{color:var(--muted);font-size:15px;margin-top:4px}
+.tt2 .sv{margin-left:auto;display:flex;gap:8px;align-items:center}.tt2 small{color:var(--muted);font-size:14px}
+.b{border:1px solid #d6d9de;background:#fff;border-radius:10px;padding:9px 15px;font-size:15px;font-weight:600;cursor:pointer}.b.go{background:var(--club);border-color:var(--club);color:#fff}.b:disabled{opacity:.5;cursor:default}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 400px;gap:28px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:10px}
+.it{background:#fff;border-radius:16px;padding:14px 16px;display:flex;align-items:center;gap:14px;box-shadow:0 1px 3px #0000000f;border:1.5px solid transparent;cursor:grab;user-select:none}
+.it.drag{border-color:var(--club);opacity:.7}.it.over{border-top:3px solid var(--club)}
+.it.off .tx,.it.off .ic{opacity:.5}
+.grip{color:#b4b9c2;font-size:18px;width:14px;line-height:.6;text-align:center}
+.num{width:26px;height:26px;border-radius:50%;background:#f1f2f5;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none;color:var(--muted)}
+.ic{width:42px;height:42px;border-radius:11px;background:var(--tint);display:flex;align-items:center;justify-content:center;flex:none}
+.ic svg{width:22px;height:22px;stroke:var(--club);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tx{flex:1;min-width:0}.tx b{font-weight:600;display:block}.tx small{display:block;color:var(--muted);font-size:14px;margin-top:2px}
+.mv{display:flex;flex-direction:column;gap:3px}.mv button{width:30px;height:22px;border-radius:6px;background:#f1f2f5;border:0;font-size:11px;color:var(--muted);cursor:pointer}.mv button:disabled{opacity:.35;cursor:default}
+.tog{cursor:pointer}
+.fixed{background:#fff7e6;color:#7a5200;border-radius:12px;padding:11px 14px;font-size:14px;margin-bottom:10px}
+.note2{font-size:14px;color:var(--muted);margin-top:14px;line-height:1.5}
+.pv h3{font-size:15px;color:var(--muted);font-weight:600;margin-bottom:10px;text-align:center}
+.phone{width:380px;max-width:100%;margin:0 auto;background:#14181b;border-radius:34px;padding:14px 12px 24px;border:8px solid #22262d;color:#f1f4f8;min-height:600px}
+.hd{display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 14px}.hd img{width:42px;height:42px;object-fit:contain;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.hd b{font-size:21px;display:block}.hd span{font-size:13px;color:#a1a1a2}
+.lbl{display:block;font-size:10px;font-weight:700;letter-spacing:1.2px;color:#87c232;text-transform:uppercase}.gold{color:#f5c04a}
+.cd{background:#1e222b;border:1px solid #2c313b;border-radius:16px;overflow:hidden;margin-bottom:10px}
+.cd.f{border-color:#5a4716}
+.L .im{aspect-ratio:2/1;background:#fff;display:flex;align-items:center;justify-content:center}.L .im img{width:100%;height:100%;object-fit:cover}.L .im.logo img{width:80%;height:80%;object-fit:contain}
+.L .t{padding:10px 13px 12px;display:flex;align-items:center;gap:10px}.L .t div{flex:1;min-width:0}.L .t b{display:block;font-size:15.5px;margin-top:2px}.L .t i{display:block;font-style:normal;font-size:12.5px;color:#a1a1a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.M{display:flex;gap:12px;padding:10px;align-items:center}.M .im{width:140px;height:70px;border-radius:10px;overflow:hidden;flex:none;background:#fff}.M .im img{width:100%;height:100%;object-fit:cover}.M .im.logo img{object-fit:contain;padding:4px}
+.M div b{display:block;font-size:15px;margin:2px 0 4px}
+.S{display:flex;gap:12px;padding:12px;align-items:center}.S .im{width:96px;height:48px;border-radius:9px;overflow:hidden;flex:none;background:#fff}.S .im img{width:100%;height:100%;object-fit:cover}.S .im.logo img{object-fit:contain;padding:3px}.S div{flex:1;min-width:0}.S b{display:block;font-size:14.5px}
+.bt{display:inline-block;background:#87c232;color:#14181b;font-weight:700;font-size:13.5px;padding:7px 12px;border-radius:10px;white-space:nowrap}
+.chev{color:#87c232;font-size:20px}
+.sec{display:flex;justify-content:space-between;align-items:center;margin:14px 4px 7px}.sec b{font-size:18px}.sec a{color:#87c232;font-weight:600;font-size:14px}
+.nS{background:#1e222b;border:1px solid #2c313b;border-left:4px solid #fff;border-radius:14px;padding:9px 13px;margin-bottom:8px}.nS small,.nM small,.nL small{font-size:10.5px;font-weight:700;letter-spacing:1px;color:#a1a1a2}.nS b{display:block;font-size:15px;margin-top:2px}
+.nM{display:flex;background:#1e222b;border:1px solid #2c313b;border-radius:16px;overflow:hidden;margin-bottom:8px;height:120px}.nM img{width:104px;object-fit:cover;flex:none}.nM div{padding:10px 12px}.nM b{display:block;font-size:15.5px;margin-top:2px;line-height:1.25}
+.nL{background:#1e222b;border:1px solid #2c313b;border-radius:16px;overflow:hidden;margin-bottom:8px}.nL img{width:100%;aspect-ratio:2/1;object-fit:cover;display:block}.nL div{padding:10px 13px 12px}.nL b{display:block;font-size:16px;margin-top:2px}
+.paper{background:#f6f1e6;color:#1a1a1a;border-radius:16px;overflow:hidden;margin-bottom:10px}.paper .mast{text-align:center;padding:9px 12px 6px;border-bottom:2px solid #1a1a1a;margin:0 12px}.paper h4{font-family:'Grenze Gotisch',serif;font-size:28px;line-height:1}
+.paper .mast small{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:#6a6355;margin-top:3px}.paper .ph{aspect-ratio:2/1;margin:10px 12px 0;border-radius:6px;overflow:hidden}.paper .ph img{width:100%;height:100%;object-fit:cover}
+.paper .hl{padding:8px 12px 10px;font-weight:700;font-size:17px}
+.ph0{border:1.5px dashed #3a3f4a;border-radius:14px;padding:14px;color:#8a8f99;font-size:13.5px;text-align:center;margin-bottom:10px}
+.imp{background:#3a2f12;color:#f5c55a;border-radius:12px;padding:9px 12px;font-size:13px;font-weight:600;margin-bottom:10px}
+</style>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&display=swap">
+</head>
+<body>
+<div id="app"><div class="state">Loading…</div></div>
+<div class="toast" id="toast"></div>
+<div class="login" id="login">
+  <form class="lbox" id="loginForm">
+    <img class="icrest" id="lcrest" alt="" hidden>
+    <h2 id="ltitle">Home layout</h2>
+    <p>Sign in with your CoachSmart email and password.</p>
+    <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn" id="goBtn" type="submit">Sign in</button>
+    <div class="msg" id="loginMsg"></div>
+    <button class="link" id="forgot" type="button">Forgot password?</button>
+  </form>
+</div>
+
+<script>
+const SUPABASE_URL      = 'https://gyfporsbdftvtakdvukt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const clubId = Number(new URLSearchParams(location.search).get('club')) || null;
+let T = null, L = null, saved = null, dirty = false, P = { sponsor: null, funds: [], news: [], nl: null, imp: [] };
+const KEYS = ['partner', 'fundraisers', 'newsletter', 'notices', 'socials', 'matches'];
+const NAME = { partner: 'Club partner', fundraisers: 'Fundraisers', newsletter: 'Newsletter', notices: 'Club notices', socials: 'From our socials', matches: 'Matches' };
+const ICON = {
+  partner: '<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>',
+  fundraisers: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/>',
+  newsletter: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M8 8h5M8 12h5M8 16h3"/>',
+  notices: '<path d="M3 11l15-6v14L3 13z"/><path d="M7 13v5a2 2 0 0 0 4 0v-3.5"/>',
+  socials: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/>',
+  matches: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8M12 8v8"/>'
+};
+const DEF = KEYS.map(k => ({ key: k, on: true }));
+function lum(hex) {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex || ''); if (!m) return null;
+  const n = parseInt(m[1], 16), c = [n >> 16, (n >> 8) & 255, n & 255].map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); });
+  return .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+}
+function brand(c) {
+  if (!c) return;
+  const p = c.primary_colour, s = c.secondary_colour;
+  const okText = h => { const l = lum(h); return l != null && l < .45; };
+  const accent = okText(p) ? p : okText(s) ? s : '#1a1d23';
+  const band = lum(p) != null && lum(p) < .85 ? p : (lum(s) != null && lum(s) < .85 ? s : accent);
+  const r = document.documentElement.style;
+  r.setProperty('--club', accent); r.setProperty('--band', band);
+  r.setProperty('--onband', lum(band) > .5 ? '#14181b' : '#fff');
+  r.setProperty('--tint', accent + '17');
+  document.title = c.club_name + ' · Home layout';
+  if (c.crest) ['icon', 'apple-touch-icon'].forEach(rel => {
+    let l = document.querySelector(`link[rel="${rel}"]`);
+    if (!l) { l = document.createElement('link'); l.rel = rel; document.head.appendChild(l); }
+    l.href = c.crest;
+  });
+}
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 2200); }
+
+// ── Sign in ───────────────────────────────────────────────────────
+function showLogin(msg, ok) {
+  $('app').innerHTML = '';
+  $('login').classList.add('on');
+  $('loginMsg').textContent = msg || ''; $('loginMsg').classList.toggle('ok', !!ok);
+  $('goBtn').disabled = false; $('goBtn').textContent = 'Sign in';
+  sb.rpc('club_brand', { p_club: clubId }).then(({ data }) => {
+    if (!data) return; brand(data);
+    $('ltitle').textContent = data.club_name + ' Home layout';
+    if (data.crest) { $('lcrest').src = data.crest; $('lcrest').hidden = false; }
+  }, () => {});
+}
+$('loginForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  $('goBtn').disabled = true; $('goBtn').textContent = 'Signing in…'; $('loginMsg').textContent = '';
+  const { error } = await sb.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+  if (error) return showLogin(error.message === 'Invalid login credentials' ? 'That email and password don’t match.' : error.message);
+  $('password').value = ''; $('login').classList.remove('on'); load();
+});
+$('forgot').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  if (!email) return showLogin('Type your email first, then tap Forgot password.');
+  const { error } = await sb.auth.resetPasswordForEmail(email);
+  showLogin(error ? error.message : 'Check your email for a link to reset your password.', !error);
+});
+function state(msg) {
+  $('app').innerHTML = `<div class="state">${esc(msg)}<br><a class="link" href="/club/?club=${clubId}">Back to club home</a></div>`;
+}
+
+// ── Data ──────────────────────────────────────────────────────────
+function full(list) {
+  const out = (list || []).filter(e => KEYS.includes(e.key)).map(e => ({ key: e.key, on: e.on !== false }));
+  KEYS.forEach(k => { if (!out.some(e => e.key === k)) out.push({ key: k, on: true }); });
+  return out;
+}
+async function load() {
+  if (!clubId) return state('Open this page from your club home.');
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return showLogin();
+  const [t, b, l, sp, sm, nl] = await Promise.all([sb.rpc('get_app_message_targets'), sb.rpc('club_brand', { p_club: clubId }),
+    sb.rpc('get_club_home_layouts', { p_club_ids: [clubId] }), sb.rpc('get_my_sponsors'), sb.rpc('get_sent_app_messages'),
+    sb.rpc('get_club_newsletters', { p_club_ids: [clubId] })]);
+  if (b.data) brand(b.data);
+  T = (t.data || []).find(c => Number(c.club_id) === clubId);
+  if (t.error || !T) return state('Only club officers with the “Messages” tick can change the club’s Home. Ask your chairperson or CoachSmart.');
+  T = { ...(b.data || {}), ...T };
+  const row = (l.data || [])[0];
+  saved = row ? full(row.sections) : null;
+  L = saved ? saved.map(e => ({ ...e })) : DEF.map(e => ({ ...e }));
+  const nowMs = Date.now();
+  const live = m => !m.ended_at && new Date(m.ends_at) > nowMs && new Date(m.starts_at) <= nowMs && Number(m.club_id) === clubId;
+  P.sponsor = ((sp.data && sp.data.sponsors) || []).find(s => Number(s.club_id) === clubId && !s.team_id && s.on_home) || null;
+  const M = (sm.data || []).filter(live);
+  P.funds = M.filter(m => m.kind === 'fundraiser');
+  P.news = M.filter(m => m.kind === 'news').sort((a, c) => new Date(c.starts_at) - new Date(a.starts_at)).slice(0, 2);
+  P.imp = M.filter(m => m.kind === 'important');
+  P.nl = (nl.data || [])[0] || null;
+  dirty = false; render();
+}
+// ── Page ──────────────────────────────────────────────────────────
+function sub(k) {
+  if (k === 'partner') return P.sponsor ? P.sponsor.name + ' · ' + sizeName(P.sponsor.home_size, 'large') : 'No club partner showing now';
+  if (k === 'fundraisers') return P.funds.length ? P.funds.map(f => f.title).join(', ') : 'None running now';
+  if (k === 'newsletter') return P.nl ? 'Edition ' + P.nl.issue_no + ' showing now' : 'Shows for 7 days after you approve an edition';
+  if (k === 'notices') return P.news.length ? P.news.length + ' showing now · newest first' : 'None showing now';
+  if (k === 'socials') return 'Photos from the club’s social media';
+  return 'Live now and coming up';
+}
+function sizeName(z, def) { const v = z || def; return v[0].toUpperCase() + v.slice(1); }
+function render() {
+  $('app').innerHTML = `<div class="wrap" style="max-width:none">
+  <div class="tt2"><div><h1>Home layout</h1><p>What members and followers see on ${esc(T.club_name)}’s Home page in the app, top to bottom. Drag to reorder.</p></div>
+   <div class="sv"><small id="svs">${dirty ? 'Not saved yet' : saved ? 'Saved' : 'Default order'}</small>
+   <button class="b" onclick="reset()" ${!saved && !dirty ? 'disabled' : ''}>Reset to default</button>
+   <button class="b go" id="saveBtn" onclick="save()" ${dirty ? '' : 'disabled'}>Save</button></div></div>
+  <div class="cols"><div>
+   <div class="fixed">Important messages always stay at the very top.</div>
+   <div class="list" id="list">${L.map((e, i) => `<div class="it ${e.on ? '' : 'off'}" draggable="true" data-i="${i}">
+     <span class="grip">⋮<br>⋮</span><span class="num">${i + 1}</span><span class="ic"><svg viewBox="0 0 24 24">${ICON[e.key]}</svg></span>
+     <div class="tx"><b>${esc(NAME[e.key])}</b><small>${esc(e.on ? sub(e.key) : 'Hidden from Home')}</small></div>
+     <div class="mv"><button onclick="mv(${i},-1)" ${i ? '' : 'disabled'} aria-label="Up">▲</button><button onclick="mv(${i},1)" ${i < L.length - 1 ? '' : 'disabled'} aria-label="Down">▼</button></div>
+     <span class="tog ${e.on ? 'on' : ''}" onclick="tg(${i})" role="switch" aria-checked="${e.on}" aria-label="Show ${esc(NAME[e.key])}"></span></div>`).join('')}</div>
+   <p class="note2">Each card's size is set on the item: Small, Medium or Large on the Partners page and on each fundraiser and notice in Messages. A section with nothing in it right now is skipped. Phones pick up a change the next time Home opens.</p>
+  </div>
+  <div class="pv"><h3>Preview</h3><div class="phone">${phone()}</div></div></div></div>`;
+  drag();
+}
+function mv(i, d) { const j = i + d; if (j < 0 || j >= L.length) return; [L[i], L[j]] = [L[j], L[i]]; dirty = true; render(); }
+function tg(i) { L[i].on = !L[i].on; dirty = true; render(); }
+function drag() {
+  let from = null;
+  document.querySelectorAll('.it').forEach(el => {
+    el.addEventListener('dragstart', e => { from = +el.dataset.i; el.classList.add('drag'); e.dataTransfer.effectAllowed = 'move'; });
+    el.addEventListener('dragend', () => el.classList.remove('drag'));
+    el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('over'); });
+    el.addEventListener('dragleave', () => el.classList.remove('over'));
+    el.addEventListener('drop', e => { e.preventDefault(); const to = +el.dataset.i; if (from == null || from === to) return render();
+      const [x] = L.splice(from, 1); L.splice(to, 0, x); dirty = true; render(); });
+  });
+}
+async function save() {
+  const b = $('saveBtn'); b.disabled = true; b.textContent = 'Saving…';
+  const { data, error } = await sb.rpc('set_club_home_layout', { p_club: clubId, p_sections: L });
+  if (error) { b.disabled = false; b.textContent = 'Save'; return toast('Couldn’t save. Please try again.'); }
+  saved = full(data); L = saved.map(e => ({ ...e })); dirty = false; render(); toast('Saved. Phones show it next time Home opens.');
+}
+async function reset() {
+  const { error } = await sb.rpc('set_club_home_layout', { p_club: clubId, p_sections: null });
+  if (error) return toast('Couldn’t reset. Please try again.');
+  saved = null; L = DEF.map(e => ({ ...e })); dirty = false; render(); toast('Back to the default order.');
+}
+// ── Preview (each item at its own size) ───────────────────────────
+function pic(url, logo, cls) { return `<div class="im ${logo ? 'logo' : ''} ${cls || ''}">${url ? `<img src="${esc(url)}" alt="">` : ''}</div>`; }
+function partner(s) {
+  const z = s.home_size || 'large', lab = '<span class="lbl">Club partner</span>';
+  if (z === 'large') return `<div class="cd L">${pic(s.logo_url, true)}<div class="t"><div>${lab}<b>${esc(s.name)}</b><i>${esc(s.tagline || '')}</i></div><span class="chev">›</span></div></div>`;
+  if (z === 'medium') return `<div class="cd M">${pic(s.logo_url, true)}<div>${lab}<b>${esc(s.name)}</b><i style="font-style:normal;font-size:12.5px;color:#a1a1a2">${esc(s.tagline || '')}</i></div></div>`;
+  return `<div class="cd S">${pic(s.logo_url, true)}<div>${lab}<b>${esc(s.name)}</b></div><span class="chev">›</span></div>`;
+}
+function fund(m) {
+  const z = m.card_size || 'large', lab = `<span class="lbl gold">Fundraiser${m.price_label ? ' · ' + esc(m.price_label) : ''}</span>`, bt = `<span class="bt">${esc(m.link_label || 'Buy tickets')}</span>`;
+  if (z === 'large') return `<div class="cd f L">${pic(m.image_url)}<div class="t"><div>${lab}<b>${esc(m.title)}</b><i>${esc(m.body || '')}</i></div>${bt}</div></div>`;
+  if (z === 'medium') return `<div class="cd f M">${pic(m.image_url)}<div>${lab}<b>${esc(m.title)}</b>${bt}</div></div>`;
+  return `<div class="cd f S">${pic(m.image_url)}<div><b>${esc(m.title)}</b><span class="gold" style="font-size:12.5px;font-weight:600">Fundraiser</span></div>${bt}</div>`;
+}
+function notice(m) {
+  const z = !m.image_url ? 'small' : (m.card_size || 'medium'), k = '<small>' + esc(new Date(m.starts_at).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }).toUpperCase()) + '</small>';
+  if (z === 'large') return `<div class="nL"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
+  if (z === 'medium') return `<div class="nM"><img src="${esc(m.image_url)}" alt=""><div>${k}<b>${esc(m.title)}</b></div></div>`;
+  return `<div class="nS">${k}<b>${esc(m.title)}</b></div>`;
+}
+function phone() {
+  const nlUrl = P.nl && P.nl.photo_path ? SUPABASE_URL + '/storage/v1/object/public/newsletter/' + P.nl.photo_path : '';
+  let h = `<div class="hd">${T.crest ? `<img src="${esc(T.crest)}" alt="">` : ''}<div><b>${esc(T.club_name)}</b><span>Good afternoon</span></div></div>`;
+  P.imp.forEach(m => h += `<div class="imp">Important · ${esc(m.title)}</div>`);
+  for (const e of L) {
+    if (!e.on) continue;
+    if (e.key === 'partner' && P.sponsor) h += partner(P.sponsor);
+    if (e.key === 'fundraisers') h += P.funds.map(fund).join('');
+    if (e.key === 'newsletter' && P.nl) h += `<div class="paper"><div class="mast"><h4>${esc(P.nl.title)}</h4><small>Edition ${esc(P.nl.issue_no)}</small></div>${nlUrl ? `<div class="ph"><img src="${esc(nlUrl)}" alt=""></div>` : ''}<div class="hl">${esc(P.nl.headline || '')}</div></div>`;
+    if (e.key === 'notices' && P.news.length) h += `<div class="sec"><b>Club notices</b><a>See all ›</a></div>` + P.news.map(notice).join('');
+    if (e.key === 'socials') h += `<div class="ph0">Photos from the club’s socials, when there are any</div>`;
+    if (e.key === 'matches') h += `<div class="sec"><b>Coming up</b><a>See all ›</a></div><div class="ph0">Live and upcoming club matches</div>`;
+  }
+  return h;
+}
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+load();
+</script>
+</body>
+</html>

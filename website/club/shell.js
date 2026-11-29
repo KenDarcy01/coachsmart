@@ -124,6 +124,7 @@ body.cs-shell .abar{margin:0!important;padding:30px 0 14px!important}
     sponsors: '<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>',
     officers: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><circle cx="17.5" cy="9" r="2.5"/><path d="M17 14a5 5 0 0 1 5 5"/>',
     spend: '<path d="M5 2h14v20l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 7h6M9 11h6"/>',
+    layout: '<rect x="3" y="3" width="18" height="5" rx="1.5"/><rect x="3" y="10" width="18" height="5" rx="1.5"/><rect x="3" y="17" width="11" height="4" rx="1.5"/>',
     lotto: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/>'
   };
   // ── Menu ──────────────────────────────────────────────────────────
@@ -134,6 +135,8 @@ body.cs-shell .abar{margin:0!important;padding:30px 0 14px!important}
     if (t.pitches) out.push(['pitches', 'Pitches', '/club/pitches.html' + q, t.pitches.unread || 0]);
     if (t.newsletter) out.push(['newsletter', t.newsletter.title || 'Newsletter', '/club/newsletter.html' + q, t.newsletter.status === 'built' ? 1 : 0]);
     if (t.messages) out.push(['messages', 'Messages', '/club/messages.html' + q, 0]);
+    // Same officers as Messages set the order of the app's club Home (Ken 2026-11-29).
+    if (t.messages) out.push(['layout', 'Home layout', '/club/layout.html' + q, 0]);
     if (t.sponsors) out.push(['sponsors', 'Partners', '/club/sponsors.html' + q, 0]);
     if (t.officers) out.push(['officers', 'Officers', '/club/officers.html' + q, 0]);
     if (t.spend) out.push(['spend', 'Spend & gear', '/club/spend.html' + q, (t.spend.claims || 0) + (t.spend.gear || 0)]);

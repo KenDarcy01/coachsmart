@@ -140,7 +140,18 @@ a{color:inherit;text-decoration:none}
 .nbar div{flex:1;min-width:0}.nbar b{display:block;font-size:14px}.nbar small{display:block;color:#a1a1a2;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .nbar span{color:#a1a1a2;font-size:18px}
 .ncard{background:#1e222b;border:1px solid #2c313b;border-radius:18px;overflow:hidden;height:136px;display:flex;flex-direction:column}
-.ncard .stripe{height:4px;flex:none;background:#fff}
+.ncard .stripe{display:none}
+.prev .fbig.large img,.prev .nbig img{width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;display:block}.prev .fbig.medium img{width:150px;height:75px}
+.prev .fbig,.prev .nbig,.prev .nline{max-width:393px}
+.fbig{background:#1e222b;border:1px solid #5a4716;border-radius:16px;overflow:hidden}
+.fbig.large img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}
+.fbig.medium{display:flex;align-items:center;gap:12px;padding:10px}.fbig.medium img{width:150px;height:75px;border-radius:10px;object-fit:cover;flex:none}
+.fbig .ft{display:flex;align-items:center;gap:10px;flex:1;min-width:0}.fbig.large .ft{padding:11px 14px 13px}
+.fbig .ft div{flex:1;min-width:0}.fbig small{display:block;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#f5c04a}
+.fbig b{display:block;font-size:16px;margin:2px 0}.fbig i{display:block;font-style:normal;font-size:12.5px;color:#a1a1a2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fbig .buy{display:inline-block;background:#87c232;color:#14181b;font-weight:700;font-size:14px;padding:8px 13px;border-radius:10px;margin-top:4px}
+.nline{background:#1e222b;border:1px solid #2c313b;border-left:4px solid #fff;border-radius:14px;padding:9px 13px}.nline small{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#87c232}.nline b{display:block;font-size:15.5px;margin-top:2px}
+.nbig{background:#1e222b;border:1px solid #2c313b;border-radius:16px;overflow:hidden}.nbig img{display:block;width:100%;aspect-ratio:2/1;object-fit:cover}.nbig div{padding:10px 14px 13px}.nbig small{font-size:10.5px;font-weight:700;letter-spacing:.08em;color:#87c232}.nbig b{display:block;font-size:16.5px;margin-top:2px}.nbig p{font-size:13.5px;color:#c9ccd2;margin-top:4px;line-height:1.4}
 .ncard .nr{flex:1;display:flex;min-height:0}
 .ncard .nimg{width:104px;height:100%;object-fit:cover;flex:none;border-radius:0}
 .ncard .npan{width:104px;flex:none;background:#14181b;display:flex;align-items:center;justify-content:center}.ncard .npan img{width:64px;height:64px}
@@ -318,12 +329,12 @@ function render() {
 // ── New / edit ────────────────────────────────────────────────────
 function blank() {
   const end = new Date(); end.setDate(end.getDate() + 3);
-  return { id: null, kind: 'important', title: '', body: '', link_url: '', link_label: '', image_url: '', price_label: '', audience: 'all', team_ids: [],
+  return { id: null, kind: 'important', title: '', body: '', link_url: '', link_label: '', image_url: '', price_label: '', card_size: '', audience: 'all', team_ids: [],
     push: false, pushN: null, pushSent: null, pushCount: null, later: false, starts: localInput(new Date(Date.now() + 3600e3)), ends: localDate(end), reach: null, picking: false, q: '' };
 }
 function fromMsg(m, copy) {
   const d = blank();
-  Object.assign(d, { id: copy ? null : m.id, kind: m.kind, title: m.title, body: m.body || '', link_url: m.link_url || '', link_label: m.link_label || '', image_url: m.image_url || '', price_label: m.price_label || '',
+  Object.assign(d, { id: copy ? null : m.id, kind: m.kind, title: m.title, body: m.body || '', link_url: m.link_url || '', link_label: m.link_label || '', image_url: m.image_url || '', price_label: m.price_label || '', card_size: m.card_size || '',
     audience: m.audience || 'all', team_ids: (m.team_ids || []).map(Number) });
   if (!copy) {
     d.push = d.pushWas = !!m.push; d.pushSent = m.push_sent_at || null; d.pushCount = m.push_count;
@@ -372,6 +383,8 @@ function renderForm() {
       ${d.image_url ? `<div class="photo"><img src="${esc(d.image_url)}" alt=""><button class="sm red" onclick="setD('image_url','')">Remove</button></div>`
         : `<div class="pick up" onclick="$('fImg').click()"><span id="upTxt">Add a photo (wide, 2:1, e.g. 1200 × 600)</span><span class="mut">Choose ›</span></div>`}
       <input id="fImg" type="file" accept="image/*" hidden onchange="upload(this.files[0])"></div>
+    ${d.kind !== 'important' ? `<div class="field"><label>Size on Home</label>${seg('card_size', [['small', 'Small'], ['medium', 'Medium'], ['large', 'Large']], sizeOf(d))}
+      <div class="hint">${sizeHint(d)}</div></div>` : ''}
     <div class="field"><label>Who gets it</label>${seg('audience', [['all', 'Everyone'], ['players', 'Players &amp; parents'], ['staff', 'Coaches']], d.audience)}</div>
     <div class="field"><label>Teams</label><div class="pick" onclick="openPicker()"><span>${esc(teamsText())}</span><span class="mut">Change ›</span></div></div>
     <div class="two">
@@ -394,6 +407,20 @@ function renderForm() {
 function pv() {
   const d = draft, el = $('pv'); if (!el) return;
   const crest = T.crest ? `<img src="${esc(T.crest)}" alt="">` : '';
+  const z = sizeOf(d);
+  if (d.kind === 'fundraiser' && z !== 'small') {
+    const img = d.image_url ? `<img src="${esc(d.image_url)}" alt="">` : '';
+    el.innerHTML = `<div class="prev"><div class="fbig ${z}">${img}<div class="ft"><div><small>Fundraiser${d.price_label ? ' · ' + esc(d.price_label) : ''}</small><b>${esc(d.title || 'Your title')}</b>${z === 'large' && d.body ? `<i>${esc(d.body)}</i>` : ''}${z === 'medium' ? `<span class="buy">${esc(d.link_label || 'Buy tickets')}</span>` : ''}</div>${z === 'large' ? `<span class="buy">${esc(d.link_label || 'Buy tickets')}</span>` : ''}</div></div></div>`;
+    return;
+  }
+  if (d.kind === 'news' && (!d.image_url || z === 'small')) {
+    el.innerHTML = `<div class="prev"><div class="nline"><small>NEW · TODAY</small><b>${esc(d.title || 'Your title')}</b></div></div>`;
+    return;
+  }
+  if (d.kind === 'news' && z === 'large') {
+    el.innerHTML = `<div class="prev"><div class="nbig"><img src="${esc(d.image_url)}" alt=""><div><small>NEW · TODAY</small><b>${esc(d.title || 'Your title')}</b>${d.body ? `<p>${esc(d.body)}</p>` : ''}</div></div></div>`;
+    return;
+  }
   if (d.kind === 'fundraiser') {
     const th = d.image_url ? `<img class="th" src="${esc(d.image_url)}" alt="">` : (T.crest ? `<img class="th" style="object-fit:contain;padding:3px" src="${esc(T.crest)}" alt="">` : '<span class="th"></span>');
     el.innerHTML = `<div class="prev"><div class="frow">${th}<div><b>${esc(d.title || 'Your title')}</b><small>Fundraiser${d.price_label ? ' · ' + esc(d.price_label) : ''}</small></div><span class="buy">${esc(d.link_label || 'Buy tickets')}</span></div></div>`;
@@ -406,6 +433,14 @@ function pv() {
        ${d.image_url ? `<img class="pimg" src="${esc(d.image_url)}" alt="">` : ''}
        <div class="pin"><span class="imp">IMPORTANT</span><b class="pt">${esc(d.title || 'Your title')}</b>
        ${d.body ? `<div class="pb">${esc(d.body)}</div>` : ''}<div class="pg">Got it</div></div></div></div>`;
+}
+// Size of the card on the app's club Home (Ken 2026-11-29). Nothing picked:
+// fundraisers Large, notices Medium; a notice with no photo is always Small.
+function sizeOf(d) { return d.card_size || (d.kind === 'fundraiser' ? 'large' : 'medium'); }
+function sizeHint(d) {
+  const z = sizeOf(d);
+  if (d.kind === 'news' && !d.image_url) return 'With no photo a notice is always a slim line. Add a photo for Medium or Large.';
+  return z === 'small' ? 'A slim row with a small picture.' : z === 'medium' ? 'A bigger picture beside the words.' : 'The full-width picture with the words under it.';
 }
 function pushHint() {
   const d = draft; if (!d.push) return 'Off. It still pops up when people open the app.';
@@ -493,6 +528,7 @@ async function send() {
     p_club_id: clubId, p_team_ids: d.team_ids, p_audience: d.audience,
     p_image_url: d.image_url || '', p_price_label: d.kind === 'fundraiser' ? d.price_label.trim() : '', p_starts_at: starts ? starts.toISOString() : (d.id && d.wasLater ? new Date().toISOString() : null), p_ends_at: ends.toISOString() });
   if (error) { b.disabled = false; b.textContent = d.id ? 'Save changes' : 'Send'; return err(/after/.test(error.message) ? 'Stop showing has to be after it starts.' : 'Couldn’t send. Please try again.'); }
+  if (savedId && d.kind !== 'important') await sb.rpc('set_app_message_size', { p_id: savedId, p_size: d.card_size || null });
   let pushed = false, pushErr = false;
   if (savedId && !d.pushSent && (d.push || d.id)) {
     const pr = await sb.rpc('set_app_message_push', { p_id: savedId, p_push: d.kind === 'important' && d.push });
