@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../matches/v3_matches_models.dart';
+import '../home/v3_home_cards.dart';
 import '../sponsors/v3_sponsors.dart';
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
@@ -166,6 +167,7 @@ class V3ClubHome extends StatelessWidget {
                   child: V3SponsorCard(
                       key: ValueKey('club-sponsor-${sponsor.id}'),
                       sponsor: sponsor,
+                      size: V3CardSize.large,
                       place: V3SponsorPlace.home),
                 ),
               ...topCards,

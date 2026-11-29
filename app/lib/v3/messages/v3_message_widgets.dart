@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 
 import 'package:intl/intl.dart';
 
+import '../home/v3_home_cards.dart';
 import '../lotto/v3_lotto_link.dart';
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
@@ -775,8 +776,15 @@ class _NewsCard extends StatelessWidget {
 /// own page (Ken, 2026-11-26, app-v3/news-banner/fr-row-slim.png). Several
 /// running at once swipe sideways. Hidden when there are none.
 class V3FundraiserRow extends StatefulWidget {
-  const V3FundraiserRow({super.key, required this.items, required this.onTap});
+  const V3FundraiserRow(
+      {super.key,
+      required this.items,
+      required this.onTap,
+      this.size = V3CardSize.small});
   final List<AppMessage> items;
+
+  /// Club Home shows them bigger (Ken 2026-11-29).
+  final V3CardSize size;
   final void Function(AppMessage) onTap;
 
   @override
@@ -821,20 +829,37 @@ class _V3FundraiserRowState extends State<V3FundraiserRow> {
       padding: const EdgeInsets.only(top: 10),
       child: Column(
         children: [
-          SizedBox(
-            height: 74,
-            child: Listener(
-              onPointerDown: (_) => _pausedUntil =
-                  DateTime.now().add(const Duration(seconds: 10)),
-              child: PageView.builder(
-                controller: _pc,
-                itemCount: items.length,
-                onPageChanged: (i) => setState(() => _page = i),
-                itemBuilder: (_, i) => _FundraiserTile(items[i],
-                    onTap: () => widget.onTap(items[i])),
-              ),
-            ),
-          ),
+          LayoutBuilder(
+              builder: (_, box) => SizedBox(
+                    height: v3FundraiserHeight(widget.size, box.maxWidth),
+                    child: Listener(
+                      onPointerDown: (_) => _pausedUntil =
+                          DateTime.now().add(const Duration(seconds: 10)),
+                      child: PageView.builder(
+                        controller: _pc,
+                        itemCount: items.length,
+                        onPageChanged: (i) => setState(() => _page = i),
+                        itemBuilder: (_, i) => widget.size == V3CardSize.small
+                            ? _FundraiserTile(items[i],
+                                onTap: () => widget.onTap(items[i]))
+                            : V3PictureCard(
+                                size: widget.size,
+                                imageUrl: items[i].imageUrl,
+                                logo: false,
+                                label: items[i].priceLabel.isEmpty
+                                    ? 'Fundraiser'
+                                    : 'Fundraiser · ${items[i].priceLabel}',
+                                labelColour: V3.amberText,
+                                title: items[i].title,
+                                subtitle: items[i].body,
+                                button: items[i].linkLabel.isEmpty
+                                    ? 'Buy tickets'
+                                    : items[i].linkLabel,
+                                borderColour: V3.amberLine,
+                                onTap: () => widget.onTap(items[i])),
+                      ),
+                    ),
+                  )),
           if (items.length > 1)
             Padding(
               padding: const EdgeInsets.only(top: 7),

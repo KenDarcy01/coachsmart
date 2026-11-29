@@ -14,6 +14,7 @@ import 'package:flutter/material.dart';
 
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
+import '../home/v3_home_cards.dart';
 import '../tracking/v3_track.dart';
 import '../v3_theme.dart';
 
@@ -193,8 +194,11 @@ class V3SponsorCard extends StatefulWidget {
     required this.place,
     this.eventId,
     this.teamId,
+    this.size = V3CardSize.small,
   });
 
+  /// Club Home shows it bigger (Ken 2026-11-29); elsewhere the slim row.
+  final V3CardSize size;
   final V3Sponsor sponsor;
   final V3SponsorPlace place;
   final int? eventId, teamId;
@@ -278,6 +282,20 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
   Widget build(BuildContext context) {
     final s = widget.sponsor;
     final bg = s.cardColour ?? V3.card;
+    if (widget.size != V3CardSize.small) {
+      return V3PictureCard(
+        size: widget.size,
+        imageUrl: s.logoUrl,
+        logo: true,
+        label: _label,
+        labelColour: V3.green,
+        title: s.name,
+        subtitle: s.tagline,
+        background: bg,
+        onTap: _tap,
+        semantics: '$_label ${s.name}',
+      );
+    }
     final edge = Color.alphaBlend(Colors.white.withValues(alpha: 0.12), bg);
     return Semantics(
       button: s.linkUrl.isNotEmpty,
