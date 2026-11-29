@@ -9,7 +9,10 @@ import 'v3_auth_service.dart';
 import 'v3_auth_widgets.dart';
 
 class V3SignInPage extends StatefulWidget {
-  const V3SignInPage({super.key});
+  const V3SignInPage({super.key, this.email = ''});
+
+  /// Filled in when coming from Check your email.
+  final String email;
 
   // Same route as the v2 page so every existing redirect still lands here.
   static String routeName = 'Auth_Page';
@@ -20,7 +23,7 @@ class V3SignInPage extends StatefulWidget {
 }
 
 class _V3SignInPageState extends State<V3SignInPage> {
-  final _email = TextEditingController();
+  late final _email = TextEditingController(text: widget.email);
   final _password = TextEditingController();
   bool _show = false;
   bool _busy = false;

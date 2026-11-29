@@ -93,6 +93,7 @@ class V3Field extends StatelessWidget {
     this.onSubmitted,
     this.enabled = true,
     this.autofocus = false,
+    this.error = false,
   });
   final String label;
   final TextEditingController controller;
@@ -107,6 +108,9 @@ class V3Field extends StatelessWidget {
   final ValueChanged<String>? onSubmitted;
   final bool enabled;
   final bool autofocus;
+
+  /// Red border, e.g. a confirm password that does not match.
+  final bool error;
 
   @override
   Widget build(BuildContext context) {
@@ -139,9 +143,9 @@ class V3Field extends StatelessWidget {
             fillColor: V3.card,
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
-            enabledBorder: border(V3.line),
+            enabledBorder: border(error ? V3.redText : V3.line),
             disabledBorder: border(V3.line),
-            focusedBorder: border(V3.green),
+            focusedBorder: border(error ? V3.redText : V3.green),
             suffixIcon: trailing,
             suffixIconColor: V3.muted,
           ),

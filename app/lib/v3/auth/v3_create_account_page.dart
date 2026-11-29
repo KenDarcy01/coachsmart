@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '/flutter_flow/flutter_flow_util.dart';
 import '/index.dart';
+import '../v3_theme.dart';
 import 'v3_auth_service.dart';
 import 'v3_auth_widgets.dart';
 
@@ -22,7 +23,9 @@ class _V3CreateAccountPageState extends State<V3CreateAccountPage> {
   final _last = TextEditingController();
   final _email = TextEditingController();
   final _password = TextEditingController();
+  final _confirm = TextEditingController();
   bool _show = false;
+  bool _showConfirm = false;
   bool _busy = false;
   String? _error;
 
@@ -32,10 +35,18 @@ class _V3CreateAccountPageState extends State<V3CreateAccountPage> {
     _last.dispose();
     _email.dispose();
     _password.dispose();
+    _confirm.dispose();
     super.dispose();
   }
 
+  // Typed twice (Ken 2026-11-29): Create stays off until both boxes match.
+  bool get _mismatch =>
+      _confirm.text.isNotEmpty && _confirm.text != _password.text;
+  bool get _canCreate =>
+      _confirm.text.isNotEmpty && _confirm.text == _password.text;
+
   Future<void> _create() async {
+    if (!_canCreate) return;
     final first = _first.text.trim();
     final last = _last.text.trim();
     final email = _email.text.trim();
@@ -73,6 +84,8 @@ class _V3CreateAccountPageState extends State<V3CreateAccountPage> {
       return;
     }
     setState(() => _busy = false);
+    // Held in memory only, so Check your email can sign in by itself.
+    V3AuthService.rememberNewAccount(email, _password.text);
     context.pushNamed(V3VerifyPage.routeName, queryParameters: {
       'email': email,
       'first': first,
@@ -122,18 +135,43 @@ class _V3CreateAccountPageState extends State<V3CreateAccountPage> {
               controller: _password,
               obscure: !_show,
               autofillHints: const [AutofillHints.newPassword],
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               onChanged: (_) => setState(() {}),
-              onSubmitted: (_) => _create(),
               trailing: V3EyeButton(
                   shown: _show, onTap: () => setState(() => _show = !_show)),
             ),
           ]),
         ),
         V3PasswordRuleChips(_password.text),
+        V3Field(
+          label: 'Confirm password',
+          controller: _confirm,
+          obscure: !_showConfirm,
+          error: _mismatch,
+          autofillHints: const [AutofillHints.newPassword],
+          textInputAction: TextInputAction.done,
+          onChanged: (_) => setState(() {}),
+          onSubmitted: (_) => _create(),
+          trailing: V3EyeButton(
+              shown: _showConfirm,
+              onTap: () => setState(() => _showConfirm = !_showConfirm)),
+        ),
+        if (_mismatch)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: Row(children: [
+              const Icon(Icons.close_rounded, size: 18, color: V3.redText),
+              const SizedBox(width: 6),
+              Text("Passwords don't match",
+                  style:
+                      V3.inter(15, color: V3.redText, weight: FontWeight.w500)),
+            ]),
+          ),
         V3ErrorText(_error),
         V3PrimaryButton(
-            label: 'Create account', onPressed: _create, busy: _busy),
+            label: 'Create account',
+            onPressed: _canCreate ? _create : null,
+            busy: _busy),
         const V3LegalLine(lead: 'By creating an account'),
         const SizedBox(height: 10),
         V3SwitchLine(
