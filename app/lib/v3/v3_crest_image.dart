@@ -27,9 +27,9 @@ class V3CrestImage extends StatelessWidget {
   }
 
   // Ken 2026-11-28: white edge that follows the crest's own shape,
-  // about 4% of its size (1px on a 22px chip crest, 2px on a 48px header).
+  // thin: about 3% of its size, 1.5px at most (Ken 2026-11-29: too thick).
   Widget _outlined(String u, Widget empty) {
-    final w = (size * 0.06).clamp(1.2, 3.5);
+    final w = (size * 0.03).clamp(0.8, 1.5);
     Widget img() => _img(u, empty);
     const dirs = [
       Offset(1, 0),

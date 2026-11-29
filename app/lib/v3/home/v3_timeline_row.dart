@@ -86,7 +86,7 @@ class V3TimelineRow extends StatelessWidget {
     // The crest owns only the top-right corner: the team title and the line
     // under it leave room for it, everything below runs full width
     // (Ken, 2026-11-11: a 48 px crest column left a blank line).
-    const crestRoom = EdgeInsets.only(right: 58);
+    const crestRoom = EdgeInsets.only(right: 46);
     final title = Text(
       e.eventTitle,
       maxLines: 2,
@@ -168,8 +168,8 @@ class V3TimelineRow extends StatelessWidget {
   Widget _crest() {
     final initial = clubName.isNotEmpty ? clubName[0].toUpperCase() : '?';
     final fallback = Container(
-      width: 48,
-      height: 48,
+      width: 36,
+      height: 36,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: Color(0xFF252A34),
@@ -177,10 +177,10 @@ class V3TimelineRow extends StatelessWidget {
       ),
       child: Text(
         initial,
-        style: V3.tight(16, weight: FontWeight.w700, color: _mutedSpec),
+        style: V3.tight(14, weight: FontWeight.w700, color: _mutedSpec),
       ),
     );
-    return V3CrestImage(crestUrl, size: 48, fallback: fallback);
+    return V3CrestImage(crestUrl, size: 36, fallback: fallback);
   }
 
   // Time · Meet · countdown (next event only) · tags.
