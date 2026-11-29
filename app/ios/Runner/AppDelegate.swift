@@ -1,5 +1,6 @@
 import UIKit
 import Flutter
+import FirebaseCore
 import FirebaseMessaging
 
 @main
@@ -8,6 +9,14 @@ import FirebaseMessaging
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Crash fix (2026-11-29, iPhone on iOS 27.2.1 crashed 0.1 s after every
+    // launch with 1018): Apple can hand back the APNs token before Dart has
+    // run Firebase.initializeApp(), and Messaging.messaging() with no
+    // Firebase app traps. Set Firebase up natively first; firebase_core
+    // reuses this default app when Dart initialises it.
+    if FirebaseApp.app() == nil {
+      FirebaseApp.configure()
+    }
     GeneratedPluginRegistrant.register(with: self)
     // v3 push (2026-11-22): v3 iPhone builds never got an APNs token, so
     // Firebase could not make a push token ("No APNs token from Apple.").
@@ -23,7 +32,9 @@ import FirebaseMessaging
     _ application: UIApplication,
     didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data
   ) {
-    Messaging.messaging().apnsToken = deviceToken
+    if FirebaseApp.app() != nil {
+      Messaging.messaging().apnsToken = deviceToken
+    }
     super.application(application, didRegisterForRemoteNotificationsWithDeviceToken: deviceToken)
   }
 
