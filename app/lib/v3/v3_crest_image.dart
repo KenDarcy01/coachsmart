@@ -41,6 +41,41 @@ class V3CrestImage extends StatelessWidget {
       Offset(0.7, -0.7),
       Offset(-0.7, -0.7)
     ];
+    // On phones (Ken's iPhone crashed on launch with 1018, 2026-11-29) the
+    // edge is drawn with one shared image and a paint colour, so there are
+    // no extra layers or image loaders: eight white copies, then the crest.
+    if (!kIsWeb) {
+      final provider = CachedNetworkImageProvider(u);
+      return Stack(clipBehavior: Clip.none, children: [
+        for (final d in dirs)
+          Positioned.fill(
+            child: Transform.translate(
+              offset: d * w,
+              child: Image(
+                image: provider,
+                width: size,
+                height: size,
+                fit: BoxFit.contain,
+                color: Colors.white,
+                colorBlendMode: BlendMode.srcIn,
+                gaplessPlayback: true,
+                excludeFromSemantics: true,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: Image(
+            image: provider,
+            width: size,
+            height: size,
+            fit: BoxFit.contain,
+            gaplessPlayback: true,
+            errorBuilder: (_, __, ___) => empty,
+          ),
+        ),
+      ]);
+    }
     return Stack(clipBehavior: Clip.none, children: [
       for (final d in dirs)
         Positioned.fill(
