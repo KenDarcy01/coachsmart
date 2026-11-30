@@ -1059,42 +1059,47 @@ class PitchInbox extends StatelessWidget {
           ]),
         );
 
-    return ListView(padding: EdgeInsets.zero, children: [
-      head(
-          days == null
-              ? 'Needs a pitch'
-              : weekend
-                  ? 'Weekend · needs a pitch'
-                  : 'Weekdays · needs a pitch',
-          items.length),
-      if (items.isEmpty)
-        Text(
-            days == null
-                ? 'Nothing waiting this week.'
-                : weekend
-                    ? 'Nothing waiting this weekend.'
-                    : 'Nothing waiting on weekdays this week.',
-            style: PT.inter(13.5, color: PT.muted)),
-      for (final i in [...today, ...later])
-        _drag(DragItem(i), _ItemCard(c: c, item: i, dim: !now(i)),
-            () => open(PlaceSheet(c: c, item: i))),
-      head('Groups · training this week', groups.length),
-      if (groups.isEmpty)
-        Text('No groups yet. Add them in Groups.',
-            style: PT.inter(13.5, color: PT.muted)),
-      for (final g in groups) ...[
-        _drag(
-            DragGroup(g),
-            _GroupCard(g: g, on: focus == g.groupId, accent: accent),
-            () => onFocus(focus == g.groupId ? null : g.groupId)),
-        if (focus == g.groupId) _sessions(board, g),
-      ],
-      const SizedBox(height: 8),
-      Text(
-          'Tap a group to show its sessions. Drag a card or a group onto a pitch.',
-          style: PT.inter(12.5, color: PT.muted)),
-      const SizedBox(height: 16),
-    ]);
+    return ListView(
+        // Its own scroll, apart from the page and the pitches, so a fixture
+        // at the top can be dragged to a pitch far down (Ken 2026-11-30).
+        primary: false,
+        padding: EdgeInsets.zero,
+        children: [
+          head(
+              days == null
+                  ? 'Needs a pitch'
+                  : weekend
+                      ? 'Weekend · needs a pitch'
+                      : 'Weekdays · needs a pitch',
+              items.length),
+          if (items.isEmpty)
+            Text(
+                days == null
+                    ? 'Nothing waiting this week.'
+                    : weekend
+                        ? 'Nothing waiting this weekend.'
+                        : 'Nothing waiting on weekdays this week.',
+                style: PT.inter(13.5, color: PT.muted)),
+          for (final i in [...today, ...later])
+            _drag(DragItem(i), _ItemCard(c: c, item: i, dim: !now(i)),
+                () => open(PlaceSheet(c: c, item: i))),
+          head('Groups · training this week', groups.length),
+          if (groups.isEmpty)
+            Text('No groups yet. Add them in Groups.',
+                style: PT.inter(13.5, color: PT.muted)),
+          for (final g in groups) ...[
+            _drag(
+                DragGroup(g),
+                _GroupCard(g: g, on: focus == g.groupId, accent: accent),
+                () => onFocus(focus == g.groupId ? null : g.groupId)),
+            if (focus == g.groupId) _sessions(board, g),
+          ],
+          const SizedBox(height: 8),
+          Text(
+              'Tap a group to show its sessions. Drag a card or a group onto a pitch.',
+              style: PT.inter(12.5, color: PT.muted)),
+          const SizedBox(height: 16),
+        ]);
   }
 
   /// The focused group's sessions this week; tap one to open its day.

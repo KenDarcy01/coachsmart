@@ -558,7 +558,7 @@ class _PlaceSheetState extends State<PlaceSheet> {
                 : 'Free pitches',
             style: PT.inter(15, weight: FontWeight.w600)),
         const SizedBox(height: 4),
-        for (final o in opts.take(8))
+        for (final o in opts)
           _OptionRow(
               option: o,
               selected: pick != null && _same(pick, o),
