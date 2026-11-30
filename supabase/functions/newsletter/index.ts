@@ -36,6 +36,10 @@
 //   settings  { club_id, settings: { title, strap, website_url, standing? } }
 //   delete_issue { club_id, issue_id }  draft or built issues only
 //   standing_photo { club_id, image (base64), mime }   photo for an "every issue" item
+//   ask       { club_id, issue_id, messages:[{role:'me'|'ed', text}] }  "Ask the editor":
+//             answers questions about the edition, finds stories that aren't in
+//             it, and keeps lasting feedback as editor's notes (settings.notes)
+//   add_find  { club_id, issue_id, find:{type:'story'|'game'|'post', id} }  adds a find
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import Anthropic from "npm:@anthropic-ai/sdk";
@@ -169,6 +173,7 @@ serve(async (req) => {
         if (site) site = site.replace(/\/+$/, "");
         const row: any = { club_id: clubId, title, strap: clip(s.strap, 120) || null, website_url: site, updated_at: new Date().toISOString() };
         if (Array.isArray(s.standing)) row.standing = cleanStanding(s.standing, clubId);
+        if (Array.isArray(s.notes)) row.notes = cleanNotes(s.notes);
         await sb.from("newsletter_settings").upsert(row);
         if (row.standing) {
           // New "every issue" items also go into issues still in draft.
@@ -177,6 +182,8 @@ serve(async (req) => {
         }
         return ok(await clubData(sb, clubId));
       }
+      case "ask": return ok(await ask(sb, clubId, body));
+      case "add_find": return ok(await addFind(sb, clubId, body));
       case "standing_photo": {
         const path = await uploadImage(sb, `${clubId}/standing`, body);
         return ok({ photo_path: path, photo_url: PUBLIC + path });
@@ -295,6 +302,20 @@ function cleanStanding(list: any[], clubId: number) {
     link_url: cleanUrl(x.link_url),
   })).filter((x: any) => x.headline || x.body);
 }
+// Editor's notes (settings.notes): lasting feedback for every edition.
+function cleanNotes(list: any[]) {
+  return list.slice(0, 30).map((x: any) => ({
+    id: /^[a-z0-9-]{6,40}$/i.test(String(x?.id || "")) ? String(x.id) : crypto.randomUUID(),
+    text: clip(typeof x === "string" ? x : x?.text, 200),
+    at: typeof x?.at === "string" ? x.at.slice(0, 30) : new Date().toISOString(),
+  })).filter((x: any) => x.text);
+}
+const notesOf = (settings: any) => (Array.isArray(settings?.notes) ? settings.notes : []).map((n: any) => String(n.text || "")).filter(Boolean);
+const notesLine = (settings: any) => {
+  const n = notesOf(settings);
+  return n.length ? `\nEditor's notes from the club (follow them unless they break a rule): ${JSON.stringify(n)}` : "";
+};
+
 async function addStanding(sb: any, iss: any, standing?: any[]) {
   if (!standing) {
     const { data } = await sb.from("newsletter_settings").select("standing").eq("club_id", iss.club_id).maybeSingle();
@@ -591,6 +612,9 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
     });
   }
 
+  // Editor's notes can add games we'd normally leave out, or take stories out.
+  await applyNotes(settings, items, played.filter((x) => x.us <= x.them && !ko.includes(x) && !keptGames.has(gameKey(scoreData(x, false)))));
+
   // The writer fills headline/deck/body for each story.
   const written = await writeAll(settings, club, items);
   const rows: any[] = [];
@@ -608,7 +632,7 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
     });
   }
   // Order: lead, wins box, other wins, finals, club news, go games, fixtures (fixtures last).
-  const ordr: Record<string, number> = { lead: 0, wins_box: 1, win: 2, final: 3, club_news: 4, go_games: 5, fixtures: 9 };
+  const ordr: Record<string, number> = { lead: 0, wins_box: 1, win: 2, final: 3, game: 3, club_news: 4, go_games: 5, fixtures: 9 };
   rows.sort((a, b) => (a.placement === "lead" ? 0 : ordr[a.kind] ?? 6) - (b.placement === "lead" ? 0 : ordr[b.kind] ?? 6));
   const base = Math.max(0, ...(kept || []).map((k: any) => k.position || 0));
   rows.forEach((r, i) => r.position = base + i + 1);
@@ -631,6 +655,7 @@ Rules (never break them):
 - Wins: give the score as given (e.g. 2-16 to 1-18, our score first).
 - result "close" (a semi-final or final lost narrowly): give the score and say how close it was, praise the effort, never dwell on losing.
 - result "runners_up" (a bigger semi-final or final loss): NEVER give the score or margin. Celebrate reaching the semi-final or final and the season; you may say the other team "took the honours on the day".
+- result "played" (a game we didn't win, put in because the club asked for it): NEVER give the score or margin and never say we lost, even if a club post does; talk about the effort, the team and the next game.
 - Never use words like hammered, thrashed, beaten heavily, defeat, disappointing.
 - Never mention the lotto, payments, money, fees or car pooling.
 - When a result has club_post (the club's own social media post about that game), write the story mainly from the post: use its details and spirit, keep the score and competition from the result facts. Every rule above still applies (no names of under-18s; for runners_up never give the score even if the post does).
@@ -641,10 +666,10 @@ Separate paragraphs in a body with a blank line.`;
 
 function factsFor(it: any) {
   const d = it.data || {};
-  if (it.kind === "win" || it.kind === "final") {
+  if (it.kind === "win" || it.kind === "final" || it.kind === "game") {
     const ours = d.us === "home" ? d.home_score : d.away_score, theirs = d.us === "home" ? d.away_score : d.home_score;
     const opp = d.us === "home" ? d.away : d.home;
-    return { type: it.kind === "win" ? "win" : d.result, placement: it.placement, competition: `${d.age} ${d.code} · ${d.competition}${d.round ? " · " + d.round : ""}`,
+    return { type: it.kind === "win" ? "win" : it.kind === "game" ? "played" : d.result, placement: it.placement, competition: `${d.age} ${d.code} · ${d.competition}${d.round ? " · " + d.round : ""}`,
       opponent: opp, our_score: d.show_score ? ours : undefined, their_score: d.show_score ? theirs : undefined,
       margin_points: d.show_score ? d.margin : undefined, home_or_away: d.us === "home" ? "home" : "away", day: `${d.dow} ${d.day}`, venue: d.venue,
       club_post: d.post_text || undefined };
@@ -662,7 +687,7 @@ async function writeAll(settings: any, club: any, items: any[]) {
     const msg = await anthropic.messages.create({
       model: MODEL, max_tokens: 4000, system: RULES,
       messages: [{ role: "user", content:
-        `Club: ${club.club_name}. Newsletter: ${settings.title}.
+        `Club: ${club.club_name}. Newsletter: ${settings.title}.${notesLine(settings)}
 Write each story below. Reply with JSON only: an array of {"id": number, "headline": string, "deck": string or null, "body": string}.
 ${JSON.stringify(list)}` }],
     });
@@ -682,6 +707,7 @@ function fallback(it: any) {
   if (it.kind === "win") return { headline: `Win over ${opp}`, deck: `A great result for our ${d.age} ${d.code} side.`, body: `Well done to our ${d.age} ${d.code} team on a ${ours} to ${theirs} win over ${opp} in the ${d.competition} on ${d.dow}.` };
   if (it.kind === "final" && d.result === "close") return { headline: `So close for our ${d.age}s`, body: `Our ${d.age} ${d.code} side were edged out ${ours} to ${theirs} by ${opp} in the ${d.competition} ${d.round}. A brilliant effort and a season to be proud of.` };
   if (it.kind === "final") return { headline: `${d.age}s reach the ${d.round}`, body: `Our ${d.age} ${d.code} side reached the ${d.competition} ${d.round}, where ${opp} took the honours on the day. A fine achievement and a season to be proud of.` };
+  if (it.kind === "game") return { headline: `Our ${d.age}s take on ${opp}`, body: `Our ${d.age} ${d.code} side played ${opp} in the ${d.competition} on ${d.dow}. Well done to the players and mentors on their effort.` };
   if (it.kind === "go_games") return { headline: "Go Games for our youngest", body: `Our youngest players took part in ${d.count} Go Games blitzes this week. Well done to all the players and volunteers.` };
   if (it.kind === "club_news") return { headline: d.title || "Club news", body: String(d.text || "").slice(0, 400) };
   return { headline: "", body: "" };
@@ -697,7 +723,7 @@ async function rewrite(sb: any, clubId: number, id: any) {
   const msg = await anthropic.messages.create({
     model: MODEL, max_tokens: 1200, system: RULES,
     messages: [{ role: "user", content:
-      `Club: ${club.club_name}. Newsletter: ${settings.title}. This story is placed as: ${st.placement}.
+      `Club: ${club.club_name}. Newsletter: ${settings.title}. This story is placed as: ${st.placement}.${notesLine(settings)}
 Write a fresh version, different from this one: ${JSON.stringify({ headline: st.headline, body: st.body })}
 Facts: ${JSON.stringify(f)}
 Reply with JSON only: {"headline": string, "deck": string or null, "body": string}` }],
@@ -776,4 +802,221 @@ async function build(sb: any, clubId: number, body: any, uid: string) {
     status: "built", pdf_path: path, built_at: new Date().toISOString(), built_by: uid, approved_at: null, approved_by: null, updated_at: new Date().toISOString(),
   }).eq("issue_id", iss.issue_id);
   return issueData(sb, await issueOf(sb, clubId, iss.issue_id));
+}
+
+// ── Ask the editor (Ken 2026-11-30) ─────────────────────────────────────
+function gameItem(x: any) {
+  const base = { kicker: `${x.label} · ${x.grade}${x.round ? " · " + x.round : ""}`, source: "results", placement: "story", included: true };
+  if (x.us > x.them) return { ...base, kind: "win", data: { ...scoreData(x, true), game_id: x.g.game_id, result: "win" } };
+  const finalish = x.round === "Semi-Final" || (/Final$/.test(x.round) && x.round !== "Quarter-Final");
+  if (finalish && x.us < x.them) {
+    const close = x.them - x.us <= CLOSE;
+    return { ...base, kind: "final", data: { ...scoreData(x, close), game_id: x.g.game_id, result: close ? "close" : "runners_up" } };
+  }
+  return { ...base, kind: "game", data: { ...scoreData(x, false), game_id: x.g.game_id, result: "played" } };
+}
+function twinPost(it: any, posts: any[]) {
+  const d = it.data;
+  if (!d.home_score || !d.away_score) return null;
+  return posts.find((n) => n.text && n.text.includes(d.home_score) && n.text.includes(d.away_score)) || null;
+}
+function describe(it: any) {
+  const d = it.data || {};
+  if (d.home) return `${it.kind} · ${it.kicker || ""} · ${d.home} v ${d.away}`;
+  if (it.kind === "club_news") return `club news (${it.source}) · ${(d.title || "")} ${String(d.text || "").slice(0, 160)}`;
+  return `${it.kind} · ${it.headline || it.kicker || ""}`;
+}
+
+// When suggesting, editor's notes may add games we'd leave out (as stories
+// with no score) or take suggested stories out.
+async function applyNotes(settings: any, items: any[], extra: any[]) {
+  const notes = notesOf(settings);
+  if (!notes.length || !Deno.env.get("ANTHROPIC_API_KEY")) return;
+  const list = [
+    ...items.map((it, i) => ({ id: "I" + i, ticked: !!it.included, what: describe(it) })),
+    ...extra.map((x, j) => ({ id: "L" + j, ticked: false, what: `game we didn't win · ${x.label} · ${x.grade} · v ${x.opp}` })),
+  ];
+  try {
+    const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
+    const msg = await anthropic.messages.create({
+      model: MODEL, max_tokens: 600,
+      system: "You pick stories for a GAA club newsletter. Apply only what the editor's notes clearly ask for; when a note doesn't mention something, leave it alone. Never include anything about the lotto, payments or car pooling.",
+      messages: [{ role: "user", content: `Editor's notes: ${JSON.stringify(notes)}
+Candidate stories (ticked = in the edition): ${JSON.stringify(list)}
+Reply with JSON only: {"include": [ids the notes say to put in], "exclude": [ids the notes say to take out]}` }],
+    });
+    const text = msg.content.map((c: any) => c.type === "text" ? c.text : "").join("");
+    const m = /\{[\s\S]*\}/.exec(text);
+    const r = m ? JSON.parse(m[0]) : {};
+    const inc = new Set((r.include || []).map(String)), exc = new Set((r.exclude || []).map(String));
+    items.forEach((it, i) => { if (inc.has("I" + i)) it.included = true; if (exc.has("I" + i) && it.placement !== "lead") it.included = false; });
+    const added = extra.filter((_, j) => inc.has("L" + j)).map(gameItem);
+    for (const it of added) {
+      // A club post about that game gives it its photo and words.
+      const k = items.findIndex((n) => n.kind === "club_news" && twinPost(it, [n.data]));
+      if (k >= 0) {
+        const n = items[k].data;
+        if (n.image) it.data.image = n.image;
+        it.data.post_text = String(n.text || "").slice(0, 1500); it.data.post_url = n.url;
+        items.splice(k, 1);
+      }
+      items.push(it);
+    }
+  } catch (e) { console.error("notes", e); }
+}
+
+const ASK_RULES = `You are the editor of a GAA club's weekly members' newsletter. You're chatting with a club officer (an adult) who edits it. Answer in plain, friendly Irish English, short: 1 to 4 sentences. Use only the facts given; if you don't know, say so. Don't use Markdown.
+How stories are suggested: wins go in with their score (the top 3 ticked, the rest suggested but not ticked; a Big Wins box when there are 2 or more); semi-final and final losses go in kindly (3 points or less shows the score and says it was close, a bigger loss shows no score); other losses are left out; Go Games (U8 to U12 blitzes) are a short box, not ticked; posts from the club website and Instagram become club news; next week's fixtures go in a Coming Up box; "In every edition" items come from Settings; editor's notes change what is picked and how it is written. The lotto, payments and car pooling are never suggested.
+Finds: when the officer asks what's missing, what was left out, or to find stories, offer things from the facts that are not in the edition: stories with in false, or games or posts with in_edition false. At most 6, best first. Only offer games with a result. Never offer posts about the lotto, payments or car pooling. For a game we didn't win (not a semi-final or final), say the story would leave the score out. Don't offer finds when the question doesn't call for them.
+Notes: if the message is lasting feedback about future editions (what to include more or less of, tone, length, wording), set note to one short rule (at most 25 words), e.g. "Always include adult hurling and football games, even losses", and say you'll remember it for every edition. If the feedback would break a newsletter rule (scores of big losses, naming children, the lotto, payments or car pooling, harsh words), don't save it and explain kindly why. Questions and one-off requests are not notes.
+You may tell the officer any score privately in your answer; stories in the newsletter still follow the rules.
+Reply with JSON only: {"answer": string, "finds": [{"ref": string, "why": string (a few words)}], "note": string or null}`;
+
+async function askFacts(sb: any, clubId: number, iss: any) {
+  const club = await clubRow(sb, clubId);
+  const settings = await settingsOf(sb, clubId, club);
+  const gid = Number(club.gaa_club_id) || 0;
+  const games = gid ? await gamesFor(sb, gid, iss.week_start, iss.week_end) : [];
+  const posts = await siteNews(sb, clubId, settings.website_url || "", iss.week_start, iss.week_end);
+  const { data: stories } = await sb.from("newsletter_stories").select("*").eq("issue_id", iss.issue_id).order("position");
+  return { club, settings, games, posts: posts.filter((p) => !/\blott(o|ery)\b|jackpot|car ?pool|payment/i.test(p.text || "")), stories: stories || [] };
+}
+const postKey = (p: any) => p.image || String(p.text || "").slice(0, 300);
+function postInEdition(p: any, stories: any[]) {
+  return stories.some((s: any) => s.included && s.data && ((p.image && s.data.image === p.image) || (s.data.text && s.data.text === p.text)
+    || (s.data.post_text && p.text && s.data.post_text === p.text.slice(0, 1500))));
+}
+
+async function ask(sb: any, clubId: number, body: any) {
+  const iss = await issueOf(sb, clubId, body.issue_id);
+  const f = await askFacts(sb, clubId, iss);
+  const byGame: Record<string, any> = {};
+  for (const s of f.stories) if (s.data?.home) byGame[gameKey(s.data)] = s;
+  const facts = {
+    edition: { number: iss.issue_no, week: `${iss.week_start} to ${iss.week_end}` },
+    stories: f.stories.map((s: any) => ({ ref: "S" + s.story_id, in: s.included, kind: s.kind, placement: s.placement, headline: s.headline, kicker: s.kicker || undefined,
+      about: s.data?.home ? `${s.data.home} v ${s.data.away}` : s.kind === "club_news" ? String(s.data?.text || "").slice(0, 200) : String(s.body || "").slice(0, 160) })),
+    games: f.games.map((x: any) => {
+      const st = byGame[gameKey(scoreData(x, true))];
+      const done = x.g.status === "result" && x.us != null && x.them != null;
+      return { ref: "G" + x.g.game_id, team: x.label, competition: x.grade, round: x.round || undefined, opponent: x.opp, home_or_away: x.home ? "home" : "away",
+        day: `${x.p.dow} ${x.p.day}`, go_games: x.ccc1 || undefined,
+        result: !done ? "no result" : x.us > x.them ? "won" : x.us < x.them ? "lost" : "draw",
+        score: done ? `${x.home ? x.g.home_score : x.g.away_score} to ${x.home ? x.g.away_score : x.g.home_score}` : undefined,
+        in_edition: st ? (st.included ? "yes, S" + st.story_id : "suggested but not ticked, S" + st.story_id) : false };
+    }),
+    posts: f.posts.map((p: any, i: number) => ({ ref: "P" + i, source: p.source, date: p.at ? dublinDate(new Date(Number(p.at))) : "", title: p.title || undefined,
+      text: String(p.text || "").slice(0, 400), photo: !!p.image, in_edition: postInEdition(p, f.stories) })),
+    editors_notes: notesOf(f.settings),
+  };
+  const hist = (Array.isArray(body.messages) ? body.messages : []).slice(-12)
+    .map((m: any) => ({ role: m.role === "ed" ? "assistant" : "user", content: clip(m.text, 1500) })).filter((m: any) => m.content);
+  const msgs: any[] = [];
+  for (const m of hist) { if (msgs.length && msgs[msgs.length - 1].role === m.role) msgs[msgs.length - 1].content += "\n" + m.content; else msgs.push(m); }
+  while (msgs.length && msgs[0].role !== "user") msgs.shift();
+  if (!msgs.length || msgs[msgs.length - 1].role !== "user") throw new Error("Type a question first.");
+  msgs[0] = { role: "user", content: `Club: ${f.club.club_name}. Newsletter: ${f.settings.title}.\nFacts: ${JSON.stringify(facts)}\n\nOfficer: ${msgs[0].content}` };
+  const anthropic = new Anthropic({ apiKey: Deno.env.get("ANTHROPIC_API_KEY")! });
+  const msg = await anthropic.messages.create({ model: MODEL, max_tokens: 1200, system: ASK_RULES, messages: msgs });
+  const text = msg.content.map((c: any) => c.type === "text" ? c.text : "").join("");
+  const m = /\{[\s\S]*\}/.exec(text);
+  let r: any = {};
+  try { r = m ? JSON.parse(m[0]) : {}; } catch (_) { r = {}; }
+  const answer = clip(r.answer, 2000) || (m ? "" : clip(text, 2000)) || "Sorry, I couldn't answer that. Try asking another way.";
+
+  const finds: any[] = [];
+  for (const x of (Array.isArray(r.finds) ? r.finds : []).slice(0, 6)) {
+    const ref = String(x?.ref || ""), why = clip(x?.why, 120);
+    if (ref[0] === "S") {
+      const s = f.stories.find((s: any) => "S" + s.story_id === ref);
+      if (s && !s.included) finds.push({ type: "story", id: String(s.story_id), title: s.headline || s.kicker || "Story", meta: why || "Suggested, not ticked" });
+    } else if (ref[0] === "G") {
+      const g = f.games.find((x: any) => "G" + x.g.game_id === ref);
+      if (!g || g.g.status !== "result" || g.ccc1) continue;
+      const st = byGame[gameKey(scoreData(g, true))];
+      if (st?.included) continue;
+      if (st) { finds.push({ type: "story", id: String(st.story_id), title: st.headline || `${g.label} v ${g.opp}`, meta: why || "Suggested, not ticked" }); continue; }
+      const it = gameItem(g);
+      finds.push({ type: "game", id: String(g.g.game_id), title: `${g.label} v ${g.opp}`,
+        meta: [g.grade, it.data.show_score ? `${g.home ? g.g.home_score : g.g.away_score} to ${g.home ? g.g.away_score : g.g.home_score}` : "no score shown", why].filter(Boolean).join(" · ") });
+    } else if (ref[0] === "P") {
+      const p = f.posts[Number(ref.slice(1))];
+      if (!p || postInEdition(p, f.stories)) continue;
+      const day = p.at ? new Date(Number(p.at)).toLocaleDateString("en-IE", { timeZone: "Europe/Dublin", day: "numeric", month: "short" }) : "";
+      finds.push({ type: "post", id: postKey(p), title: p.title || String(p.text || "").slice(0, 70) + (String(p.text || "").length > 70 ? "…" : ""),
+        meta: [p.source === "website" ? "Club website" : "Instagram", day, why].filter(Boolean).join(" · "), photo: p.image ? p.image + "?format=300w" : "" });
+    }
+  }
+  const seen = new Set<string>();
+  const uniq = finds.filter((x) => { const k = x.type + x.id; if (seen.has(k)) return false; seen.add(k); return true; });
+
+  let note: string | null = clip(r.note, 200) || null;
+  let notes = Array.isArray(f.settings.notes) ? f.settings.notes : [];
+  if (note) {
+    if (!notes.some((n: any) => String(n.text).toLowerCase() === note!.toLowerCase())) {
+      notes = cleanNotes([...notes, { text: note }]);
+      const { error } = await sb.from("newsletter_settings").upsert({ club_id: clubId, title: f.settings.title, strap: f.settings.strap ?? null, website_url: f.settings.website_url ?? null, notes, updated_at: new Date().toISOString() });
+      if (error) { console.error("notes save", error); note = null; }
+    }
+  }
+  return { answer, finds: uniq, note, notes };
+}
+
+// Puts a story in just before the fixtures box (fixtures stay last).
+async function insertStory(sb: any, iss: any, row: any) {
+  const { data: have } = await sb.from("newsletter_stories").select("story_id, kind, position").eq("issue_id", iss.issue_id);
+  const pos = Math.max(0, ...(have || []).filter((h: any) => h.kind !== "fixtures").map((h: any) => h.position || 0)) + 1;
+  for (const h of (have || []).filter((h: any) => h.kind === "fixtures" && h.position >= pos)) {
+    await sb.from("newsletter_stories").update({ position: h.position + 1 }).eq("story_id", h.story_id);
+  }
+  const { error } = await sb.from("newsletter_stories").insert({ ...row, issue_id: iss.issue_id, position: pos, included: true, edited: true });
+  if (error) throw error;
+}
+async function tickStory(sb: any, iss: any, st: any) {
+  const { data: have } = await sb.from("newsletter_stories").select("story_id, kind, position, included").eq("issue_id", iss.issue_id);
+  const pos = Math.max(0, ...(have || []).filter((h: any) => h.included && h.kind !== "fixtures").map((h: any) => h.position || 0)) + 1;
+  // Make room after the last ticked story.
+  for (const h of (have || []).filter((h: any) => h.story_id !== st.story_id && h.position >= pos)) {
+    await sb.from("newsletter_stories").update({ position: h.position + 1 }).eq("story_id", h.story_id);
+  }
+  await sb.from("newsletter_stories").update({ included: true, position: st.kind === "fixtures" ? st.position : pos, updated_at: new Date().toISOString() }).eq("story_id", st.story_id);
+}
+
+async function addFind(sb: any, clubId: number, body: any) {
+  const iss = await draft(sb, await issueOf(sb, clubId, body.issue_id));
+  const find = body.find || {};
+  const id = String(find.id || "");
+  if (find.type === "story") {
+    const st = await storyOf(sb, clubId, id);
+    if (st.issue_id !== iss.issue_id) throw new Error("Story not found.");
+    await tickStory(sb, iss, st);
+    return issueData(sb, iss);
+  }
+  const club = await clubRow(sb, clubId);
+  const settings = await settingsOf(sb, clubId, club);
+  let it: any = null;
+  if (find.type === "game") {
+    const gid = Number(club.gaa_club_id) || 0;
+    const games = gid ? await gamesFor(sb, gid, iss.week_start, iss.week_end) : [];
+    const x = games.find((g: any) => String(g.g.game_id) === id);
+    if (!x || x.g.status !== "result") throw new Error("That game isn't in this week's results any more.");
+    const { data: have } = await sb.from("newsletter_stories").select("*").eq("issue_id", iss.issue_id);
+    const st = (have || []).find((s: any) => s.data?.home && gameKey(s.data) === gameKey(scoreData(x, true)));
+    if (st) { if (!st.included) await tickStory(sb, iss, st); return issueData(sb, iss); }
+    it = gameItem(x);
+    const posts = await siteNews(sb, clubId, settings.website_url || "", iss.week_start, iss.week_end);
+    const tw = twinPost(it, posts);
+    if (tw) { if (tw.image) it.data.image = tw.image; it.data.post_text = String(tw.text).slice(0, 1500); it.data.post_url = tw.url; }
+  } else if (find.type === "post") {
+    const { data: p } = await sb.from("newsletter_posts").select("*").eq("club_id", clubId).eq("key", id).maybeSingle();
+    if (!p) throw new Error("That post can't be found any more.");
+    if (/\blott(o|ery)\b|jackpot|car ?pool|payment/i.test(p.text || "")) throw new Error("Posts about the lotto, payments or car pooling aren't added.");
+    it = { kind: "club_news", source: p.source, placement: "story", included: true, kicker: p.source === "website" ? "Club news" : "From the club",
+      data: { title: p.title || "", text: p.text, url: p.url, image: p.image || "", at: Number(p.at) } };
+  } else throw new Error("Nothing to add.");
+  const w = (await writeAll(settings, club, [it]))[0] || fallback(it);
+  const photo_path = it.data.image ? await copyPhoto(sb, it.data.image, clubId, iss.issue_id) : null;
+  await insertStory(sb, iss, { kind: it.kind, source: it.source, kicker: it.kicker || null, headline: w.headline || "", deck: null, body: w.body || "",
+    placement: "story", data: it.data, photo_path });
+  return issueData(sb, iss);
 }

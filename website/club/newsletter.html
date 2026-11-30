@@ -117,6 +117,28 @@ body.pressing .press{display:flex}
 .press .bar2{height:5px;background:#e3dccd;border-radius:9px;margin-top:14px;overflow:hidden}.press .bar2 span{display:block;height:100%;width:30%;background:var(--club);border-radius:9px;animation:slide 1.3s ease-in-out infinite}
 @keyframes slide{0%{margin-left:-30%}100%{margin-left:100%}}
 .toast{position:fixed;bottom:96px;left:50%;transform:translateX(-50%);background:#1a1d23;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;z-index:30;display:none;max-width:90vw;text-align:center}
+/* Ask the editor (2026-11-30) */
+.ask h3{font-size:17px;margin-bottom:4px}.ask p{color:var(--muted);font-size:14.5px;line-height:1.45;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:7px}.chip{border:0;background:#f0f2f5;color:var(--text);border-radius:999px;padding:8px 13px;font-size:14px;font-weight:600;cursor:pointer}
+.askin{display:flex;gap:8px;margin-top:12px}.askin input{flex:1;min-width:0;border:1px solid #d6d9df;border-radius:12px;padding:11px 12px;font-size:16px}
+.askin button{flex:none;padding:11px 16px}
+.chat{display:flex;flex-direction:column;gap:10px;padding-top:12px}
+.bub{max-width:86%;padding:11px 14px;font-size:15.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word}
+.bub.me{align-self:flex-end;background:var(--club);color:#fff;border-radius:18px 18px 4px 18px}
+.bub.ed{align-self:flex-start;background:#fff;border-radius:18px 18px 18px 4px;box-shadow:0 1px 3px #0000000f}
+.bub.ed .who{font-size:11.5px;font-weight:700;color:var(--club);letter-spacing:.06em;text-transform:uppercase;margin-bottom:4px}
+.bub.err{color:#b3261e}
+.find{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:9px;white-space:normal}
+.find img{width:46px;height:46px;border-radius:8px;object-fit:cover;flex:none}.find .tx{flex:1;min-width:0}
+.find b{display:block;font-size:14.5px;line-height:1.3}.find .m{color:var(--muted);font-size:13px;margin-top:2px}
+.find .btn{flex:none;padding:8px 13px;font-size:13.5px}.find .done{color:var(--good);font-weight:700;font-size:13.5px;flex:none}
+.saved{background:#e5f5e8;color:#1f7a34;border-radius:10px;padding:8px 11px;font-size:13.5px;font-weight:600;margin-top:9px;white-space:normal}
+.dots span{display:inline-block;width:7px;height:7px;margin:0 2px;border-radius:50%;background:#aab1bc;animation:dot 1.2s infinite}.dots span:nth-child(2){animation-delay:.2s}.dots span:nth-child(3){animation-delay:.4s}
+@keyframes dot{0%,80%,100%{opacity:.3}40%{opacity:1}}
+.askbar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--line);padding:10px 16px calc(12px + env(safe-area-inset-bottom));z-index:6}
+.askbar form{max-width:812px;margin:0 auto}.askbar .askin{margin-top:0}
+.nt{display:flex;gap:10px;align-items:flex-start;padding:11px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.4}.nt:first-child{border-top:0}
+.nt span{flex:1}.nt button{border:0;background:none;color:#9aa1ab;font-weight:700;font-size:15px;cursor:pointer;flex:none;padding:0 4px}
 #buildFrame{position:fixed;left:-2000px;top:0;width:420px;height:800px;border:0}
 </style>
 </head>
@@ -233,6 +255,7 @@ function tagsOf(s) {
   if (s.kind === 'win') t.push('<span class="tag win">Win</span>');
   if (s.kind === 'wins_box') t.push('<span class="tag win">Wins box</span>');
   if (s.kind === 'final') t.push(`<span class="tag fin">${esc(d.round || 'Final')} · ${d.result === 'close' ? 'Close' : d.round === 'Semi-Final' ? 'Semi-finalists' : 'Runners-up'}</span>`);
+  if (s.kind === 'game') t.push('<span class="tag">Game · no score</span>');
   if (s.kind === 'go_games') t.push('<span class="tag">Go Games</span>');
   if (s.kind === 'fixtures') t.push('<span class="tag">Fixtures</span>');
   if (s.kind === 'custom') t.push('<span class="tag">Your story</span>');
@@ -243,7 +266,7 @@ function tagsOf(s) {
 function preview(s) {
   const d = s.data || {};
   if (s.kind === 'wins_box' || s.kind === 'fixtures') return `${(d.rows || []).length} ${s.kind === 'fixtures' ? 'fixtures' : 'wins'}: ${(d.rows || []).map(r => r.label).join(', ')}`;
-  if ((s.kind === 'win' || s.kind === 'final') && d.home) return `${d.home} ${d.show_score ? d.home_score : ''} v ${d.away} ${d.show_score ? d.away_score : ''} · ${d.competition}${d.round ? ' · ' + d.round : ''}${d.show_score ? '' : ' · no score shown'}`;
+  if ((s.kind === 'win' || s.kind === 'final' || s.kind === 'game') && d.home) return `${d.home} ${d.show_score ? d.home_score : ''} v ${d.away} ${d.show_score ? d.away_score : ''} · ${d.competition}${d.round ? ' · ' + d.round : ''}${d.show_score ? '' : ' · no score shown'}`;
   return (s.body || '').replace(/\s+/g, ' ').slice(0, 160);
 }
 function stCard(s) {
@@ -263,6 +286,7 @@ function render() {
   if (view === 'preview' && I) return renderPreview();
   if (view === 'std') return renderStd();
   if (view === 'settings') return renderSettings();
+  if (view === 'ask' && I) return renderAsk();
   view = 'home'; renderHome();
 }
 function renderHome() {
@@ -302,6 +326,9 @@ function renderSettings() {
     <h2>In every edition <span>Added to each new edition, ticked</span></h2>
     <div class="card hist">${std().length ? std().map((x, i) => `<div class="hi" data-a="editstd" data-id="${i + 1}" style="justify-content:flex-start;gap:12px">${x.photo_path ? `<img class="thumb" src="${esc(stdUrl(x.photo_path))}" alt="" style="flex:none">` : ''}<div style="flex:1"><b>${esc(x.kicker || x.headline || '(no name)')}</b><div class="m">${x.kicker && x.headline ? esc(x.headline) + ' · ' : ''}${x.placement === 'story' ? 'Story' : 'Short box'}${x.photo_path ? ' · photo' : ''}${x.active ? '' : ' · turned off'}</div></div><span class="m">Edit ›</span></div>`).join('') : '<div class="m" style="padding:6px 0">Nothing yet. Add things like the lotto, membership or the club shop.</div>'}</div>
     <button class="add" data-a="addstd">+ Add a regular item</button>
+    <h2>Editor’s notes <span>Followed in every edition</span></h2>
+    <div class="card">${notes().length ? notes().map((n, i) => `<div class="nt"><span>${esc(n.text)}</span><button data-a="notedel" data-id="${i + 1}" aria-label="Delete">✕</button></div>`).join('') : '<div class="m" style="color:var(--muted);font-size:14px">None yet. Tell the editor what you’d like more or less of, from Ask the editor on any edition, or add a note here.</div>'}
+      <form class="askin" id="noteForm"><input id="noteIn" maxlength="200" placeholder="e.g. Keep stories short"><button class="btn pri" type="submit">Add</button></form></div>
     <div class="note">Stories are suggested from this club’s results and its website. Wins are shown with scores; semi-final and final losses are shown kindly; other losses, the lotto, payments and car pooling are never suggested (add your own lotto item under In every edition).</div>
   </div>`;
 }
@@ -318,6 +345,11 @@ function renderIssue() {
     <h2>Suggested, not included <span>Tick to add</span></h2>
     <div id="outList">${outs.map(stCard).join('') || '<div class="note">Everything is in.</div>'}</div>
     <button class="add" data-a="add">+ Write your own story</button>
+    ${iss.status !== 'approved' ? `<h2>Ask the editor</h2>
+    <div class="card ask"><h3>Questions or something missing?</h3><p>Ask why a story is in, look for news we missed, or tell the editor what you want more or less of.</p>
+      <div class="chips">${ASK_CHIPS.map(q => `<button class="chip" data-a="askchip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <form class="askin" id="askForm"><input id="askIn" maxlength="500" placeholder="Ask or give feedback…" autocomplete="off"><button class="btn pri" type="submit">Send</button></form>
+      ${(ASK[iss.issue_id] || []).length ? '<button class="lk" data-a="askopen" style="background:none;border:0;color:var(--club);font-weight:600;cursor:pointer;margin-top:10px">Back to your chat ›</button>' : ''}</div>` : ''}
     <div class="note">Not right? <button class="lk" style="background:none;border:0;color:var(--club);font-weight:600;cursor:pointer" data-a="resuggest">Suggest again</button> (keeps the stories you edited).</div>
     ${iss.status !== 'approved' ? '<button class="add" style="margin-top:16px;color:#d9363e" data-a="delissue">Delete this draft</button>' : ''}
   </div>
@@ -325,6 +357,39 @@ function renderIssue() {
   wireDrag();
 }
 const std = () => (C.settings.standing || []);
+const notes = () => (C.settings.notes || []);
+const ASK = {}; // chat per edition (this visit only)
+const ASK_CHIPS = ['Why these stories?', 'What did you leave out?', 'Anything on the girls’ teams?', 'Find more club news'];
+function renderAsk() {
+  const iss = I.issue, msgs = ASK[iss.issue_id] || [];
+  $('app').innerHTML = band('Ask the editor', 'Edition ' + iss.issue_no + ' · ' + wk(iss.week_start, iss.week_end), 'backissue') + `<div class="wrap" style="padding-bottom:150px">
+    <div class="chat">${msgs.map((m, i) => m.role === 'me' ? `<div class="bub me">${esc(m.text)}</div>`
+      : `<div class="bub ed${m.err ? ' err' : ''}"><div class="who">Editor</div>${esc(m.text)}${(m.finds || []).map((f, j) => `<div class="find">${f.photo ? `<img src="${esc(f.photo)}" alt="">` : ''}<div class="tx"><b>${esc(f.title)}</b><div class="m">${esc(f.meta || '')}</div></div>${f.added ? '<span class="done">✓ Added</span>' : `<button class="btn pri" data-a="addfind" data-i="${i}" data-j="${j}">Add</button>`}</div>`).join('')}${m.note ? `<div class="saved">✓ Saved to Editor’s notes in Settings: “${esc(m.note)}”</div><button class="btn" style="margin-top:8px;width:100%" data-a="asksuggest">Suggest again with this</button>` : ''}</div>`).join('')}
+      ${ASK.wait ? '<div class="bub ed"><div class="who">Editor</div><span class="dots"><span></span><span></span><span></span></span></div>' : ''}
+      ${!msgs.length && !ASK.wait ? `<div class="chips">${ASK_CHIPS.map(q => `<button class="chip" data-a="askchip" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>` : ''}
+    </div></div>
+  <div class="askbar"><form class="askin" id="askForm"><input id="askIn" maxlength="500" placeholder="Ask or give feedback…" autocomplete="off"><button class="btn pri" type="submit"${ASK.wait ? ' disabled' : ''}>Send</button></form></div>`;
+  window.scrollTo(0, document.body.scrollHeight);
+}
+async function askEditor(q) {
+  q = String(q || '').trim(); if (!q || ASK.wait) return;
+  const id = I.issue.issue_id; const msgs = ASK[id] = ASK[id] || [];
+  msgs.push({ role: 'me', text: q }); ASK.wait = true; view = 'ask'; renderAsk();
+  try {
+    const r = await api({ action: 'ask', issue_id: id, messages: msgs.filter(m => !m.err).map(m => ({ role: m.role, text: m.text })) });
+    msgs.push({ role: 'ed', text: r.answer, finds: r.finds || [], note: r.note || null });
+    if (r.notes) { C.settings.notes = r.notes; if (I.settings) I.settings.notes = r.notes; }
+  } catch (e) { msgs.push({ role: 'ed', text: e.message || 'Something went wrong. Try again.', err: true }); }
+  ASK.wait = false; if (view === 'ask') renderAsk();
+}
+async function saveNotes(list) {
+  const d = await busy('Saving…', () => api({ action: 'settings', settings: { title: C.settings.title, strap: C.settings.strap, website_url: C.settings.website_url, notes: list } }));
+  if (d) { C = d; render(); }
+}
+document.addEventListener('submit', e => {
+  if (e.target.id === 'askForm') { e.preventDefault(); const v = $('askIn').value; $('askIn').value = ''; askEditor(v); }
+  if (e.target.id === 'noteForm') { e.preventDefault(); const v = $('noteIn').value.trim(); if (v) saveNotes([...notes(), { text: v }]); }
+});
 function swatches(cur) {
   const c = window.paperColours(C.club);
   const opts = [['none', 'No box', 'background:#f6f1e6'], ['club', 'Colour 1', 'background:' + c.a], ['club2', 'Colour 2', 'background:' + c.b], ['paper', 'Paper', 'background:#f6f1e6;border-color:' + c.b], ['dark', 'Black', 'background:#1b1b1b']];
@@ -573,6 +638,20 @@ document.addEventListener('click', async e => {
   if (a === 'delete') {
     if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Tap again to delete'; return; }
     const r = await busy('Deleting…', () => api({ action: 'remove', story_id: storyId })); if (r) { await refresh(); view = 'issue'; render(); } return;
+  }
+  if (a === 'askchip') return askEditor(el.dataset.q);
+  if (a === 'askopen') { view = 'ask'; return render(); }
+  if (a === 'addfind') {
+    const m = (ASK[I.issue.issue_id] || [])[Number(el.dataset.i)]; const f = m && m.finds[Number(el.dataset.j)]; if (!f || f.added) return;
+    const d = await busy('Adding and writing it…', () => api({ action: 'add_find', issue_id: I.issue.issue_id, find: { type: f.type, id: f.id } }));
+    if (d) { I = d; f.added = true; renderAsk(); toast('Added to this edition'); } return;
+  }
+  if (a === 'asksuggest') {
+    const d = await busy('Suggesting again… (up to a minute)', () => api({ action: 'resuggest', issue_id: I.issue.issue_id })); if (d) { I = d; view = 'issue'; render(); toast('Suggested again with your notes. Stories you edited were kept.'); } return;
+  }
+  if (a === 'notedel') {
+    if (!el.dataset.sure) { el.dataset.sure = '1'; el.textContent = 'Delete?'; return; }
+    return saveNotes(notes().filter((_, i) => i !== id - 1));
   }
   if (a === 'preview') { view = 'preview'; return render(); }
   if (a === 'approve') {
