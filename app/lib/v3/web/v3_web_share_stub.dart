@@ -24,3 +24,6 @@ Future<WebShareResult> webShare(
 
 /// Never called off the web.
 void webDownload(Uint8List bytes, String fileName, String mimeType) {}
+
+/// Never called off the web: phones and tablets are not desktop browsers.
+bool webIsDesktop() => false;

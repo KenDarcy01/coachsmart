@@ -75,3 +75,17 @@ void webDownload(Uint8List bytes, String fileName, String mimeType) {
   Future.delayed(
       const Duration(minutes: 1), () => web.URL.revokeObjectURL(url));
 }
+
+/// True on a desktop or laptop browser, false on phones and tablets
+/// (iPadOS Safari says "Macintosh", so touch points tell it apart).
+bool webIsDesktop() {
+  final nav = web.window.navigator;
+  final ua = nav.userAgent;
+  if (RegExp(r'iPhone|iPad|iPod|Android|Mobi', caseSensitive: false)
+      .hasMatch(ua)) {
+    return false;
+  }
+  final tp = (nav as JSObject)['maxTouchPoints'].dartify();
+  if (ua.contains('Macintosh') && tp is num && tp > 1) return false;
+  return true;
+}

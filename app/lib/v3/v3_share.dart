@@ -7,7 +7,9 @@
 // (navigator.share). iPhone Safari only opens it straight from a tap, so
 // when a file or link had to be made first and the tap has gone stale, a
 // "Ready to share" card comes up and its Share button opens the tray. Only
-// browsers with no share tray (desktop) copy the text or save the file.
+// browsers with no share tray (desktop) copy the text or save the file,
+// and buttons that pass downloadOnDesktop (the game PDF card, Ken
+// 2026-12-02) save straight to downloads on any desktop browser.
 //
 // Every share button calls V3Share.text or V3Share.file; nothing else in
 // lib/v3 should call share_plus or Printing.sharePdf.
@@ -54,9 +56,18 @@ class V3Share {
   }
 
   /// Shares a file (a PDF, a picture). [title] is shown in the tray.
+  /// [downloadOnDesktop]: a desktop browser saves the file straight to
+  /// downloads instead of opening its share tray (phones still share).
   static Future<void> file(BuildContext context, Uint8List bytes,
-      {required String name, required String mimeType, String? title}) async {
+      {required String name,
+      required String mimeType,
+      String? title,
+      bool downloadOnDesktop = false}) async {
     if (kIsWeb) {
+      if (downloadOnDesktop && webIsDesktop()) {
+        _download(context, bytes, name, mimeType);
+        return;
+      }
       final r = await webShare(
           bytes: bytes, fileName: name, mimeType: mimeType, title: title);
       if (!context.mounted) return;
@@ -94,11 +105,14 @@ class V3Share {
 
   /// A PDF made by the app.
   static Future<void> pdf(BuildContext context, Uint8List bytes,
-          {required String name, String? title}) =>
+          {required String name,
+          String? title,
+          bool downloadOnDesktop = false}) =>
       file(context, bytes,
           name: name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf',
           mimeType: 'application/pdf',
-          title: title);
+          title: title,
+          downloadOnDesktop: downloadOnDesktop);
 
   // ------------------------------------------------------------- helpers
 

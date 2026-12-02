@@ -446,7 +446,9 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
     try {
       final (bytes, name) = await widget.api.gameCardPdf(_g.gameId);
       if (!mounted) return;
-      await V3Share.pdf(context, bytes, name: name, title: _g.name);
+      // Desktop web saves the card; phones get the share tray (Ken).
+      await V3Share.pdf(context, bytes,
+          name: name, title: _g.name, downloadOnDesktop: true);
     } catch (_) {
       _snack('Could not generate PDF — please try again', warn: true);
     } finally {
