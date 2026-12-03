@@ -81,7 +81,10 @@ Deno.serve(async (req) => {
     const url = String(c.social_feed_url || "").trim();
     if (!url) continue;
     try {
-      const res = await fetch(url, { headers: { "User-Agent": UA }, redirect: "follow" });
+      // Fresh copy every time (2026-12-03: the site handed us a cached page and
+      // a new post was missed for hours).
+      const fresh = url + (url.includes("?") ? "&" : "?") + "nc=" + Date.now();
+      const res = await fetch(fresh, { headers: { "User-Agent": UA, "Cache-Control": "no-cache", "Pragma": "no-cache" }, redirect: "follow" });
       if (!res.ok) throw new Error(`feed ${res.status}`);
       const posts = squarespaceInstagram(await res.text());
       const { data: have } = await sb.from("club_social_posts")
