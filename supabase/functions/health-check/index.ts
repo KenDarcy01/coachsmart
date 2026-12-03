@@ -262,8 +262,8 @@ async function explainBackgroundCalls(sb: any): Promise<Finding[] | null> {
       const l = logs[best];
       const name = fnLabel(String(l.fn));
       if (Number(l.s) < 400) {
+        // Slow but finished: nothing was missed, so it isn't listed (Ken 2026-12-03).
         slow++;
-        lines.push(`${name}, ${when}: took ${(Number(l.ms) / 1000).toFixed(1)} s and finished OK. Impact: none.`);
         continue;
       }
       real++;
@@ -297,7 +297,8 @@ async function explainBackgroundCalls(sb: any): Promise<Finding[] | null> {
       lines.push(`${name}, ${when}: ${why}.${after}${impact}`);
     }
     if (errs.length > 20) lines.push(`…and ${errs.length - 20} more.`);
-    const level: Finding["level"] = stillFailing > 0 || real >= 10 ? "critical" : real > 0 ? "warning" : "info";
+    if (real === 0) return [];
+    const level: Finding["level"] = stillFailing > 0|| real >= 10 ? "critical" : real > 0 ? "warning" : "info";
     const title = real === 0
       ? `${slow} slow background run${slow === 1 ? "" : "s"}, all finished OK`
       : stillFailing > 0
@@ -357,7 +358,14 @@ function advise(f: Finding): Finding {
     return { ...f, impact: "Nobody is getting reminders or alerts.", action: `${ASK}check the notification sender today.` };
   }
   if (/^GAA results not updated/.test(t)) return { ...f, impact: "Fixtures, results and scouting pages show older scores. Normal in the off-season." };
-  if (/^Newsletter crawl found nothing/.test(t)) return { ...f, impact: "The next newsletter may be missing club posts.", action: `${ASK}check the newsletter crawl.` };
+  if ((m = t.match(/^Newsletter crawl found nothing for (\d+) days/))) {
+    // The crawl runs fine most nights; "nothing new" usually just means the
+    // club website/Instagram had no new posts (Ken 2026-12-03). Only flag it
+    // after two weeks, when the crawl itself may be broken.
+    const days = Number(m[1]);
+    if (days < 14) return { ...f, level: "info", title: `No new club website posts for ${days} days`, impact: "None. The nightly check of the club's website ran; there was just nothing new to collect for the newsletter.", detail: undefined };
+    return { ...f, impact: "The newsletter may be missing club posts.", action: `${ASK}check the newsletter crawl (nothing new for ${days} days).` };
+  }
   if (/^Database is \d+ MB/.test(t)) return { ...f, impact: "Past 8 GB Supabase charges for extra disk.", action: `${ASK}find what's filling the database.` };
   if (/^Connections at/.test(t)) return { ...f, impact: "If connections run out, the app fails to load.", action: urgent ? `${ASK}check database connections now.` : undefined };
   if (/^Cache hit rate/.test(t)) return { ...f, impact: "The app may feel slower.", action: `${ASK}check database speed.` };
