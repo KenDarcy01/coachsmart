@@ -11,6 +11,12 @@
 -- Additive: new columns, a relaxed check, new functions; existing
 -- functions keep their signatures.
 
+-- Booking columns first (the snapshot below reads opposition).
+ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS opposition text;
+ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS venue text;
+ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS friendly boolean NOT NULL DEFAULT false;
+ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS away boolean NOT NULL DEFAULT false;
+
 -- ------------------------------------------------------------ birth years
 
 ALTER TABLE public.pitch_groups ADD COLUMN IF NOT EXISTS birth_year smallint
@@ -176,10 +182,6 @@ $$;
 
 -- ------------------------------------------------ friendlies and requests
 
-ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS opposition text;
-ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS venue text;
-ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS friendly boolean NOT NULL DEFAULT false;
-ALTER TABLE public.pitch_bookings ADD COLUMN IF NOT EXISTS away boolean NOT NULL DEFAULT false;
 
 -- A request waits with no pitch until it is placed.
 ALTER TABLE public.pitch_bookings DROP CONSTRAINT IF EXISTS pitch_bookings_check1;
