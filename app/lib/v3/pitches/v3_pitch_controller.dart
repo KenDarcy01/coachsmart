@@ -284,25 +284,33 @@ class PitchController extends ChangeNotifier {
   Future<String?> saveGroup(Map<String, dynamic> g) =>
       run(() => api.saveGroup(club.clubId, g));
 
-  /// The words for a booking on the board.
+  /// The words for a booking on the board. Groups show their birth year
+  /// beside the age (Ken, 2026-12-03): "U9 Boys · 2018 v Raheny".
   String titleOf(Booking b) {
     final grp = board?.group(b.groupId);
     if (b.eventId == null) {
-      // A hand-entered friendly: "U9 Boys v Raheny".
+      // A hand-entered friendly: "U9 Boys · 2018 v Raheny".
       if (grp != null && b.kind == 'match' && b.title.trim().isEmpty) {
         return b.opposition.isNotEmpty
-            ? '${grp.name} v ${b.opposition}'
-            : '${grp.name} friendly';
+            ? '${grp.label} v ${b.opposition}'
+            : '${grp.label} friendly';
       }
       if (grp != null) {
         final t = b.title.trim();
-        return t.isEmpty || t.toLowerCase() == grp.name.toLowerCase()
-            ? grp.name
-            : '${grp.name} · $t';
+        if (t.isEmpty || t.toLowerCase() == grp.name.toLowerCase()) {
+          return grp.label;
+        }
+        // "U14 Boys v Raheny" saved as the title: keep one name.
+        if (t.toLowerCase().startsWith('${grp.name.toLowerCase()} ')) {
+          return '${grp.label}${t.substring(grp.name.length)}';
+        }
+        return '${grp.label} · $t';
       }
       if (b.title.isNotEmpty) return b.title;
     }
-    final g = grp?.name ?? (b.teamName.isEmpty ? b.title : group(b.teamName));
+    final g = grp?.label ??
+        board?.groupOfTeam(b.teamId)?.label ??
+        (b.teamName.isEmpty ? b.title : group(b.teamName));
     if (b.kind == 'match' && b.opposition.isNotEmpty) {
       return '$g v ${b.opposition}';
     }
@@ -310,7 +318,7 @@ class PitchController extends ChangeNotifier {
   }
 
   String titleOfEvent(BoardEvent e) {
-    final g = group(e.teamName);
+    final g = board?.groupOfTeam(e.teamId)?.label ?? group(e.teamName);
     return e.isMatch && e.opposition.isNotEmpty ? '$g v ${e.opposition}' : g;
   }
 

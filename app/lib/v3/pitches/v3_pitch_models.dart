@@ -1120,7 +1120,8 @@ class PitchBoard {
     final out = <PlaceItem>[];
     for (final e in events) {
       if (e.matchedPitchId != null || !e.needsPitch) continue;
-      final group = groupName(e.teamName, season: season, clubName: clubName);
+      final group = groupOfTeam(e.teamId)?.label ??
+          groupName(e.teamName, season: season, clubName: clubName);
       final title = e.isMatch && e.opposition.isNotEmpty
           ? '$group v ${e.opposition}'
           : '$group ${e.isMatch ? 'match' : e.type.toLowerCase()}'.trim();
@@ -1142,7 +1143,7 @@ class PitchBoard {
     for (final b in bookings) {
       if (b.status != 'requested') continue;
       final grp = group(b.groupId);
-      final who = grp?.name ??
+      final who = grp?.label ??
           (b.title.isNotEmpty
               ? b.title
               : groupName(b.teamName, season: season, clubName: clubName));

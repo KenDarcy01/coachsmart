@@ -126,6 +126,7 @@ class UnofficialMatch {
       : eventId = int.tryParse('${j['event_id']}') ?? 0,
         friendlyId = int.tryParse('${j['friendly_id']}'),
         groupId = int.tryParse('${j['group_id']}'),
+        teamId = int.tryParse('${j['team_id']}'),
         teamName = '${j['team_name'] ?? ''}',
         female = j['female'] == true,
         code = '${j['code'] ?? ''}',
@@ -156,6 +157,7 @@ class UnofficialMatch {
   /// Set for a friendly the admin entered (not on CoachSmart).
   final int? friendlyId;
   final int? groupId;
+  final int? teamId;
   final String teamName, code, opposition, homeAway, location, note;
   final bool female;
   final DateTime start;
@@ -322,6 +324,24 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
     }
     await showPitchSheet(context, PlaceSheet(c: c, item: item));
     _load(c.monday);
+  }
+
+  /// The group's name with its birth year (Ken, 2026-12-03), falling back
+  /// to the age group read from the team name.
+  String _who(UnofficialMatch u) {
+    final b = c.board;
+    final g = b?.group(u.groupId) ?? b?.groupOfTeam(u.teamId);
+    return g?.label ??
+        groupName(u.teamName, season: c.season, clubName: c.club.name);
+  }
+
+  String _whoOfficial(OfficialFixture f) {
+    final b = c.board;
+    final g = b == null ? null : _groupOfFixture(f, b);
+    if (g != null) return g.label;
+    return f.eventTeam.isNotEmpty
+        ? groupName(f.eventTeam, season: c.season, clubName: c.club.name)
+        : [f.age, f.code].where((x) => x.isNotEmpty).join(' ');
   }
 
   /// What a tap on an unofficial match does: open its booking, place it,
@@ -663,7 +683,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
       final status = f.status.toLowerCase();
       if (!f.isHome || f.booking != null) continue;
       if (status.contains('postpon') || status.contains('cancel')) continue;
-      final age = [f.age, f.code].where((s) => s.isNotEmpty).join(' ');
+      final age = _whoOfficial(f);
       needs.add((
         f.start,
         _todoRow(f.start, '$age v ${f.away}', f.comp,
@@ -672,8 +692,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
     }
     for (final u in un) {
       if (u.away || u.booking != null) continue;
-      final name =
-          groupName(u.teamName, season: c.season, clubName: c.club.name);
+      final name = _who(u);
       needs.add((
         u.start,
         _todoRow(
@@ -1003,9 +1022,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
       final female = f.code.toLowerCase().contains('lgfa') ||
           f.code.toLowerCase().contains('ladies');
       final b = bk(f.booking);
-      final team = f.eventTeam.isNotEmpty
-          ? groupName(f.eventTeam, season: c.season, clubName: c.club.name)
-          : [f.age, f.code].where((x) => x.isNotEmpty).join(' ');
+      final team = _whoOfficial(f);
       final status = f.status.toLowerCase();
       rows.add(_SheetRow(
         code: codeOf(f.code, female: female, name: '${f.comp} ${f.eventTeam}'),
@@ -1033,8 +1050,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
     }
     for (final u in un) {
       final b = bk(u.booking);
-      final name =
-          groupName(u.teamName, season: c.season, clubName: c.club.name);
+      final name = _who(u);
       final ours = c.club.name;
       rows.add(_SheetRow(
         code: codeOf(u.code, female: u.female, name: u.teamName),
@@ -1519,7 +1535,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
         if (off) PitchTag(f.status, colour: PT.redText),
         PitchTag(
             f.eventId != null
-                ? 'On CoachSmart · ${groupName(f.eventTeam, season: c.season, clubName: c.club.name)}'
+                ? 'On CoachSmart · ${_whoOfficial(f)}'
                 : 'Not on CoachSmart',
             colour: f.eventId != null ? PT.green : PT.muted),
       ],
@@ -1529,7 +1545,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
   }
 
   Widget _unofficialCard(UnofficialMatch u) {
-    final name = groupName(u.teamName, season: c.season, clubName: c.club.name);
+    final name = _who(u);
     final home = !u.away;
     final VoidCallback? tapU = _tapOf(u);
     return _card(
