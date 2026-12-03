@@ -124,22 +124,48 @@ class OfficialFixture {
 class UnofficialMatch {
   UnofficialMatch.fromJson(Map j)
       : eventId = int.tryParse('${j['event_id']}') ?? 0,
+        friendlyId = int.tryParse('${j['friendly_id']}'),
+        groupId = int.tryParse('${j['group_id']}'),
         teamName = '${j['team_name'] ?? ''}',
         female = j['female'] == true,
         code = '${j['code'] ?? ''}',
         opposition = '${j['opposition'] ?? ''}'.trim(),
         homeAway = '${j['home_away'] ?? ''}',
         location = '${j['location'] ?? ''}'.trim(),
+        note = '${j['note'] ?? ''}'.trim(),
         start = parseLocal(j['starts_at']),
-        booking = j['booking'] is Map
-            ? FixtureBooking.fromJson(j['booking'] as Map)
-            : null;
+        end = j['ends_at'] == null ? null : parseLocal(j['ends_at']),
+        requestId = _requestOf(j['booking']),
+        booking = _bookingOf(j);
+
+  // A request still waiting for a pitch counts as unassigned.
+  static int? _requestOf(dynamic b) => b is Map && b['status'] == 'requested'
+      ? int.tryParse('${b['booking_id']}')
+      : null;
+
+  // An away friendly's own "offsite" booking just means away.
+  static FixtureBooking? _bookingOf(Map j) {
+    final b = j['booking'];
+    if (b is! Map || b['status'] == 'requested') return null;
+    if (j['friendly_id'] != null && b['status'] == 'offsite') return null;
+    return FixtureBooking.fromJson(b);
+  }
+
   final int eventId;
-  final String teamName, code, opposition, homeAway, location;
+
+  /// Set for a friendly the admin entered (not on CoachSmart).
+  final int? friendlyId;
+  final int? groupId;
+  final String teamName, code, opposition, homeAway, location, note;
   final bool female;
   final DateTime start;
+  final DateTime? end;
+
+  /// The request booking when it is waiting in Needs a pitch.
+  final int? requestId;
   final FixtureBooking? booking;
   bool get away => homeAway.toLowerCase() == 'away';
+  bool get friendly => friendlyId != null;
 }
 
 class PitchFixturesView extends StatefulWidget {
@@ -248,13 +274,16 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
       OfficialFixture? f}) async {
     final board = c.board;
     if (board == null) return;
+    final req = u?.requestId;
     // Straight from the list, whether or not the board's "Needs a pitch"
     // has it (Ken, 2026-11-16: "why can't I just add?").
     final item = board
             .inbox(clubName: c.club.name, season: c.season)
             .where((i) =>
-                (gameId != null && i.fixture?.gameId == gameId) ||
-                (eventId != null && i.event?.eventId == eventId))
+                (req != null && i.request?.bookingId == req) ||
+                (req == null &&
+                    ((gameId != null && i.fixture?.gameId == gameId) ||
+                        (eventId != null && i.event?.eventId == eventId))))
             .firstOrNull ??
         [
           for (final f in board.fixtures)
@@ -275,7 +304,7 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
                 home: f.home,
                 away: f.away,
                 venue: f.venue))) ??
-        (u == null
+        (u == null || u.friendly || req != null
             ? null
             : c.itemOfEvent(BoardEvent(
                 eventId: u.eventId,
@@ -293,6 +322,22 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
     }
     await showPitchSheet(context, PlaceSheet(c: c, item: item));
     _load(c.monday);
+  }
+
+  /// What a tap on an unofficial match does: open its booking, place it,
+  /// or (an away friendly) change it.
+  VoidCallback? _tapOf(UnofficialMatch u) => u.booking != null
+      ? () => _openBooking(u.booking!.bookingId)
+      : !u.away
+          ? () => _place(eventId: u.eventId, u: u)
+          : u.friendly
+              ? () => _friendly(u)
+              : null;
+
+  Future<void> _friendly([UnofficialMatch? u]) async {
+    final saved =
+        await showPitchSheet<bool>(context, FriendlySheet(c: c, u: u));
+    if (saved == true) _load(c.monday);
   }
 
   /// The group a league fixture is for: the linked event's team, else
@@ -371,7 +416,9 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
           gameId: f.gameId, eventId: f.eventId));
     }
     for (final u in _unofficial ?? const <UnofficialMatch>[]) {
-      if (u.away || u.booking != null) continue;
+      if (u.away || u.booking != null || u.friendly || u.requestId != null) {
+        continue;
+      }
       final team = board.events
           .where((e) => e.eventId == u.eventId)
           .map((e) => e.teamId)
@@ -430,6 +477,11 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
           runSpacing: 8,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
+            SizedBox(
+              width: 190,
+              child: PitchButton('+ Add a friendly',
+                  compact: true, onTap: c.busy ? null : () => _friendly()),
+            ),
             SizedBox(
               width: 200,
               child: PitchButton('Fill from defaults',
@@ -627,8 +679,10 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
         _todoRow(
             u.start,
             u.opposition.isEmpty ? name : '$name v ${u.opposition}',
-            'Unofficial: on CoachSmart only',
-            onTap: () => _place(eventId: u.eventId, u: u))
+            u.friendly
+                ? 'Unofficial: home friendly'
+                : 'Unofficial: on CoachSmart only',
+            onTap: _tapOf(u))
       ));
     }
     needs.sort((a, b) => a.$1.compareTo(b.$1));
@@ -654,7 +708,11 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
         children: [
           _weekRow(),
-          const SizedBox(height: 4),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
+            child: PitchButton('+ Add a friendly or training request',
+                compact: true, onTap: c.busy ? null : () => _friendly()),
+          ),
           _step(
               1,
               needs.isEmpty
@@ -888,8 +946,10 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
                 list([for (final f in off) (f.start, _officialCard(f))]),
             ],
             _league
-                ? head('Unofficial matches',
-                    'On CoachSmart only, not on the official list', un.length)
+                ? head(
+                    'Unofficial matches',
+                    'On CoachSmart or added here, not on the official list',
+                    un.length)
                 : head('Matches', 'On CoachSmart this week', un.length),
             if (un.isEmpty)
               Text('None this week.', style: PT.inter(14, color: PT.muted))
@@ -994,11 +1054,9 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
         slot: _slot(u.booking, home: !u.away, venue: u.location),
         referee: b?.referee ?? '',
         rooms: b?.dressingRooms ?? '',
-        onTap: u.booking != null
-            ? () => _openBooking(u.booking!.bookingId)
-            : !u.away
-                ? () => _place(eventId: u.eventId, u: u)
-                : null,
+        note:
+            u.friendly ? 'Friendly${u.note.isEmpty ? '' : ' · ${u.note}'}' : '',
+        onTap: _tapOf(u),
       ));
     }
     rows.sort((a, b) => a.start.compareTo(b.start));
@@ -1473,18 +1531,18 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
   Widget _unofficialCard(UnofficialMatch u) {
     final name = groupName(u.teamName, season: c.season, clubName: c.club.name);
     final home = !u.away;
-    final VoidCallback? tapU = u.booking != null
-        ? () => _openBooking(u.booking!.bookingId)
-        : home
-            ? () => _place(eventId: u.eventId, u: u)
-            : null;
+    final VoidCallback? tapU = _tapOf(u);
     return _card(
       bar: codeColour(codeOf(u.code, female: u.female, name: u.teamName)),
       start: u.start,
       title: u.opposition.isEmpty ? name : '$name v ${u.opposition}',
       lines: [
-        [u.teamName, if (u.code.isNotEmpty) u.code].join(' · '),
+        [
+          if (u.friendly) 'Friendly, not on CoachSmart' else u.teamName,
+          if (u.code.isNotEmpty) u.code
+        ].join(' · '),
         if (u.location.isNotEmpty) 'Location: ${u.location}',
+        if (u.note.isNotEmpty) u.note,
       ],
       tags: [
         if (!u.away)
@@ -1525,4 +1583,248 @@ class _SheetRow {
   /// our pitches (Ken 2026-11-25).
   final Widget slot;
   final VoidCallback? onTap;
+}
+
+/// Adds or changes a match or session that isn't on CoachSmart (Ken,
+/// 2026-12-03): friendlies are set up by phone, so the admin enters them.
+/// A home friendly or a training request waits in "Needs a pitch"; an away
+/// friendly goes straight onto Fixtures. If the coach later adds the same
+/// match on CoachSmart (same team, same day), the two are joined.
+class FriendlySheet extends StatefulWidget {
+  const FriendlySheet({super.key, required this.c, this.u, this.request});
+  final PitchController c;
+
+  /// An entered friendly to change (from Fixtures).
+  final UnofficialMatch? u;
+
+  /// An entered request to change (from Needs a pitch).
+  final Booking? request;
+  @override
+  State<FriendlySheet> createState() => _FriendlySheetState();
+}
+
+class _FriendlySheetState extends State<FriendlySheet> {
+  PitchController get c => widget.c;
+  int? _group;
+  String _purpose = 'home';
+  late DateTime _day;
+  final _time = TextEditingController();
+  int _mins = 60;
+  final _opp = TextEditingController();
+  final _venue = TextEditingController();
+  final _note = TextEditingController();
+  bool _minsSet = false;
+  int? get _id => widget.u?.friendlyId ?? widget.request?.bookingId;
+
+  @override
+  void initState() {
+    super.initState();
+    final u = widget.u, r = widget.request;
+    final start = u?.start ?? r?.start;
+    final end = u?.end ?? r?.end;
+    _day = dayOf(start ?? _defaultDay());
+    _time.text = start == null ? '' : timeOf(start);
+    if (start != null && end != null) {
+      _mins = end.difference(start).inMinutes;
+      _minsSet = true;
+    }
+    _group = u?.groupId ?? r?.groupId;
+    _purpose = u != null
+        ? (u.away ? 'away' : 'home')
+        : r != null
+            ? (r.kind == 'training' ? 'training' : (r.away ? 'away' : 'home'))
+            : 'home';
+    _opp.text = u?.opposition ?? r?.opposition ?? '';
+    _venue.text = u?.location ?? r?.venue ?? '';
+    _note.text = u?.note ?? r?.note ?? '';
+  }
+
+  // The day shown on the board, or Saturday of the week shown.
+  DateTime _defaultDay() {
+    final d = c.day;
+    return d.weekday >= 6 || d.isAfter(c.today)
+        ? d
+        : c.monday.add(const Duration(days: 5));
+  }
+
+  int _suggested() {
+    final g = c.board?.group(_group);
+    return (c.board?.durations ?? const PitchDurations()).minutesFor(
+        _purpose == 'training' ? 'training' : 'match',
+        g == null ? null : ageOf(g.name));
+  }
+
+  Future<void> _pickDay() async {
+    final d = await showDatePicker(
+        context: context,
+        initialDate: _day,
+        firstDate: c.today.subtract(const Duration(days: 30)),
+        lastDate: c.today.add(const Duration(days: 400)));
+    if (d != null) setState(() => _day = dayOf(d));
+  }
+
+  Future<void> _save() async {
+    final t = parseHhmm(_time.text.trim());
+    if (_group == null) return pitchSnack(context, 'Pick the group.');
+    if (t == null) return pitchSnack(context, 'Add the time, e.g. 11:00.');
+    final start = atMinutes(_day, t);
+    final mins = _minsSet ? _mins : _suggested();
+    final err = await c.saveRequest({
+      if (_id != null) 'booking_id': _id,
+      'group_id': _group,
+      'purpose': _purpose,
+      'starts_at': isoLocal(start),
+      'ends_at': isoLocal(start.add(Duration(minutes: mins))),
+      'opposition': _purpose == 'training' ? '' : _opp.text.trim(),
+      'venue': _purpose == 'away' ? _venue.text.trim() : '',
+      'note': _note.text.trim(),
+    });
+    if (!mounted) return;
+    if (err != null) return pitchSnack(context, err);
+    pitchSnack(
+        context,
+        _purpose == 'away'
+            ? 'Away friendly added to Fixtures.'
+            : 'Added to Needs a pitch.');
+    Navigator.pop(context, true);
+  }
+
+  Future<void> _delete() async {
+    final id = _id;
+    if (id == null) return;
+    final err = await c
+        .run(() => c.api.deleteBooking(c.club.clubId, id, following: false));
+    if (!mounted) return;
+    if (err != null) return pitchSnack(context, err);
+    Navigator.pop(context, true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final board = c.board;
+    final accent = c.club.accent;
+    final groups = board?.groups ?? const <PitchGroup>[];
+    final mins = _minsSet ? _mins : _suggested();
+    Widget chip(String label, bool on, VoidCallback tap) =>
+        ChoiceChip(label: Text(label), selected: on, onSelected: (_) => tap());
+    return SafeArea(
+      top: false,
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        Flexible(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_id == null ? 'Add a friendly or request' : 'Change it',
+                  style: PT.tight(20)),
+              const SizedBox(height: 4),
+              Text(
+                  'For matches and sessions that aren\'t on CoachSmart. '
+                  'If the coach adds it later, the two are joined.',
+                  style: PT.inter(13, color: PT.muted)),
+              const SizedBox(height: 12),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                chip('Home friendly', _purpose == 'home',
+                    () => setState(() => _purpose = 'home')),
+                chip('Away friendly', _purpose == 'away',
+                    () => setState(() => _purpose = 'away')),
+                chip('Training', _purpose == 'training',
+                    () => setState(() => _purpose = 'training')),
+              ]),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<int?>(
+                initialValue: _group,
+                isExpanded: true,
+                dropdownColor: PT.card2,
+                style: PT.inter(15),
+                decoration: pitchInput('Group'),
+                items: [
+                  for (final g in groups)
+                    DropdownMenuItem<int?>(
+                        value: g.groupId,
+                        child: Text(g.name, overflow: TextOverflow.ellipsis)),
+                ],
+                onChanged: (v) => setState(() => _group = v),
+              ),
+              if (_purpose != 'training') ...[
+                const SizedBox(height: 10),
+                TextField(
+                    controller: _opp,
+                    style: PT.inter(15),
+                    decoration: pitchInput('Opposition', hint: 'Raheny')),
+              ],
+              if (_purpose == 'away') ...[
+                const SizedBox(height: 10),
+                TextField(
+                    controller: _venue,
+                    style: PT.inter(15),
+                    decoration:
+                        pitchInput('Venue', hint: 'Where it\'s played')),
+              ],
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: _pickDay,
+                    child: InputDecorator(
+                      decoration: pitchInput('Date'),
+                      child: Text(
+                          '${kWeekdays[_day.weekday - 1]} ${_day.day} '
+                          '${kMonths[_day.month - 1].substring(0, 3)}',
+                          style: PT.inter(15)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 110,
+                  child: TextField(
+                      controller: _time,
+                      style: PT.inter(15),
+                      decoration: pitchInput('Time', hint: '11:00')),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Text('Length', style: PT.inter(13, color: PT.muted)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final m in {45, 60, 75, 90, mins}.toList()..sort())
+                  chip(
+                      '$m min',
+                      mins == m,
+                      () => setState(() {
+                            _mins = m;
+                            _minsSet = true;
+                          })),
+              ]),
+              const SizedBox(height: 12),
+              TextField(
+                  controller: _note,
+                  style: PT.inter(15),
+                  decoration: pitchInput('Note',
+                      hint: 'Who asked, anything the admin should know')),
+            ]),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
+          child: Row(children: [
+            Expanded(
+                child: _id == null
+                    ? PitchButton('Cancel', onTap: () => Navigator.pop(context))
+                    : PitchButton('Delete',
+                        danger: true, onTap: c.busy ? null : _delete)),
+            const SizedBox(width: 8),
+            Expanded(
+                child: PitchButton(
+                    _purpose == 'away'
+                        ? 'Add to Fixtures'
+                        : 'Add to Needs a pitch',
+                    accent: accent,
+                    onTap: c.busy ? null : _save)),
+          ]),
+        ),
+      ]),
+    );
+  }
 }

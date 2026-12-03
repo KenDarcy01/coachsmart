@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 
 import 'v3_pitch_theme.dart';
 import 'v3_pitch_controller.dart';
+import 'v3_pitch_fixtures.dart' show FriendlySheet;
 import 'v3_pitch_models.dart';
 import 'v3_pitch_sheets.dart';
 
@@ -1080,6 +1081,13 @@ class PitchInbox extends StatelessWidget {
                         ? 'Nothing waiting this weekend.'
                         : 'Nothing waiting on weekdays this week.',
                 style: PT.inter(13.5, color: PT.muted)),
+          // Not on CoachSmart: a friendly or a session asked for by phone
+          // (Ken, 2026-12-03).
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: PitchButton('+ Add a friendly or request',
+                compact: true, onTap: () => open(FriendlySheet(c: c))),
+          ),
           for (final i in [...today, ...later])
             _drag(DragItem(i), _ItemCard(c: c, item: i, dim: !now(i)),
                 () => open(PlaceSheet(c: c, item: i))),

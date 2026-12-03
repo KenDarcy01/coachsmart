@@ -58,7 +58,9 @@ class PitchApi {
   }
 
   Future<PitchBoard> board(int clubId, DateTime from, DateTime to) async {
-    final r = await _rpc('pitch_board_v2',
+    // v3 also joins hand-entered friendlies to CoachSmart matches and adds
+    // what a booking keeps itself (opposition, venue, friendly, away).
+    final r = await _rpc('pitch_board_v3',
         {'p_club': clubId, 'p_from': _d(from), 'p_to': _d(to)});
     // Times marked not available (shaded on the board); none if not set up.
     dynamic blocks;
@@ -267,9 +269,15 @@ class PitchApi {
   /// The week's matches: official (league feed) and CoachSmart-only.
   Future<Map> fixturesWeek(int clubId, DateTime monday) async {
     final r = await _rpc(
-        'pitch_fixtures_week', {'p_club': clubId, 'p_monday': _d(monday)});
+        'pitch_fixtures_week_v2', {'p_club': clubId, 'p_monday': _d(monday)});
     return r is Map ? r : const {};
   }
+
+  /// Adds or changes a hand-entered friendly or request (Ken, 2026-12-03):
+  /// {booking_id?, group_id, purpose: training|home|away, starts_at,
+  /// ends_at, opposition, venue, note}.
+  Future<void> saveRequest(int clubId, Map<String, dynamic> p) =>
+      _rpc('pitch_request_save', {'p_club': clubId, 'p': p});
 
   /// Changes seen in the league fixtures (newest first) and the unread count.
   Future<Map> fixtureChanges(int clubId) async {

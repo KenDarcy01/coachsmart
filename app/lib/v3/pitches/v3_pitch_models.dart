@@ -547,9 +547,11 @@ class PitchGroup {
       this.teamId,
       this.teamName = '',
       this.sessions = 0,
-      this.booked = 0});
+      this.booked = 0,
+      this.birthYear});
 
   factory PitchGroup.fromJson(Map j) => PitchGroup(
+      birthYear: _intOrNull(j['birth_year']),
       groupId: _int(j['group_id']),
       name: _s(j['name']),
       code: _s(j['code']).isEmpty ? 'Other' : _s(j['code']),
@@ -569,6 +571,10 @@ class PitchGroup {
 
   /// Training slots it has in the loaded week.
   final int booked;
+
+  /// Year the players were born (Ken, 2026-12-03): groups move up an age
+  /// group each January, so the name's U number comes from the week shown.
+  final int? birthYear;
 
   bool get short => sessions > 0 && booked < sessions;
   PitchCode get codeKey => codeOf(code, name: name);
@@ -620,9 +626,15 @@ class Booking {
       this.code = '',
       this.eventTitle = '',
       this.opposition = '',
-      this.groupId});
+      this.groupId,
+      this.venue = '',
+      this.friendly = false,
+      this.away = false});
 
-  factory Booking.fromJson(Map j, {int? groupId}) => Booking(
+  factory Booking.fromJson(Map j, {int? groupId, Map? extra}) => Booking(
+      venue: _s(extra?['venue']),
+      friendly: _b(extra?['friendly']),
+      away: _b(extra?['away']),
       groupId: groupId ?? _intOrNull(j['group_id']),
       bookingId: _int(j['booking_id']),
       pitchId: _intOrNull(j['pitch_id']),
@@ -643,7 +655,9 @@ class Booking {
       rolledFrom: _intOrNull(j['rolled_from']),
       code: _s(j['code']).isNotEmpty ? _s(j['code']) : _s(j['event_code']),
       eventTitle: _s(j['event_title']),
-      opposition: _s(j['opposition']));
+      opposition: _s(j['opposition']).isNotEmpty
+          ? _s(j['opposition'])
+          : _s(extra?['opposition']));
 
   final int bookingId;
   final int? pitchId;
@@ -666,6 +680,12 @@ class Booking {
   final String eventTitle;
   final String opposition;
   final int? groupId;
+
+  /// Hand-entered by the admin (not on CoachSmart): a friendly, home or
+  /// away, and where an away one is played.
+  final bool friendly;
+  final bool away;
+  final String venue;
 
   bool get confirmed => status == 'confirmed';
   bool get offsite => status == 'offsite';
@@ -886,12 +906,18 @@ class PitchBoard {
     final bg =
         j['booking_groups'] is Map ? j['booking_groups'] as Map : const {};
     final week = j['week'] is Map ? j['week'] as Map : const {};
+    final extras =
+        j['booking_extras'] is Map ? j['booking_extras'] as Map : const {};
     return PitchBoard(
         pitches: [for (final p in _list(j['pitches'])) Pitch.fromJson(p)],
         closures: [for (final c in _list(j['closures'])) Closure.fromJson(c)],
         bookings: [
           for (final b in _list(j['bookings']))
-            Booking.fromJson(b, groupId: _intOrNull(bg['${b['booking_id']}']))
+            Booking.fromJson(b,
+                groupId: _intOrNull(bg['${b['booking_id']}']),
+                extra: extras['${b['booking_id']}'] is Map
+                    ? extras['${b['booking_id']}'] as Map
+                    : null)
         ],
         groups: [for (final g in _list(j['groups'])) PitchGroup.fromJson(g)],
         blocks: [
@@ -1111,16 +1137,29 @@ class PitchBoard {
     }
     for (final b in bookings) {
       if (b.status != 'requested') continue;
-      out.add(PlaceItem(
-          title: b.title.isNotEmpty
+      final grp = group(b.groupId);
+      final who = grp?.name ??
+          (b.title.isNotEmpty
               ? b.title
-              : groupName(b.teamName, season: season, clubName: clubName),
-          subtitle: 'Request',
+              : groupName(b.teamName, season: season, clubName: clubName));
+      out.add(PlaceItem(
+          title: b.kind == 'match' && b.opposition.isNotEmpty
+              ? '$who v ${b.opposition}'
+              : b.kind == 'match'
+                  ? '$who friendly'
+                  : '$who training',
+          subtitle: [
+            b.kind == 'match' ? 'Home friendly' : 'Request',
+            if (b.note.isNotEmpty) b.note
+          ].join(' · '),
           start: b.start,
           kind: b.kind,
-          codeKey: codeOf(b.code,
-              female: b.female, name: '${b.teamName} ${b.title}'),
+          codeKey: grp != null
+              ? codeOf(grp.code, name: grp.name)
+              : codeOf(b.code,
+                  female: b.female, name: '${b.teamName} ${b.title}'),
           request: b,
+          age: ageOf(who),
           teamId: b.teamId));
     }
     out.sort((a, b) => a.start.compareTo(b.start));

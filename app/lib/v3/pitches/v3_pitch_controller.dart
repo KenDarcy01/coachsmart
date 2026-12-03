@@ -144,8 +144,13 @@ class PitchController extends ChangeNotifier {
     return run(() => api.saveBooking(club.clubId, p));
   }
 
-  /// Marks an item as not on our pitches (away, or another venue).
+  /// Marks an item as not on our pitches (away, or another venue). A
+  /// declined request is removed (Ken, 2026-12-03).
   Future<String?> offsite(PlaceItem item) {
+    if (item.request != null) {
+      return run(() => api.deleteBooking(club.clubId, item.request!.bookingId,
+          following: false));
+    }
     final p = <String, dynamic>{
       'status': 'offsite',
       'starts_at': isoLocal(item.start),
@@ -158,6 +163,10 @@ class PitchController extends ChangeNotifier {
     };
     return run(() => api.saveBooking(club.clubId, p));
   }
+
+  /// Adds or changes a hand-entered friendly or request.
+  Future<String?> saveRequest(Map<String, dynamic> p) =>
+      run(() => api.saveRequest(club.clubId, p));
 
   Future<String?> saveBooking(Map<String, dynamic> p) =>
       run(() => api.saveBooking(club.clubId, p));
@@ -279,6 +288,12 @@ class PitchController extends ChangeNotifier {
   String titleOf(Booking b) {
     final grp = board?.group(b.groupId);
     if (b.eventId == null) {
+      // A hand-entered friendly: "U9 Boys v Raheny".
+      if (grp != null && b.kind == 'match' && b.title.trim().isEmpty) {
+        return b.opposition.isNotEmpty
+            ? '${grp.name} v ${b.opposition}'
+            : '${grp.name} friendly';
+      }
       if (grp != null) {
         final t = b.title.trim();
         return t.isEmpty || t.toLowerCase() == grp.name.toLowerCase()

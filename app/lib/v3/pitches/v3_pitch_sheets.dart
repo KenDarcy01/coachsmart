@@ -438,7 +438,7 @@ class _PlaceSheetState extends State<PlaceSheet> {
       tag: PitchTag(item.fixture != null
           ? 'Official fixture'
           : item.request != null
-              ? 'Request'
+              ? (item.request!.friendly ? 'Home friendly' : 'Request')
               : item.matchedPitchId != null
                   ? 'Event · confirm its pitch'
                   : item.kind == 'match'

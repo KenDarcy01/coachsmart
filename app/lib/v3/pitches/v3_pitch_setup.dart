@@ -757,6 +757,7 @@ class PitchGroupsView extends StatelessWidget {
     var code = g?.code ?? 'Football';
     int? team = g?.teamId;
     var sessions = g?.sessions ?? 2;
+    final birth = TextEditingController(text: g?.birthYear?.toString() ?? '');
     final home0 = g == null ? null : c.homes[g.groupId];
     int? homePitch = home0?.pitchId;
     int? homeDay = home0?.day;
@@ -779,6 +780,14 @@ class PitchGroupsView extends StatelessWidget {
                         style: PT.inter(15),
                         decoration: pitchInput('Name',
                             hint: 'U14 Boys, Nursery, All Stars')),
+                    const SizedBox(height: 10),
+                    TextField(
+                        controller: birth,
+                        keyboardType: TextInputType.number,
+                        style: PT.inter(15),
+                        decoration: pitchInput('Birth year',
+                            hint:
+                                'e.g. 2018. Moves the group up each January')),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: code,
@@ -894,6 +903,7 @@ class PitchGroupsView extends StatelessWidget {
       'code': code,
       'team_id': team,
       'sessions': sessions,
+      'birth_year': int.tryParse(birth.text.trim()),
     });
     if (context.mounted)
       pitchSnack(context, err ?? '${name.text.trim()} saved.');
@@ -957,7 +967,8 @@ class PitchGroupsView extends StatelessWidget {
                           Text(g.name,
                               style: PT.inter(15, weight: FontWeight.w600)),
                           Text(
-                              '${g.code} · ${g.teamId == null ? 'not on CoachSmart' : g.teamName}',
+                              '${g.code} · ${g.teamId == null ? 'not on CoachSmart' : g.teamName}'
+                              '${g.birthYear == null ? '' : ' · born ${g.birthYear}'}',
                               style: PT.inter(12.5, color: PT.muted)),
                           if (c.homes[g.groupId] case final h?)
                             Text('Home: ${homeLabel(board, h)}',

@@ -1284,6 +1284,64 @@ void main() {
     expect(find.text('Free pitches'), findsOneWidget);
   });
 
+  testWidgets('friendlies: entered by the admin, placed or declined',
+      (t) async {
+    final api = _FriendlyApi();
+    await _pump(t, const Size(1440, 900), api);
+    await t.tap(find.text('By day'));
+    await t.pumpAndSettle();
+    // Away friendly: straight onto Fixtures, no pitch needed.
+    expect(find.text('U10 Girls v Naomh Barrog'), findsOneWidget);
+    expect(find.text('Away · Kilbarrack'), findsOneWidget);
+    // Home friendly: waiting for a pitch.
+    expect(find.text('U8 Boys v Raheny'), findsOneWidget);
+    await _shot(t, 'pp-friendlies');
+    // Adding one.
+    await t.tap(find.text('+ Add a friendly'));
+    await t.pumpAndSettle();
+    expect(find.text('Add a friendly or request'), findsOneWidget);
+    await t.tap(find.text('Away friendly'));
+    await t.pumpAndSettle();
+    expect(find.text('Venue'), findsOneWidget);
+    await t.tap(find.text('Group'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('U13 Boys').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Opposition'), 'Raheny');
+    await t.enterText(find.widgetWithText(TextField, 'Time'), '10:30');
+    await _shot(t, 'pp-friendly-sheet', whole: true);
+    await t.tap(find.text('Add to Fixtures'));
+    await t.pumpAndSettle();
+    expect(api.requests.single['purpose'], 'away');
+    expect(api.requests.single['group_id'], 3);
+    expect(api.requests.single['starts_at'], startsWith('2026-11-21T10:30'));
+
+    // On the board it waits in Needs a pitch; declining removes it.
+    await t.tap(find.text('Day board').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Day').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Needs a pitch · Groups'));
+    await t.pumpAndSettle();
+    expect(find.text('+ Add a friendly or request'), findsOneWidget);
+    final card = find.descendant(
+        of: find.byType(PitchInbox), matching: find.text('U8 Boys v Raheny'));
+    await t.ensureVisible(card);
+    await t.pumpAndSettle();
+    await t.tap(card);
+    await t.pumpAndSettle();
+    expect(find.text('Home friendly'), findsOneWidget);
+    await t.tap(find.text('Decline'));
+    await t.pumpAndSettle();
+    expect(api.deleted, [700]);
+  });
+
+  test('groups move up an age group each January', () {
+    final g = PitchGroup.fromJson(
+        {'group_id': 2, 'name': 'U9 Boys', 'birth_year': 2018});
+    expect(g.birthYear, 2018);
+  });
+
   testWidgets('laptop: tap an empty part of a pitch to add a booking',
       (t) async {
     await _pumpBoard(t, const Size(1440, 900), FakePitchApi());
@@ -1334,6 +1392,77 @@ void main() {
     expect(find.text('U8 BOYS THIS WEEK'), findsOneWidget);
     await _shot(t, 'pp-member-team');
   });
+}
+
+/// Friendlies and requests the admin entered (Ken 2026-12-03): a home
+/// friendly waiting for a pitch, and an away friendly on Fixtures.
+class _FriendlyApi extends FakePitchApi {
+  final requests = <Map<String, dynamic>>[];
+  final deleted = <int>[];
+  @override
+  Future<PitchBoard> board(int clubId, DateTime from, DateTime to) async {
+    final j = boardWithGroups();
+    (j['bookings'] as List).add({
+      'booking_id': 700,
+      'pitch_id': null,
+      'part': 15,
+      'starts_at': '2026-11-22T11:00:00',
+      'ends_at': '2026-11-22T12:00:00',
+      'kind': 'match',
+      'status': 'requested',
+      'note': 'Asked by phone',
+    });
+    (j['booking_groups'] as Map)['700'] = 2;
+    j['booking_extras'] = {
+      '700': {'opposition': 'Raheny', 'friendly': true, 'away': false},
+    };
+    return PitchBoard.fromJson(j);
+  }
+
+  @override
+  Future<Map> fixturesWeek(int clubId, DateTime monday) async {
+    final r =
+        Map<String, dynamic>.from(await super.fixturesWeek(clubId, monday));
+    r['unofficial'] = [
+      ...(r['unofficial'] as List),
+      {
+        'event_id': null,
+        'friendly_id': 700,
+        'group_id': 2,
+        'team_name': 'U8 Boys',
+        'code': 'Football',
+        'opposition': 'Raheny',
+        'home_away': 'Home',
+        'location': '',
+        'starts_at': '2026-11-22T11:00:00',
+        'ends_at': '2026-11-22T12:00:00',
+        'booking': {'booking_id': 700, 'status': 'requested', 'pitch': null},
+      },
+      {
+        'event_id': null,
+        'friendly_id': 701,
+        'group_id': 6,
+        'team_name': 'U10 Girls',
+        'code': 'Ladies Football',
+        'female': true,
+        'opposition': 'Naomh Barrog',
+        'home_away': 'Away',
+        'location': 'Kilbarrack',
+        'starts_at': '2026-11-21T12:00:00',
+        'ends_at': '2026-11-21T13:00:00',
+        'booking': {'booking_id': 701, 'status': 'offsite', 'pitch': null},
+      },
+    ];
+    return r;
+  }
+
+  @override
+  Future<void> saveRequest(int clubId, Map<String, dynamic> p) async =>
+      requests.add(p);
+  @override
+  Future<void> deleteBooking(int clubId, int bookingId,
+          {bool following = true}) async =>
+      deleted.add(bookingId);
 }
 
 /// Mock-up data (Ken 2026-11-23): weekday evening slots on the grass, like
