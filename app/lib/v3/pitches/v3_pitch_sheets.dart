@@ -807,11 +807,9 @@ class _BookingSheetState extends State<BookingSheet> {
               for (final g in groups)
                 DropdownMenuItem<int?>(
                     value: g.groupId,
-                    child: Text(
-                        g.teamName.isEmpty
-                            ? g.label
-                            : '${g.label}  ·  ${g.teamName}',
-                        overflow: TextOverflow.ellipsis)),
+                    // One name per group (Ken 2026-12-03: the team name
+                    // repeated it).
+                    child: Text(g.label, overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => setState(() => _groupId = v),
           ),
