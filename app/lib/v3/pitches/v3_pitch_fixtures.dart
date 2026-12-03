@@ -1742,7 +1742,7 @@ class _FriendlySheetState extends State<FriendlySheet> {
                   for (final g in groups)
                     DropdownMenuItem<int?>(
                         value: g.groupId,
-                        child: Text(g.name, overflow: TextOverflow.ellipsis)),
+                        child: Text(g.label, overflow: TextOverflow.ellipsis)),
                 ],
                 onChanged: (v) => setState(() => _group = v),
               ),

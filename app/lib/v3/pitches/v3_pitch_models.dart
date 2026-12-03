@@ -577,6 +577,10 @@ class PitchGroup {
   final int? birthYear;
 
   bool get short => sessions > 0 && booked < sessions;
+
+  /// The name with the birth year wherever a group is listed (Ken,
+  /// 2026-12-03): "U9 Boys · 2018".
+  String get label => birthYear == null ? name : '$name · $birthYear';
   PitchCode get codeKey => codeOf(code, name: name);
 }
 

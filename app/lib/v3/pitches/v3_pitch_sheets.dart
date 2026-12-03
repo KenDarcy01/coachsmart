@@ -809,8 +809,8 @@ class _BookingSheetState extends State<BookingSheet> {
                     value: g.groupId,
                     child: Text(
                         g.teamName.isEmpty
-                            ? g.name
-                            : '${g.name}  ·  ${g.teamName}',
+                            ? g.label
+                            : '${g.label}  ·  ${g.teamName}',
                         overflow: TextOverflow.ellipsis)),
             ],
             onChanged: (v) => setState(() => _groupId = v),

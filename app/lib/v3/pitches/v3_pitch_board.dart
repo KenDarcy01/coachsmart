@@ -1256,7 +1256,7 @@ class _GroupCard extends StatelessWidget {
         Expanded(
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(g.name, style: PT.inter(14, weight: FontWeight.w600)),
+            Text(g.label, style: PT.inter(14, weight: FontWeight.w600)),
             Text(g.teamId == null ? 'Not on CoachSmart' : g.teamName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

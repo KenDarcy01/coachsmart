@@ -771,7 +771,7 @@ class PitchGroupsView extends StatelessWidget {
         context,
         StatefulBuilder(
             builder: (ctx, set) => _SimpleSheet(
-                  title: g == null ? 'Add a group' : 'Edit ${g.name}',
+                  title: g == null ? 'Add a group' : 'Edit ${g.label}',
                   accent: c.club.accent,
                   onSave: () => Navigator.pop(ctx, true),
                   children: [
@@ -964,11 +964,10 @@ class PitchGroupsView extends StatelessWidget {
                     child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(g.name,
+                          Text(g.label,
                               style: PT.inter(15, weight: FontWeight.w600)),
                           Text(
-                              '${g.code} · ${g.teamId == null ? 'not on CoachSmart' : g.teamName}'
-                              '${g.birthYear == null ? '' : ' · born ${g.birthYear}'}',
+                              '${g.code} · ${g.teamId == null ? 'not on CoachSmart' : g.teamName}',
                               style: PT.inter(12.5, color: PT.muted)),
                           if (c.homes[g.groupId] case final h?)
                             Text('Home: ${homeLabel(board, h)}',

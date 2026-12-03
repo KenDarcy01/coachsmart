@@ -104,7 +104,7 @@ class _PitchPhoneDayState extends State<PitchPhoneDay> {
                 big: '${short.length}',
                 text:
                     'group${short.length == 1 ? '' : 's'} short of training slots: '
-                    '${short.take(4).map((g) => g.name).join(', ')}${short.length > 4 ? '…' : ''}',
+                    '${short.take(4).map((g) => g.label).join(', ')}${short.length > 4 ? '…' : ''}',
                 textColour: PT.muted),
           if (c.rolledNote != null)
             Padding(
