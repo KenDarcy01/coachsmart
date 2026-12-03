@@ -13,15 +13,35 @@ Deno.serve(async (req)=>{
   const resend = new Resend(Deno.env.get('RESEND_API_KEY'));
   try {
     console.log('🚀 Starting Notification Job...');
+    // Scale (Ken 2026-12-03): keep taking batches of 100 until the queue is
+    // empty (or 40 s have passed, so a run never overlaps the next minute's).
+    const started = Date.now();
+    let total = 0;
+    let fcm = null;
+    for (let round = 0; round < 20; round++) {
+      const r = await runBatch(supabaseClient, resend, () => fcm, (v) => { fcm = v; });
+      total += r.processed;
+      // Stop when the queue is empty, time is up, or anything failed in this
+      // batch (it is retried next minute, as before, never in a tight loop).
+      if (r.fetched < 100 || r.processed < r.fetched || Date.now() - started > 40000) break;
+      console.log(`🔁 Queue still has more, taking the next batch`);
+    }
+    return new Response(JSON.stringify({ status: 'Success', processed: total }), { status: 200, headers: corsHeaders });
+  } catch (error) {
+    console.error('🚨 CRITICAL ERROR:', error.message);
+    return new Response(JSON.stringify({ error: error.message }), { status: 500, headers: corsHeaders });
+  }
+});
+
+// One batch of up to 100 unsent notifications. Returns how many were fetched
+// and how many were delivered.
+async function runBatch(supabaseClient, resend, getFcm, setFcm) {
+  {
     const { data: notifications, error: fetchError } = await supabaseClient.from('notifications').select('*, users:recipient_user_id(user_id, email_address, fcm_token, first_name)').eq('is_delivered', false).limit(100);
     if (fetchError) throw new Error(`Database Fetch Error: ${fetchError.message}`);
     if (!notifications?.length) {
       console.log('⚪ No pending notifications found.');
-      return new Response(JSON.stringify({
-        message: 'Nothing to process'
-      }), {
-        headers: corsHeaders
-      });
+      return { fetched: 0, processed: 0 };
     }
     console.log(`📬 Found ${notifications.length} notification(s) to process`);
     // Anything still unsent after a day is out of date: mark it delivered without
@@ -57,7 +77,9 @@ Deno.serve(async (req)=>{
     if (pushNotes.length > 0) {
       const saJson = Deno.env.get('FIREBASE_SERVICE_ACCOUNT');
       const sa = JSON.parse(saJson);
-      const accessToken = await getFcmAccessToken(sa);
+      // One Google sign-in per run, shared by every batch.
+      if (!getFcm()) setFcm(await getFcmAccessToken(sa));
+      const accessToken = getFcm();
       const userPushGroups = groupBy(pushNotes, 'recipient_user_id');
 
       // Pre-fetch true unread counts so the APNS badge reflects total DB unread, not just batch size
@@ -179,7 +201,10 @@ Deno.serve(async (req)=>{
             notes.forEach((n)=>processedIds.push(n.id));
           } else {
             console.error(`❌ FCM Error for ${user.email_address}:`, resultJson.error?.message);
-            if (resultJson.error?.status === 'UNREGISTERED' || resultJson.error?.status === 'NOT_FOUND') {
+            // A token FCM calls invalid is as dead as an unregistered one: clear it
+            // so we stop trying it every time (the app saves a fresh one on next open).
+            if (resultJson.error?.status === 'UNREGISTERED' || resultJson.error?.status === 'NOT_FOUND'
+              || (resultJson.error?.status === 'INVALID_ARGUMENT' && /registration token/i.test(resultJson.error?.message || ''))) {
               deadTokens.push(user.user_id);
             }
             emailNotes.push(...notes);
@@ -397,23 +422,9 @@ Deno.serve(async (req)=>{
       }).in('user_id', deadTokens);
       console.log(`🧹 Cleared ${deadTokens.length} invalid FCM token(s)`);
     }
-    return new Response(JSON.stringify({
-      status: 'Success',
-      processed: processedIds.length
-    }), {
-      status: 200,
-      headers: corsHeaders
-    });
-  } catch (error) {
-    console.error('🚨 CRITICAL ERROR:', error.message);
-    return new Response(JSON.stringify({
-      error: error.message
-    }), {
-      status: 500,
-      headers: corsHeaders
-    });
+    return { fetched: notifications.length, processed: processedIds.length };
   }
-});
+}
 // ---------------------------------------------------------------------------
 // HELPERS
 // ---------------------------------------------------------------------------
