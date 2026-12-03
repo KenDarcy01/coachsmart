@@ -483,7 +483,9 @@ async function livePosts(sb: any, clubId: number, site: string, lo: number, hi: 
     }
   } catch (e) { console.error("news", e); }
   try {
-    const r = await fetch(site + "/", { headers: { "User-Agent": "CoachSmart newsletter" }, signal: AbortSignal.timeout(8000) });
+    // Cache-busting: the edge function was being served an older copy of the
+    // home page (2026-12-03: a post from the night before was missing).
+    const r = await fetch(site + "/?nc=" + Date.now(), { headers: { "User-Agent": "CoachSmart newsletter", "Cache-Control": "no-cache", "Pragma": "no-cache" }, signal: AbortSignal.timeout(8000) });
     if (r.ok) {
       const h = await r.text();
       const i = h.indexOf("instagram-block");
@@ -501,6 +503,7 @@ async function livePosts(sb: any, clubId: number, site: string, lo: number, hi: 
         if (at > Date.now() - 31 * 864e5) all.push(post);
         if (at >= lo && at <= hi) out.push(post);
       }
+      console.log("strip", i >= 0 ? "found" : "missing", "newest", all.filter((x) => x.source === "instagram").map((x) => new Date(x.at).toISOString()).sort().pop() || "none");
     }
   } catch (e) { console.error("instagram", e); }
   const keep = all.filter((x) => x.image || x.text).map((x) => ({ club_id: clubId, key: x.image || x.text.slice(0, 300), ...x }));
