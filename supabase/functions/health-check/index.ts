@@ -359,12 +359,13 @@ function advise(f: Finding): Finding {
   }
   if (/^GAA results not updated/.test(t)) return { ...f, impact: "Fixtures, results and scouting pages show older scores. Normal in the off-season." };
   if ((m = t.match(/^Newsletter crawl found nothing for (\d+) days/))) {
-    // The crawl runs fine most nights; "nothing new" usually just means the
-    // club website/Instagram had no new posts (Ken 2026-12-03). Only flag it
-    // after two weeks, when the crawl itself may be broken.
+    // 2026-12-03: "nothing new" turned out to be the crawl missing posts (a
+    // stale cached club home page), so keep it as an action, worded plainly.
     const days = Number(m[1]);
-    if (days < 14) return { ...f, level: "info", title: `No new club website posts for ${days} days`, impact: "None. The nightly check of the club's website ran; there was just nothing new to collect for the newsletter.", detail: undefined };
-    return { ...f, impact: "The newsletter may be missing club posts.", action: `${ASK}check the newsletter crawl (nothing new for ${days} days).` };
+    return { ...f, title: `The newsletter hasn't picked up any new club posts for ${days} days`,
+      impact: "If the club did post, the next newsletter will miss those stories.",
+      detail: "The nightly crawl (11:40 PM) reads the club website and Instagram for new posts.",
+      action: `Look at the club website. If there are posts from the last ${days} days, ask Claude in the CoachSmart project to fix the newsletter crawl.` };
   }
   if (/^Database is \d+ MB/.test(t)) return { ...f, impact: "Past 8 GB Supabase charges for extra disk.", action: `${ASK}find what's filling the database.` };
   if (/^Connections at/.test(t)) return { ...f, impact: "If connections run out, the app fails to load.", action: urgent ? `${ASK}check database connections now.` : undefined };
