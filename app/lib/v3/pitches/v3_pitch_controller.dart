@@ -261,6 +261,13 @@ class PitchController extends ChangeNotifier {
 
   Future<String?> publish() => run(() => api.publishWeek(club.clubId, monday));
 
+  Future<String?> deleteGroup(int groupId) =>
+      run(() => api.deleteGroup(club.clubId, groupId));
+
+  Future<String?> setGroupActive(PitchGroup g, bool on) =>
+      run(() => api.saveGroup(club.clubId,
+          {'group_id': g.groupId, 'name': g.name, 'is_active': on}));
+
   Future<String?> syncGroups() => run(() => api.syncGroups(club.clubId));
 
   Future<String?> saveGroupHome(int groupId, GroupHome? h) =>

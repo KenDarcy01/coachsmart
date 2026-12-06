@@ -548,10 +548,12 @@ class PitchGroup {
       this.teamName = '',
       this.sessions = 0,
       this.booked = 0,
-      this.birthYear});
+      this.birthYear,
+      this.active = true});
 
   factory PitchGroup.fromJson(Map j) => PitchGroup(
       birthYear: _intOrNull(j['birth_year']),
+      active: j['is_active'] != false,
       groupId: _int(j['group_id']),
       name: _s(j['name']),
       code: _s(j['code']).isEmpty ? 'Other' : _s(j['code']),
@@ -575,6 +577,9 @@ class PitchGroup {
   /// Year the players were born (Ken, 2026-12-03): groups move up an age
   /// group each January, so the name's U number comes from the week shown.
   final int? birthYear;
+
+  /// Turned off groups stay listed on the Groups tab only (Ken 2026-12-06).
+  final bool active;
 
   bool get short => sessions > 0 && booked < sessions;
 
@@ -899,6 +904,7 @@ class PitchBoard {
       this.fixtures = const [],
       this.teams = const [],
       this.groups = const [],
+      this.allGroups = const [],
       this.publishedAt,
       this.changedSincePublish = true,
       this.blocks = const [],
@@ -923,7 +929,11 @@ class PitchBoard {
                     ? extras['${b['booking_id']}'] as Map
                     : null)
         ],
-        groups: [for (final g in _list(j['groups'])) PitchGroup.fromJson(g)],
+        groups: [
+          for (final g in _list(j['groups']))
+            if (g['is_active'] != false) PitchGroup.fromJson(g)
+        ],
+        allGroups: [for (final g in _list(j['groups'])) PitchGroup.fromJson(g)],
         blocks: [
           for (final b in _list(j['blocks']))
             (_int(b['pitch_id']), PitchBlock.fromJson(b))
@@ -1014,7 +1024,12 @@ class PitchBoard {
   final List<BoardEvent> events;
   final List<BoardFixture> fixtures;
   final List<PitchTeam> teams;
+
+  /// Groups in use (the board, panel and pickers).
   final List<PitchGroup> groups;
+
+  /// Every group, turned off ones too (Groups tab).
+  final List<PitchGroup> allGroups;
   final DateTime? publishedAt;
   final bool changedSincePublish;
   final PitchDurations durations;

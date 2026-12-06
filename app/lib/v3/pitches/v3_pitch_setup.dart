@@ -747,9 +747,60 @@ class _PitchEditorState extends State<_PitchEditor> {
 
 // ------------------------------------------------------------------ groups
 
-class PitchGroupsView extends StatelessWidget {
+class PitchGroupsView extends StatefulWidget {
   const PitchGroupsView({super.key, required this.c});
   final PitchController c;
+  @override
+  State<PitchGroupsView> createState() => _PitchGroupsViewState();
+}
+
+class _PitchGroupsViewState extends State<PitchGroupsView> {
+  PitchController get c => widget.c;
+
+  /// Turned-off groups are hidden until this chip is on (Ken 2026-12-06).
+  bool _showOff = false;
+
+  Future<bool> _sure(
+          BuildContext context, String title, String body, String yes) async =>
+      await showPitchSheet<bool>(
+          context,
+          _SimpleSheet(title: title, accent: c.club.accent, children: [
+            Text(body, style: PT.inter(14.5, color: PT.muted)),
+            const SizedBox(height: 16),
+            Row(children: [
+              Expanded(
+                  child: PitchButton('Cancel',
+                      onTap: () => Navigator.pop(context, false))),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: PitchButton(yes,
+                      danger: true, onTap: () => Navigator.pop(context, true))),
+            ]),
+          ])) ==
+      true;
+
+  Future<void> _toggle(BuildContext context, PitchGroup g, bool on) async {
+    final err = await c.setGroupActive(g, on);
+    if (context.mounted) {
+      pitchSnack(
+          context,
+          err ??
+              (on
+                  ? '${g.name} is back on.'
+                  : '${g.name} turned off. It no longer shows on the board.'));
+    }
+  }
+
+  Future<void> _delete(BuildContext context, PitchGroup g) async {
+    if (!await _sure(
+        context,
+        'Remove ${g.name}?',
+        'The group goes for good. Its bookings stay on the board without a '
+            'group. To hide it for now, turn it off instead.',
+        'Remove')) return;
+    final err = await c.deleteGroup(g.groupId);
+    if (context.mounted) pitchSnack(context, err ?? '${g.name} removed.');
+  }
 
   Future<void> _edit(BuildContext context, [PitchGroup? g]) async {
     final board = c.board!;
@@ -838,7 +889,26 @@ class PitchGroupsView extends StatelessWidget {
                           icon: Icon(Icons.add, color: PT.muted)),
                     ]),
                     if (g != null) ...[
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 4),
+                      Row(children: [
+                        Expanded(
+                          child: PitchButton(
+                              g.active ? 'Turn off' : 'Turn back on',
+                              compact: true, onTap: () {
+                            Navigator.pop(ctx, false);
+                            _toggle(context, g, !g.active);
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: PitchButton('Remove group',
+                              compact: true, danger: true, onTap: () {
+                            Navigator.pop(ctx, false);
+                            _delete(context, g);
+                          }),
+                        ),
+                      ]),
+                      const SizedBox(height: 12),
                       Text('Home matches',
                           style: PT.inter(15, weight: FontWeight.w600)),
                       Text(
@@ -914,7 +984,17 @@ class PitchGroupsView extends StatelessWidget {
     final board = c.board;
     if (board == null) return const SizedBox.shrink();
     final accent = c.club.accent;
-    final linked = {for (final g in board.groups) g.teamId};
+    final all = board.allGroups.isEmpty ? board.groups : board.allGroups;
+    final on = [
+      for (final g in all)
+        if (g.active) g
+    ];
+    final off = [
+      for (final g in all)
+        if (!g.active) g
+    ];
+    final list = _showOff ? off : on;
+    final linked = {for (final g in all) g.teamId};
     final missing = board.teams
         .where((t) =>
             !linked.contains(t.teamId) &&
@@ -947,43 +1027,77 @@ class PitchGroupsView extends StatelessWidget {
                   })),
           ]),
           const SizedBox(height: 12),
-          for (final g in board.groups)
-            InkWell(
+          Wrap(spacing: 8, children: [
+            ChoiceChip(
+                label: Text('In use (${on.length})'),
+                selected: !_showOff,
+                onSelected: (_) => setState(() => _showOff = false)),
+            ChoiceChip(
+                label: Text('Turned off (${off.length})'),
+                selected: _showOff,
+                onSelected: (_) => setState(() => _showOff = true)),
+          ]),
+          const SizedBox(height: 12),
+          if (list.isEmpty)
+            Text(
+                _showOff
+                    ? 'No groups are turned off.'
+                    : 'No groups yet. Add one above.',
+                style: PT.inter(14, color: PT.muted)),
+          for (final g in list) _row(context, board, g),
+        ]);
+  }
+
+  Widget _row(BuildContext context, PitchBoard board, PitchGroup g) {
+    return Opacity(
+      opacity: g.active ? 1 : 0.6,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        decoration: BoxDecoration(
+            color: PT.card,
+            border: Border(
+                left: BorderSide(color: codeColour(g.codeKey), width: 4)),
+            borderRadius: BorderRadius.circular(12)),
+        child: Row(children: [
+          Expanded(
+            child: InkWell(
               onTap: () => _edit(context, g),
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                decoration: BoxDecoration(
-                    color: PT.card,
-                    border: Border(
-                        left:
-                            BorderSide(color: codeColour(g.codeKey), width: 4)),
-                    borderRadius: BorderRadius.circular(12)),
-                child: Row(children: [
-                  Expanded(
-                    child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(g.label,
-                              style: PT.inter(15, weight: FontWeight.w600)),
-                          Text(
-                              '${g.code} · ${g.teamId == null ? 'not on CoachSmart' : g.teamName}',
-                              style: PT.inter(12.5, color: PT.muted)),
-                          if (c.homes[g.groupId] case final h?)
-                            Text('Home: ${homeLabel(board, h)}',
-                                style: PT.inter(12.5,
-                                    weight: FontWeight.w600, color: PT.green)),
-                        ]),
-                  ),
-                  PitchTag(
-                      g.sessions == 0
-                          ? '${g.booked} this week'
-                          : '${g.booked} of ${g.sessions} this week',
-                      colour: g.short ? PT.amberText : PT.green),
-                ]),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 14, 8, 14),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(g.label,
+                          style: PT.inter(15, weight: FontWeight.w600)),
+                    ]),
               ),
             ),
-        ]);
+          ),
+          if (g.active)
+            PitchTag(
+                g.sessions == 0
+                    ? '${g.booked} this week'
+                    : '${g.booked} of ${g.sessions} this week',
+                colour: g.short ? PT.amberText : PT.green),
+          IconButton(
+              tooltip: 'Edit',
+              onPressed: () => _edit(context, g),
+              icon: Icon(Icons.edit_outlined, size: 20, color: PT.muted)),
+          Tooltip(
+            message: g.active ? 'In use' : 'Turned off',
+            child: Switch(
+                value: g.active,
+                activeThumbColor: c.club.accent,
+                onChanged: (v) => _toggle(context, g, v)),
+          ),
+          IconButton(
+              tooltip: 'Remove',
+              onPressed: () => _delete(context, g),
+              icon: Icon(Icons.delete_outline, size: 20, color: PT.muted)),
+          const SizedBox(width: 4),
+        ]),
+      ),
+    );
   }
 }
 

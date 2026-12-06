@@ -1342,6 +1342,27 @@ void main() {
     expect(g.birthYear, 2018);
   });
 
+  testWidgets('groups: in use or turned off, edit, turn off, remove',
+      (t) async {
+    await _pump(t, const Size(1440, 900), _GroupsOffApi());
+    await t.tap(find.text('Groups').last);
+    await t.pumpAndSettle();
+    expect(find.text('In use (9)'), findsOneWidget);
+    expect(find.text('18 Girls'), findsNothing);
+    await _shot(t, 'pp-groups-on');
+    await t.tap(find.text('Turned off (2)'));
+    await t.pumpAndSettle();
+    expect(find.text('18 Girls'), findsOneWidget);
+    await _shot(t, 'pp-groups-off');
+    await t.tap(find.text('In use (9)'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('U8 Boys · 2018'));
+    await t.pumpAndSettle();
+    expect(find.text('Turn off'), findsOneWidget);
+    expect(find.text('Remove group'), findsOneWidget);
+    await _shot(t, 'pp-groups-edit', whole: true);
+  });
+
   testWidgets('laptop: tap an empty part of a pitch to add a booking',
       (t) async {
     await _pumpBoard(t, const Size(1440, 900), FakePitchApi());
@@ -1463,6 +1484,41 @@ class _FriendlyApi extends FakePitchApi {
   Future<void> deleteBooking(int clubId, int bookingId,
           {bool following = true}) async =>
       deleted.add(bookingId);
+}
+
+/// Groups tab mock (Ken 2026-12-06): two groups turned off.
+class _GroupsOffApi extends FakePitchApi {
+  @override
+  Future<PitchBoard> board(int clubId, DateTime from, DateTime to) async {
+    final j = boardWithGroups();
+    j['groups'] = <dynamic>[
+      ...(j['groups'] as List),
+      ...<Map<String, dynamic>>[
+        {
+          'group_id': 40,
+          'name': '18 Girls',
+          'code': 'Ladies Football',
+          'team_id': 30,
+          'team_name': '18 Girls',
+          'is_active': false
+        },
+        {
+          'group_id': 41,
+          'name': 'U10 Boys CGs - Football',
+          'code': 'Football',
+          'birth_year': 2016,
+          'is_active': false
+        },
+      ]
+    ];
+    for (final g in (j['groups'] as List)) {
+      if ((g as Map)['name'] == 'U8 Boys') g['birth_year'] = 2018;
+      if (g['name'] == 'U13 Boys') g['birth_year'] = 2013;
+      if (g['name'] == 'U14 Boys') g['birth_year'] = 2012;
+      if (g['name'] == 'U10 Girls') g['birth_year'] = 2016;
+    }
+    return PitchBoard.fromJson(j);
+  }
 }
 
 /// Mock-up data (Ken 2026-11-23): weekday evening slots on the grass, like

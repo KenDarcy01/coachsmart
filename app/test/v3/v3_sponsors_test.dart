@@ -5,10 +5,17 @@ import 'package:coach_smart_v2/v3/sponsors/v3_sponsors.dart';
 void main() {
   test('sponsor parses colour, status and placements', () {
     final s = V3Sponsor.fromJson({
-      'sponsor_id': 3, 'club_id': 1, 'name': 'Nolans Supermarket',
-      'tagline': 'Proud partner', 'link_url': 'https://nolans.ie',
-      'logo_url': '', 'card_colour': '#15302a', 'status': 'draft',
-      'on_home': true, 'on_events': false, 'on_live': true,
+      'sponsor_id': 3,
+      'club_id': 1,
+      'name': 'Nolans Supermarket',
+      'tagline': 'Proud partner',
+      'link_url': 'https://nolans.ie',
+      'logo_url': '',
+      'card_colour': '#15302a',
+      'status': 'draft',
+      'on_home': true,
+      'on_events': false,
+      'on_live': true,
     });
     expect(s.id, 3);
     expect(s.live, isFalse);
@@ -25,9 +32,28 @@ void main() {
         {'team_id': 11, 'club_id': 1},
       ],
       'sponsors': [
-        {'sponsor_id': 1, 'club_id': 1, 'team_id': null, 'name': 'Club', 'status': 'live'},
-        {'sponsor_id': 2, 'club_id': 1, 'team_id': 10, 'name': 'Team', 'status': 'live', 'on_home': true},
-        {'sponsor_id': 3, 'club_id': 1, 'team_id': 99, 'name': 'Other team', 'status': 'live'},
+        {
+          'sponsor_id': 1,
+          'club_id': 1,
+          'team_id': null,
+          'name': 'Club',
+          'status': 'live'
+        },
+        {
+          'sponsor_id': 2,
+          'club_id': 1,
+          'team_id': 10,
+          'name': 'Team',
+          'status': 'live',
+          'on_home': true
+        },
+        {
+          'sponsor_id': 3,
+          'club_id': 1,
+          'team_id': 99,
+          'name': 'Other team',
+          'status': 'live'
+        },
       ],
     });
     expect(V3Sponsors.forTeam(10, V3SponsorPlace.event)!.id, 2);

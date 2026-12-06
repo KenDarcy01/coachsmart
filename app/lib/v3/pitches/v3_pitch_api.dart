@@ -240,6 +240,10 @@ class PitchApi {
   Future<void> saveGroup(int clubId, Map<String, dynamic> group) =>
       _rpc('pitch_group_save', {'p_club': clubId, 'p': group});
 
+  /// Removes a group (Ken 2026-12-06). Its bookings stay, without a group.
+  Future<void> deleteGroup(int clubId, int groupId) =>
+      _rpc('pitch_group_delete', {'p_club': clubId, 'p_group': groupId});
+
   /// Adds a group for each CoachSmart team that has none; returns how many.
   Future<int> syncGroups(int clubId) async {
     final r = await _rpc('pitch_groups_sync', {'p_club': clubId});

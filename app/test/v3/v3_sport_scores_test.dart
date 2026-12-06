@@ -177,10 +177,14 @@ void main() {
     expect(V3Sport.rugby.matchStartLower, 'kick-off');
     expect(V3Sport.soccer.raceSubtitle, 'Goals for each team');
     expect(V3Sport.gaa.raceSubtitle, 'Total points for each team');
-    expect(V3Sport.gaa.alertLevels.map((a) => a.$2),
-        ['Every score', 'Goals only', 'Half time and full time only', 'Stop following']);
-    expect(V3Sport.soccer.alertLevels.map((a) => a.$1),
-        ['all', 'result', 'off']);
+    expect(V3Sport.gaa.alertLevels.map((a) => a.$2), [
+      'Every score',
+      'Goals only',
+      'Half time and full time only',
+      'Stop following'
+    ]);
+    expect(
+        V3Sport.soccer.alertLevels.map((a) => a.$1), ['all', 'result', 'off']);
     expect(V3Sport.rugby.alertLevels[1].$2, 'Tries only');
     const f = LiveFollow(level: 'goals', kickoff: true);
     expect(f.label, 'Goals, half time and full time and throw-in');

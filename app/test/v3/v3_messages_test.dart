@@ -161,9 +161,7 @@ void main() {
     // CoachSmart-wide items: the heading says News, not Club news.
     expect(find.text('News'), findsOneWidget);
     expect(find.text('Jerseys are in'), findsOneWidget);
-    expect(
-        find.text('See all ›'),
-        findsOneWidget);
+    expect(find.text('See all ›'), findsOneWidget);
     await t.tap(find.text('Jerseys are in'));
     await t.pumpAndSettle();
     expect(find.text('News'), findsNWidgets(2));
