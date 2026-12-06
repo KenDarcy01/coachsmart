@@ -55,6 +55,37 @@ def show(sid, eyebrow, title, lead, items, flip=False):
 </div></section>'''
 
 
+def desk(name, lazy=True):
+    l = ' loading="lazy"' if lazy else ''
+    return (f'<img{l} decoding="async" class="scr" src="{A}{name}-900.jpg" '
+            f'srcset="{A}{name}-900.jpg 900w, {A}{name}.jpg 1800w" sizes="(max-width:900px) 92vw, 640px" alt="">')
+
+
+def showdesk(sid, eyebrow, title, lead, items):
+    """Like show(), with a browser window in place of the phone."""
+    lis = ''.join(
+        f'<li><button type="button" data-k="{k}"><span class="n">{k+1:02d}</span><span class="tx"><b>{h}</b><span class="d">{t}</span></span></button></li>'
+        for k, (c, h, t, i) in enumerate(items))
+    chips = '|'.join(c for c, h, t, i in items)
+    imgs = ''.join(desk(i) for c, h, t, i in items)
+    return f'''
+  <div class="show desk rv" data-labels="{chips}">
+    <div class="copy">
+      <div class="eyebrow">{eyebrow}</div>
+      <h2>{title}</h2>
+      <p class="sub">{lead}</p>
+      <div class="chips" role="tablist"></div>
+      <ol class="pts">{lis}</ol>
+    </div>
+    <div class="device">
+      <div class="halo"></div>
+      <div class="browser"><div class="bar"><i></i><i></i><i></i><span>coachsmart.app/club</span></div><div class="clip">{imgs}</div></div>
+      <div class="cap"><b></b><span></span></div>
+      <div class="dots"></div>
+    </div>
+  </div>'''
+
+
 CSS = r'''
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
 :root{--g:#87c232;--bg:#0f1215;--app:#14181b;--card:#1e222b;--card2:#252a35;--line:rgba(255,255,255,.08);--text:#f1f4f8;--muted:#a1a1a2;--soft:#c9ced6}
@@ -150,6 +181,22 @@ h2{font-size:clamp(32px,4.2vw,54px);line-height:1.04;letter-spacing:-.03em;margi
 
 /* cards */
 .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.show.desk{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);gap:56px}
+.browser{width:100%;max-width:680px;border-radius:16px;overflow:hidden;background:#2a2e36;border:1px solid rgba(255,255,255,.14);box-shadow:0 40px 80px -30px rgba(0,0,0,.8)}
+.browser .bar{display:flex;align-items:center;gap:7px;padding:11px 14px;background:#23272e}
+.browser .bar i{width:11px;height:11px;border-radius:50%;background:#4a4f59}
+.browser .bar span{margin-left:10px;flex:1;max-width:320px;font-size:12.5px;color:#9aa1ac;background:#171a1f;border-radius:8px;padding:4px 12px}
+.browser .clip{position:relative;aspect-ratio:16/10;background:#f1f3f7;touch-action:pan-y;cursor:grab}
+.browser .clip img.scr{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+.duo{display:grid;grid-template-columns:auto 1fr;gap:34px;align-items:center}
+.duo .iphone{--s:.5;margin-bottom:-120px}
+.tandem{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:14px;align-items:stretch;margin:0 0 64px}
+.tandem .t{border-radius:22px;padding:24px;background:var(--card);border:1px solid var(--line)}
+.tandem .t small{display:block;color:var(--g);font-weight:700;letter-spacing:1.6px;font-size:12.5px;text-transform:uppercase;margin-bottom:8px}
+.tandem .t h3{font-size:21px;margin-bottom:6px}.tandem .t p{color:var(--soft);font-size:15.5px}
+.tandem .ar{align-self:center;color:var(--g);font-size:26px;font-weight:700}
+.also{list-style:none;display:grid;gap:14px;margin-top:16px}
+.also li b{display:block;font-size:17px}.also li span{color:var(--soft);font-size:15.5px}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 .card{position:relative;overflow:hidden;border-radius:24px;background:linear-gradient(180deg,#1f242d,#181c23);border:1px solid var(--line);padding:28px;transition:border-color .3s,transform .3s}
 .card:hover{border-color:rgba(135,194,50,.35);transform:translateY(-3px)}
@@ -233,6 +280,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
  .dots{display:flex;gap:6px;margin-top:6px;justify-content:center}
  .dots i{width:6px;height:6px;border-radius:50%;background:#3a404b;transition:background .3s,width .3s}
  .dots i.on{background:var(--g);width:18px;border-radius:3px}
+ .show.desk{display:block}.browser{margin:0 auto}
+ .tandem{grid-template-columns:1fr;margin-bottom:44px}.tandem .ar{transform:rotate(90deg);justify-self:center}
+ .duo{grid-template-columns:1fr;text-align:left}.duo .iphone{order:2;margin:6px auto -120px}
  .grid3,.grid2,.roles,.ai{grid-template-columns:1fr}
  .ai{padding:28px}
  .steps{grid-template-columns:1fr 1fr}
@@ -319,6 +369,51 @@ match = show('matchday', 'Matchday', 'Keep the score. Share it live.',
     ('All matches', 'Every match in the club', "What's live now, what's coming up today and the results, in one list.", 'lm-matches'),
 ])
 
+clubsmart_show = showdesk('clubsmart', 'On the web, for club officers', 'One place to talk to every member',
+    'Sign in on a laptop with your CoachSmart login. What you post shows up in the app your members already open every week.', [
+    ('Club home', 'Everything the club runs', 'Dashboard, pitches, newsletter, messages and partners on one page, with what needs a look today.', 'cs-home'),
+    ('Messages', 'News and fundraisers on Home', 'Post a notice, an important pop-up or a fundraiser with a photo and a button. See how many people saw it and tapped.', 'cs-messages'),
+    ('Partners', 'Give your sponsors real numbers', "Put a sponsor on Home, event screens and live scores, then hand them a monthly report of how often they were seen.", 'cs-partners'),
+    ('Newsletter', 'A weekly newsletter, mostly written for you', "Each week's stories are suggested from your results and club news. Pick the ones you want, add photos and publish.", 'cs-newsletter'),
+])
+
+CLUBSMART = f'''
+<section id="clubsmart" class="band"><div class="wrap">
+  <div class="head rv"><div class="eyebrow">New · ClubSmart</div><h2>CoachSmart runs the team.<br>ClubSmart runs the club.</h2>
+  <p>ClubSmart is the club's side of CoachSmart. Officers use it on the web, and everything they do reaches members through the same app the teams already use.</p></div>
+  <div class="tandem rv">
+    <div class="t"><small>CoachSmart</small><h3>Teams, every week</h3><p>Coaches, players and parents use the app for events, attendance, session plans and matchday.</p></div>
+    <div class="ar">→</div>
+    <div class="t"><small>ClubSmart</small><h3>The club around them</h3><p>Officers post news, fundraisers and sponsors, send the newsletter and plan the pitches.</p></div>
+    <div class="ar">→</div>
+    <div class="t"><small>Together</small><h3>One app for members</h3><p>Club news sits on Home beside each family's own teams. No second app and no extra login.</p></div>
+  </div>
+{clubsmart_show}
+  <div class="grid2" style="margin-top:64px">
+    <div class="card rv" style="overflow:hidden">
+      <div class="duo">
+        {phone('club')}
+        <div>
+          <span class="tg">IN THE APP</span>
+          <h3>It all lands on Home</h3>
+          <p>Members open CoachSmart and see their club first: your partner, fundraisers and notices, then live matches and what's coming up. You choose the order.</p>
+        </div>
+      </div>
+    </div>
+    <div class="card rv" style="transition-delay:.08s">
+      <span class="tg">ALSO IN CLUBSMART</span>
+      <h3>For the people who run the club</h3>
+      <ul class="also">
+        <li><b>Club dashboard</b><span>This week's fixtures and results, tables and turnout for every team.</span></li>
+        <li><b>Pitch planner</b><span>Put matches and training on your pitches and see clashes before they happen.</span></li>
+        <li><b>Supporters welcome</b><span>Anyone can follow the club with a club code, even with no child on a team.</span></li>
+        <li><b>Officer access</b><span>Decide which officers can use each tool.</span></li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+'''
+
 HTML = f'''<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -334,7 +429,7 @@ HTML = f'''<!DOCTYPE html>
 
 <nav>
   <a class="logo" href="{R}/"><img src="{LOGO}" alt="">COACH<span class="s">SMART</span></a>
-  <div class="links"><a href="#attendance">Attendance</a><a href="#smart">Session plans</a><a href="#matchday">Matchday</a><a href="#club">For clubs</a><a href="{R}/help/">Help</a></div>
+  <div class="links"><a href="#attendance">Attendance</a><a href="#smart">Session plans</a><a href="#matchday">Matchday</a><a href="#clubsmart">ClubSmart</a><a href="{R}/help/">Help</a></div>
   <a class="btn sm" href="#download">Get the app</a>
 </nav>
 
@@ -376,14 +471,14 @@ HTML = f'''<!DOCTYPE html>
       <span class="tg">AUTOMATIC</span>
       <h3>Reminders and alerts</h3>
       <p>Anyone who hasn't replied gets a reminder, and coaches are told when someone changes their mind.</p>
-      <div class="notif"><div class="hd"><i><img src="{LOGO}" alt=""></i>COACHSMART<span>now</span></div><b>Ardcairn Girls 2017</b>Attendance responses needed for Aoife and Seán — Camogie Training</div>
-      <div class="notif"><div class="hd"><i><img src="{LOGO}" alt=""></i>COACHSMART<span>2h ago</span></div><b>Ardcairn Boys 2014: Change of Attendance</b>Ciara Nolan has changed their attendance from accepted to declined for Football Training on Thu 12 Nov, 18:30</div>
+      <div class="notif"><div class="hd"><i><img src="{LOGO}" alt=""></i>COACHSMART<span>now</span></div><b>Dunmara Girls 2017</b>Attendance responses needed for Aoife and Seán — Camogie Training</div>
+      <div class="notif"><div class="hd"><i><img src="{LOGO}" alt=""></i>COACHSMART<span>2h ago</span></div><b>Dunmara Boys 2014: Change of Attendance</b>Ciara Nolan has changed their attendance from accepted to declined for Football Training on Thu 12 Nov, 18:30</div>
     </div>
     <div class="card rv" style="transition-delay:.16s">
       <span class="tg">FAMILIES</span>
       <h3>All your teams, one list</h3>
       <p>Coach two teams, or have kids in three? Every event from every club and team in one place.</p>
-      <div class="feed"><div>Ardcairn Boys 2014 <em>Thu 18:30</em></div><div>Ardcairn Girls 2017 <em>Fri 17:00</em></div><div>Ardcairn Boys 2014 <em>Sat 10:30</em></div></div>
+      <div class="feed"><div>Dunmara Boys 2014 <em>Thu 18:30</em></div><div>Dunmara Girls 2017 <em>Fri 17:00</em></div><div>Dunmara Boys 2014 <em>Sat 10:30</em></div></div>
       <h3 style="margin-top:26px">Everything for the day</h3>
       <p>Where, when to meet and who you're playing, with directions in one tap.</p>
     </div>
@@ -439,7 +534,7 @@ HTML = f'''<!DOCTYPE html>
       <div class="quote me">"Make the warm-up fifteen minutes and take out the cool-down."</div>
       <div class="quote cs">Plan updated. Warm-up is now 15 minutes and the cool-down is removed.</div>
       <div class="quote me">"Point, Cian."</div>
-      <div class="quote cs">Ardcairn 1-07. Point for Cian Brennan at 25'.</div>
+      <div class="quote cs">Dunmara 1-07. Point for Cian Brennan at 25'.</div>
     </div>
   </div>
 </div></section>
@@ -449,11 +544,12 @@ HTML = f'''<!DOCTYPE html>
   <div class="roles">
     <div class="role rv"><div class="ic">📋</div><h3>Coaches</h3><ul><li>Attendance for every session</li><li>Session plans, drills and team selection</li><li>Score keeper and match reports</li></ul></div>
     <div class="role rv" style="transition-delay:.08s"><div class="ic">👪</div><h3>Players &amp; parents</h3><ul><li>Reply to events in one tap</li><li>Reminders before every event</li><li>Follow the match live</li></ul></div>
-    <div class="role rv" style="transition-delay:.16s"><div class="ic">🏟</div><h3>Club officers</h3><ul><li>Attendance across every team</li><li>Shared plan and drill library</li><li>Your crest and colours on every PDF</li></ul></div>
+    <div class="role rv" style="transition-delay:.16s"><div class="ic">🏟</div><h3>Club officers</h3><ul><li>Attendance across every team</li><li>Shared plan and drill library</li><li>ClubSmart tools on the web</li></ul></div>
   </div>
 </div></section>
 
-<section id="start" style="padding-top:0"><div class="wrap">
+{CLUBSMART}
+<section id="start"><div class="wrap">
   <div class="head rv"><div class="eyebrow">Get started</div><h2>Up and running in minutes</h2></div>
   <div class="steps">
     <div class="step rv"><b>1</b><h4>Download</h4><p>Free on the App Store and Google Play.</p></div>
