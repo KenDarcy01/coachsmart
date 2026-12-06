@@ -9,6 +9,7 @@
 //
 // POST { run_date?: "YYYY-MM-DD", test?: boolean }   (service role only)
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
+import { otherProjectChecks, siteChecks } from "./other-projects.ts";
 
 const REPO = "KenDarcy01/coachsmart";
 const TO = (Deno.env.get("HEALTH_REPORT_TO") || "ken.darcy@gmail.com").split(",").map((s) => s.trim()).filter(Boolean);
@@ -516,6 +517,29 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
       <div style="font-size:11px;color:#98a2b3;margin-top:6px">US dollars, estimated from token counts at list prices.</div>
     </div>`;
 
+  // Other projects (Family Quiz: quiz, Turncloak, Oma's Cookbook, gifts) and sites.
+  const box = (title: string, inner: string) => `<div style="background:#fff;border-radius:12px;padding:12px 16px 16px;margin-top:12px">
+      <h2 style="font-size:16px;margin:4px 0 8px;color:#101828">${title}</h2>${inner}</div>`;
+  let otherBoxes = "";
+  for (const [ref, p] of Object.entries((kpis.projects || {}) as Record<string, any>)) {
+    const prevAvg = (key: string) => {
+      const vals = history.map((h) => Number(h?.projects?.[ref]?.kpis?.[key])).filter(Number.isFinite);
+      return vals.length ? Math.round((vals.reduce((a, b) => a + b, 0) / vals.length) * 10) / 10 : null;
+    };
+    const prow = (p.labels || []).filter(([key]: [string, string]) => key in (p.kpis || {})).map(([key, label]: [string, string]) => {
+      const a = prevAvg(key);
+      return `<tr><td style="${td};color:#344054">${esc(label)}</td><td style="${td};text-align:right;font-weight:600;color:#101828">${esc(p.kpis[key])}</td><td style="${td};text-align:right;color:#667085">${a === null ? "–" : esc(a)}</td></tr>`;
+    }).join("");
+    otherBoxes += box(esc(p.name) + ` <span style="font-size:12px;color:#98a2b3;font-weight:400">quiz, Turncloak, Oma's Cookbook, gifts</span>`,
+      prow ? `<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left;${th}">Measure</th><th style="text-align:right;${th}">Last 24h</th><th style="text-align:right;${th}">7-day avg</th></tr>${prow}</table>`
+           : `<p style="font-size:14px;color:#344054;margin:0">Not readable yet (see actions).</p>`);
+  }
+  const sites: any[] = Array.isArray(kpis.sites) ? kpis.sites : [];
+  if (sites.length) {
+    otherBoxes += box("Websites", sites.map((s) =>
+      `<div style="font-size:14px;color:#344054;padding:4px 0;border-bottom:1px solid #eaecf0">${s.ok ? "✅" : "🔴"} ${esc(s.name)}<span style="float:right;color:#667085">${s.ok ? `${(s.ms / 1000).toFixed(1)} s` : "down"}</span></div>`).join(""));
+  }
+
   const html = `<!DOCTYPE html><html><body style="margin:0;background:#f2f4f7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif">
   <div style="max-width:560px;margin:0 auto;padding:16px">
     <div style="background:#14181b;border-radius:12px;padding:16px 18px;color:#f1f4f8">
@@ -532,6 +556,7 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
         ${rows}
       </table>
     </div>
+    ${otherBoxes}
     ${aiBox}
     <p style="font-size:11px;color:#98a2b3;text-align:center;margin-top:12px">Sent by the health-check function at 4am Irish time.</p>
   </div></body></html>`;
@@ -574,6 +599,15 @@ Deno.serve(async (req) => {
   // Say which background call failed, when, and whether it recovered.
   const explained = await explainBackgroundCalls(sb);
   if (explained) findings = findings.filter((f) => f.area !== "Background calls").concat(explained);
+
+  // Other projects and websites (Ken 2026-12-06).
+  const [op, st] = await Promise.all([
+    otherProjectChecks(history).catch(() => ({ findings: [], projects: {} })),
+    siteChecks().catch(() => ({ findings: [], sites: [] })),
+  ]);
+  findings.push(...(op.findings as Finding[]), ...(st.findings as Finding[]));
+  kpis.projects = op.projects;
+  kpis.sites = st.sites;
 
   // preview: build the email and return it, without saving or sending.
   if (body.preview) {
