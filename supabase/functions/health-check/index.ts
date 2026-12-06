@@ -530,7 +530,7 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
       const a = prevAvg(key);
       return `<tr><td style="${td};color:#344054">${esc(label)}</td><td style="${td};text-align:right;font-weight:600;color:#101828">${esc(p.kpis[key])}</td><td style="${td};text-align:right;color:#667085">${a === null ? "–" : esc(a)}</td></tr>`;
     }).join("");
-    otherBoxes += box(esc(p.name) + ` <span style="font-size:12px;color:#98a2b3;font-weight:400">quiz, Turncloak, Oma's Cookbook, gifts</span>`,
+    otherBoxes += box(esc(p.name) + ` project <span style="font-size:12px;color:#98a2b3;font-weight:400">Quiz, Turncloak, Oma's Cookbook, Gift tracker</span>`,
       prow ? `<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left;${th}">Measure</th><th style="text-align:right;${th}">Last 24h</th><th style="text-align:right;${th}">7-day avg</th></tr>${prow}</table>`
            : `<p style="font-size:14px;color:#344054;margin:0">Not readable yet (see actions).</p>`);
   }
