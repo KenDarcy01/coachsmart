@@ -54,6 +54,7 @@ const DEFAULT_SITES: [string, string][] = [
   ["CoachSmart PWA", "https://my.coachsmart.app/"],
   ["CoachSmart desktop web", "https://web.coachsmart.app/"],
   ["CoachSmart v3 preview", "https://coachsmart-v3.web.app/"],
+  ["Oma's Cookbook", "https://www.omascookbook.app/"],
 ];
 
 async function mgmt(token: string, path: string, init?: RequestInit): Promise<any> {
