@@ -214,9 +214,14 @@ class PitchButton extends StatelessWidget {
       required this.onTap,
       this.accent,
       this.danger = false,
-      this.compact = false});
+      this.compact = false,
+      this.outline});
   final String label;
   final VoidCallback? onTap;
+
+  /// A secondary button: white with a border and text in this colour
+  /// (Ken 2026-12-06: side-by-side actions carry the same weight).
+  final Color? outline;
 
   /// Filled in the club colour when set.
   final Color? accent;
@@ -226,6 +231,32 @@ class PitchButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = accent;
+    final ol = outline;
+    if (ol != null) {
+      return Material(
+        color: PT.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+            side: BorderSide(
+                color: ol.withValues(alpha: onTap == null ? 0.3 : 0.55),
+                width: 1.5)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: Padding(
+            padding: EdgeInsets.symmetric(
+                horizontal: 14, vertical: compact ? 9 : 13),
+            child: Center(
+              child: Text(label,
+                  textAlign: TextAlign.center,
+                  style: PT.inter(compact ? 14 : 15,
+                      weight: FontWeight.w600,
+                      color: onTap == null ? PT.muted : ol)),
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: fill == null
           ? PT.card2

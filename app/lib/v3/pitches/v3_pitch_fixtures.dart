@@ -498,14 +498,16 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             SizedBox(
-              width: 190,
+              width: 200,
               child: PitchButton('+ Add a friendly',
-                  compact: true, onTap: c.busy ? null : () => _friendly()),
+                  compact: true,
+                  outline: accent,
+                  onTap: c.busy ? null : () => _friendly()),
             ),
             SizedBox(
               width: 200,
               child: PitchButton('Fill from defaults',
-                  compact: true, accent: accent, onTap: c.busy ? null : _fill),
+                  compact: true, outline: accent, onTap: c.busy ? null : _fill),
             ),
             if (n > 0) ...[
               PitchTag(
