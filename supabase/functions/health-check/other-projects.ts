@@ -32,13 +32,13 @@ export const OTHER_PROJECTS: { ref: string; name: string; kpiSql: string; kpis: 
       (select coalesce(string_agg(c.relname, ', '), '') from pg_class c join pg_namespace n on n.oid = c.relnamespace
          where n.nspname = 'public' and c.relkind in ('r','p') and not c.relrowsecurity) as rls_off`,
     kpis: [
-      ["quiz_games", "Quiz games"],
-      ["quiz_players", "Quiz players"],
-      ["turncloak_games", "Turncloak games"],
-      ["turncloak_players", "Turncloak players"],
-      ["oma_recipes_added", "Oma recipes added"],
-      ["oma_ai_calls", "Oma AI calls"],
-      ["gifts_added", "Gifts added"],
+      ["quiz_games", "Quiz: games"],
+      ["quiz_players", "Quiz: players"],
+      ["turncloak_games", "Turncloak: games"],
+      ["turncloak_players", "Turncloak: players"],
+      ["oma_recipes_added", "Oma's Cookbook: recipes added"],
+      ["oma_ai_calls", "Oma's Cookbook: AI calls"],
+      ["gifts_added", "Gift tracker: gifts added"],
       ["db_mb", "Database MB"],
       ["storage_mb", "File storage MB"],
       ["function_calls", "Edge function calls"],
@@ -52,7 +52,7 @@ export const OTHER_PROJECTS: { ref: string; name: string; kpiSql: string; kpis: 
 const DEFAULT_SITES: [string, string][] = [
   ["CoachSmart website", "https://coachsmart.app/"],
   ["CoachSmart PWA", "https://my.coachsmart.app/"],
-  ["CoachSmart desktop web", "https://web.coachsmart.app/"],
+  ["CoachSmart desktop web", "https://coachsmart.app/web/"],
   ["CoachSmart v3 preview", "https://coachsmart-v3.web.app/"],
   ["Oma's Cookbook", "https://www.omascookbook.app/"],
 ];
