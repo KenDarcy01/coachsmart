@@ -729,11 +729,6 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
         padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
         children: [
           _weekRow(),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 0, 2, 8),
-            child: PitchButton('+ Add a friendly or training request',
-                compact: true, onTap: c.busy ? null : () => _friendly()),
-          ),
           _step(
               1,
               needs.isEmpty
@@ -750,6 +745,15 @@ class _PitchFixturesViewState extends State<PitchFixturesView> {
                         compact: true,
                         onTap: c.busy ? null : _fill),
                   ),
+                // Friendlies land in Needs a pitch, so they're added here
+                // (Ken picked A, 2026-12-07).
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+                  child: PitchButton('+ Add a friendly or request',
+                      compact: true,
+                      outline: accent,
+                      onTap: c.busy ? null : () => _friendly()),
+                ),
                 for (final (_, w) in needs) w,
               ]),
           if (n > 0)
