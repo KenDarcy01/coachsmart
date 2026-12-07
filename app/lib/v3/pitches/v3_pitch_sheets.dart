@@ -743,8 +743,25 @@ class _BookingSheetState extends State<BookingSheet> {
         helpText: 'Repeats until',
         initialDate: _until ?? first.add(const Duration(days: 7 * 12)),
         firstDate: first,
+        // Start date first, end date after it.
         lastDate: first.add(const Duration(days: 364)));
     if (d != null) setState(() => _until = dayOf(d));
+  }
+
+  /// Start date = the booking's own day; picking another moves it there,
+  /// keeping the time (Ken 2026-12-07).
+  Future<void> _pickStart() async {
+    final d = await showDatePicker(
+        context: context,
+        helpText: 'Start date',
+        initialDate: dayOf(_start),
+        firstDate: dayOf(_start).subtract(const Duration(days: 365)),
+        lastDate: dayOf(_start).add(const Duration(days: 365)));
+    if (d == null) return;
+    setState(() {
+      _start = DateTime(d.year, d.month, d.day, _start.hour, _start.minute);
+      if (_until != null && _until!.isBefore(dayOf(_start))) _until = null;
+    });
   }
 
   String _date(DateTime d) =>
@@ -870,11 +887,11 @@ class _BookingSheetState extends State<BookingSheet> {
             ],
             onChanged: (v) => setState(() => _groupId = v),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
         ],
         if (isNew) ...[
           Text('What', style: PT.inter(14, color: PT.muted)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           _Chips<String>(
               values: const ['training', 'match', 'other'],
               label: (k) => k[0].toUpperCase() + k.substring(1),
@@ -885,7 +902,7 @@ class _BookingSheetState extends State<BookingSheet> {
                     _minutes = board.durations.minutesFor(k, null);
                     _weekly = k == 'training';
                   })),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
         ],
         if (!linked)
           TextField(
@@ -894,7 +911,7 @@ class _BookingSheetState extends State<BookingSheet> {
               decoration: pitchInput(
                   _groupId == null ? 'Name' : 'Extra label (optional)',
                   hint: 'Nursery, All Stars, Schools…')),
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         DropdownButtonFormField<int>(
           initialValue: _pitch?.pitchId,
           isExpanded: true,
@@ -918,7 +935,7 @@ class _BookingSheetState extends State<BookingSheet> {
           }),
         ),
         if ((_pitch?.split ?? 1) > 1) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           _Chips<int>(
               values: PitchPart.options(_pitch!.split),
               label: (p) => PitchPart.label(p, _pitch!.split),
@@ -927,7 +944,7 @@ class _BookingSheetState extends State<BookingSheet> {
               onPick: (p) => setState(() => _part = p)),
         ],
         if (_throwIn != null && dayOf(_throwIn) == dayOf(_start)) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           _PitchFrom(
               throwIn: _throwIn,
               start: _start,
@@ -939,7 +956,7 @@ class _BookingSheetState extends State<BookingSheet> {
                     _time.text = timeOf(_start);
                   })),
         ],
-        const SizedBox(height: 10),
+        const SizedBox(height: 16),
         Row(children: [
           Expanded(
             child: TextField(
@@ -964,7 +981,7 @@ class _BookingSheetState extends State<BookingSheet> {
               icon: Icon(Icons.add, color: PT.muted, size: 18)),
         ]),
         if (_pitch != null) ...[
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           Text(
               '${kWeekdays[_start.weekday - 1]} ${timeOf(_start)}–${timeOf(end)}'
               '${_pitch!.slotAt(_start.weekday, minutesOf(_start)) == null ? ' · outside the club\'s slots' : ''}',
@@ -977,26 +994,26 @@ class _BookingSheetState extends State<BookingSheet> {
                 style: PT.inter(14, color: PT.redText)),
           ),
         if (_kind == 'match') ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           TextField(
               controller: _ref,
               style: PT.inter(15),
               decoration: pitchInput('Referee')),
-          const SizedBox(height: 8),
+          const SizedBox(height: 16),
           TextField(
               controller: _rooms,
               style: PT.inter(15),
               decoration: pitchInput('Dressing rooms', hint: '1 & 2')),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 16),
         TextField(
             controller: _note,
             style: PT.inter(15),
             decoration: pitchInput('Note (optional)')),
         if (!linked && b?.gameId == null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           Text('Repeats', style: PT.inter(14, color: PT.muted)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           _Chips<bool>(
               values: const [false, true],
               label: (v) => v ? 'Every week' : 'This week only',
@@ -1004,27 +1021,49 @@ class _BookingSheetState extends State<BookingSheet> {
               accent: accent,
               onPick: (v) => setState(() => _weekly = v)),
           if (_weekly) ...[
-            const SizedBox(height: 8),
+            const SizedBox(height: 16),
             Row(children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _pickStart,
+                  child: InputDecorator(
+                    decoration: pitchInput('Start date'),
+                    child: Row(children: [
+                      Expanded(
+                          child:
+                              Text(_date(dayOf(_start)), style: PT.inter(15))),
+                      Icon(Icons.calendar_today_outlined,
+                          size: 18, color: PT.muted),
+                    ]),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
               Expanded(
                 child: InkWell(
                   onTap: _pickUntil,
                   child: InputDecorator(
-                    decoration: pitchInput(
-                        'From ${_date(dayOf(isNew ? _start : b!.start))} until'),
-                    child: Text(_until == null ? 'No end date' : _date(_until!),
-                        style: PT.inter(15,
-                            color: _until == null ? PT.muted : PT.text)),
+                    decoration: pitchInput('End date'),
+                    child: Row(children: [
+                      Expanded(
+                        child: Text(
+                            _until == null ? 'No end date' : _date(_until!),
+                            style: PT.inter(15,
+                                color: _until == null ? PT.muted : PT.text)),
+                      ),
+                      if (_until != null)
+                        InkWell(
+                            onTap: () => setState(() => _until = null),
+                            child: Icon(Icons.close, size: 18, color: PT.muted))
+                      else
+                        Icon(Icons.calendar_today_outlined,
+                            size: 18, color: PT.muted),
+                    ]),
                   ),
                 ),
               ),
-              if (_until != null)
-                IconButton(
-                    tooltip: 'No end date',
-                    onPressed: () => setState(() => _until = null),
-                    icon: Icon(Icons.close, color: PT.muted, size: 20)),
             ]),
-            const SizedBox(height: 4),
+            const SizedBox(height: 8),
             Text(
                 _until == null
                     ? 'Carries on each week until you stop it.'
@@ -1034,9 +1073,9 @@ class _BookingSheetState extends State<BookingSheet> {
           ],
         ],
         if (!isNew && b!.repeats && _weekly) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 20),
           Text('Changes apply to', style: PT.inter(14, color: PT.muted)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           _Chips<bool>(
               values: const [true, false],
               label: (v) => v ? 'This and following weeks' : 'This week only',
@@ -1045,7 +1084,7 @@ class _BookingSheetState extends State<BookingSheet> {
               onPick: (v) => setState(() => _following = v)),
         ],
         if (linked) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           Text(
               'The team\'s event shows this pitch. Moving the slot more than '
               '45 minutes from the event\'s time unlinks it, and the coach keeps their own time.',
