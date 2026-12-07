@@ -94,6 +94,17 @@ serve(async (req) => {
     }
     return ok({ posts: n, removed });
   }
+  if (a === "open_service") {
+    // Server-side: make a week's draft (suggestions only, never publishes),
+    // e.g. when Ken asks Claude to "run this week's newsletter". Service role only.
+    let role = "";
+    try { role = JSON.parse(atob(auth.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch (_) { /* no */ }
+    if (role !== "service_role") return fail("Not allowed.", 403);
+    try {
+      const d = await openWeek(sb, Number(body.club_id) || 0, String(body.week_start || ""));
+      return ok({ issue_id: d.issue.issue_id, issue_no: d.issue.issue_no, stories: d.stories.length });
+    } catch (e) { return fail((e as Error).message, 400); }
+  }
   const { data: u } = await sb.auth.getUser(auth.replace(/^Bearer\s+/i, ""));
   const user = u?.user;
   if (!user) return fail("Please sign in again.", 401);
