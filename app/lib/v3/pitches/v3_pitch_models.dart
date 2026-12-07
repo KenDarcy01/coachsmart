@@ -638,12 +638,18 @@ class Booking {
       this.groupId,
       this.venue = '',
       this.friendly = false,
-      this.away = false});
+      this.away = false,
+      this.weekly,
+      this.repeatUntil});
 
   factory Booking.fromJson(Map j, {int? groupId, Map? extra}) => Booking(
       venue: _s(extra?['venue']),
       friendly: _b(extra?['friendly']),
       away: _b(extra?['away']),
+      weekly: extra?['weekly'] is bool ? extra!['weekly'] as bool : null,
+      repeatUntil: extra?['repeat_until'] == null
+          ? null
+          : DateTime.tryParse('${extra!['repeat_until']}'),
       groupId: groupId ?? _intOrNull(j['group_id']),
       bookingId: _int(j['booking_id']),
       pitchId: _intOrNull(j['pitch_id']),
@@ -695,6 +701,15 @@ class Booking {
   final bool friendly;
   final bool away;
   final String venue;
+
+  /// How it repeats (Ken 2026-12-07): null = as before (training every
+  /// week, others once), true = every week, false = this week only.
+  final bool? weekly;
+
+  /// Last date it repeats to; null = no end.
+  final DateTime? repeatUntil;
+
+  bool get repeats => weekly ?? kind == 'training';
 
   bool get confirmed => status == 'confirmed';
   bool get offsite => status == 'offsite';

@@ -299,9 +299,9 @@ class SlowPitchApi extends FakePitchApi {
   final _gate = Completer<void>();
   void release() => _gate.complete();
   @override
-  Future<void> saveBooking(int clubId, Map<String, dynamic> booking) async {
+  Future<int?> saveBooking(int clubId, Map<String, dynamic> booking) async {
     await _gate.future;
-    await super.saveBooking(clubId, booking);
+    return super.saveBooking(clubId, booking);
   }
 }
 
@@ -339,8 +339,16 @@ class FakePitchApi extends PitchApi {
   Future<PitchBoard> board(int clubId, DateTime from, DateTime to) async =>
       PitchBoard.fromJson(boardWithGroups());
   @override
-  Future<void> saveBooking(int clubId, Map<String, dynamic> booking) async =>
-      saved.add(booking);
+  Future<int?> saveBooking(int clubId, Map<String, dynamic> booking) async {
+    saved.add(booking);
+    return 900 + saved.length;
+  }
+
+  final repeats = <Map<String, dynamic>>[];
+  @override
+  Future<void> setRepeat(int clubId, int bookingId,
+          {required bool weekly, DateTime? until}) async =>
+      repeats.add({'id': bookingId, 'weekly': weekly, 'until': until});
   @override
   Future<Map?> clubHome(int clubId) async => {
         'club': {
@@ -1361,6 +1369,44 @@ void main() {
     expect(find.text('Turn off'), findsOneWidget);
     expect(find.text('Remove group'), findsOneWidget);
     await _shot(t, 'pp-groups-edit', whole: true);
+  });
+
+  testWidgets('new booking: every week from its date to an end date',
+      (t) async {
+    final api = FakePitchApi();
+    await _pumpBoard(t, const Size(1440, 900), api);
+    // Pitch 19 at 08:30, an empty part of the grid.
+    final head = t.getRect(find.text('Pitch 19'));
+    await t.tapAt(Offset(head.center.dx, head.bottom + 60));
+    await t.pumpAndSettle();
+    expect(find.text('Repeats'), findsOneWidget);
+    expect(find.text('No end date'), findsOneWidget);
+    await t.ensureVisible(find.text('Other').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Other').last);
+    await t.pumpAndSettle();
+    // Other bookings start as this week only.
+    expect(find.text('No end date'), findsNothing);
+    await t.ensureVisible(find.text('Every week').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('Every week').last);
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('No end date').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('No end date').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('OK'));
+    await t.pumpAndSettle();
+    expect(find.text('No end date'), findsNothing);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Schools blitz');
+    await t.pumpAndSettle();
+    await _shot(t, 'pp-repeat', whole: true);
+    await t.ensureVisible(find.text('Add booking'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Add booking'));
+    await t.pumpAndSettle();
+    expect(api.repeats.single['weekly'], true);
+    expect(api.repeats.single['until'], isNotNull);
   });
 
   testWidgets('laptop: tap an empty part of a pitch to add a booking',

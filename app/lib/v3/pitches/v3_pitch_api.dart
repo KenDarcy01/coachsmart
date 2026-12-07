@@ -213,8 +213,23 @@ class PitchApi {
   Future<void> deleteClosure(int clubId, int closureId) =>
       _rpc('pitch_closure_delete', {'p_club': clubId, 'p_closure': closureId});
 
-  Future<void> saveBooking(int clubId, Map<String, dynamic> booking) =>
-      _rpc('pitch_booking_save_v2', {'p_club': clubId, 'p': booking});
+  /// Saves a booking; returns its id.
+  Future<int?> saveBooking(int clubId, Map<String, dynamic> booking) async {
+    final r =
+        await _rpc('pitch_booking_save_v2', {'p_club': clubId, 'p': booking});
+    return r is int ? r : int.tryParse('$r');
+  }
+
+  /// Sets how a booking repeats from its week on (Ken 2026-12-07): every
+  /// week to [until] (null = no end), or this week only.
+  Future<void> setRepeat(int clubId, int bookingId,
+          {required bool weekly, DateTime? until}) =>
+      _rpc('pitch_booking_repeat', {
+        'p_club': clubId,
+        'p_booking': bookingId,
+        'p_weekly': weekly,
+        'p_until': until == null ? null : isoLocal(until).substring(0, 10),
+      });
 
   /// Bookings in the next 26 weeks that a weekly slot would clash with
   /// (same pitch and part, or a pitch on the same ground), leaving out the

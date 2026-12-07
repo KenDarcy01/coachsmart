@@ -728,6 +728,28 @@ class _BookingSheetState extends State<BookingSheet> {
   late final _time = TextEditingController(text: timeOf(_start));
   bool _following = true;
 
+  /// Repeats every week from this booking's date (Ken 2026-12-07), to
+  /// [_until] or with no end.
+  late bool _weekly = b?.repeats ?? true;
+  late DateTime? _until = b?.repeatUntil;
+
+  bool get _repeatChanged =>
+      b == null || _weekly != b!.repeats || _until != b!.repeatUntil;
+
+  Future<void> _pickUntil() async {
+    final first = dayOf(_start);
+    final d = await showDatePicker(
+        context: context,
+        helpText: 'Repeats until',
+        initialDate: _until ?? first.add(const Duration(days: 7 * 12)),
+        firstDate: first,
+        lastDate: first.add(const Duration(days: 364)));
+    if (d != null) setState(() => _until = dayOf(d));
+  }
+
+  String _date(DateTime d) =>
+      '${kWeekdays[d.weekday - 1]} ${d.day} ${kMonths[d.month - 1].substring(0, 3)} ${d.year}';
+
   // A fixture's booking can start before the throw-in (Ken, 2026-11-20).
   bool get _fixedTime => false;
   late final DateTime? _throwIn =
@@ -754,8 +776,10 @@ class _BookingSheetState extends State<BookingSheet> {
                   ? 'Fixture'
                   : linked
                       ? 'Linked to the team event'
-                      : b!.rolledFrom != null
-                          ? 'Weekly slot'
+                      : b!.repeats
+                          ? (b!.repeatUntil == null
+                              ? 'Every week'
+                              : 'Every week to ${b!.repeatUntil!.day} ${kMonths[b!.repeatUntil!.month - 1].substring(0, 3)}')
                           : b!.kind == 'match'
                               ? 'Match'
                               : 'Booking',
@@ -770,7 +794,7 @@ class _BookingSheetState extends State<BookingSheet> {
                   ? null
                   : () async {
                       final err = await c.deleteBooking(b!,
-                          following: _following && b!.kind == 'training');
+                          following: _following && b!.repeats);
                       if (!context.mounted) return;
                       if (err != null) return pitchSnack(context, err);
                       Navigator.pop(context, true);
@@ -803,7 +827,7 @@ class _BookingSheetState extends State<BookingSheet> {
                         'dressing_rooms': _rooms.text.trim(),
                       'following': _following,
                     };
-                    if (_kind == 'training' &&
+                    if (_weekly &&
                         _pitch != null &&
                         (isNew || _following) &&
                         !await pitchFutureOk(context, c,
@@ -816,7 +840,9 @@ class _BookingSheetState extends State<BookingSheet> {
                       return;
                     }
                     if (!context.mounted) return;
-                    final err = await c.saveBooking(p);
+                    final err = await c.saveBookingRepeat(p,
+                        weekly: linked || !_repeatChanged ? null : _weekly,
+                        until: _until);
                     if (!context.mounted) return;
                     if (err != null) return pitchSnack(context, err);
                     Navigator.pop(context, true);
@@ -857,6 +883,7 @@ class _BookingSheetState extends State<BookingSheet> {
               onPick: (k) => setState(() {
                     _kind = k;
                     _minutes = board.durations.minutesFor(k, null);
+                    _weekly = k == 'training';
                   })),
           const SizedBox(height: 8),
         ],
@@ -966,9 +993,49 @@ class _BookingSheetState extends State<BookingSheet> {
             controller: _note,
             style: PT.inter(15),
             decoration: pitchInput('Note (optional)')),
-        if (!isNew && b!.kind == 'training') ...[
+        if (!linked && b?.gameId == null) ...[
           const SizedBox(height: 12),
-          Text('Weekly slot', style: PT.inter(14, color: PT.muted)),
+          Text('Repeats', style: PT.inter(14, color: PT.muted)),
+          const SizedBox(height: 6),
+          _Chips<bool>(
+              values: const [false, true],
+              label: (v) => v ? 'Every week' : 'This week only',
+              selected: _weekly,
+              accent: accent,
+              onPick: (v) => setState(() => _weekly = v)),
+          if (_weekly) ...[
+            const SizedBox(height: 8),
+            Row(children: [
+              Expanded(
+                child: InkWell(
+                  onTap: _pickUntil,
+                  child: InputDecorator(
+                    decoration: pitchInput(
+                        'From ${_date(dayOf(isNew ? _start : b!.start))} until'),
+                    child: Text(_until == null ? 'No end date' : _date(_until!),
+                        style: PT.inter(15,
+                            color: _until == null ? PT.muted : PT.text)),
+                  ),
+                ),
+              ),
+              if (_until != null)
+                IconButton(
+                    tooltip: 'No end date',
+                    onPressed: () => setState(() => _until = null),
+                    icon: Icon(Icons.close, color: PT.muted, size: 20)),
+            ]),
+            const SizedBox(height: 4),
+            Text(
+                _until == null
+                    ? 'Carries on each week until you stop it.'
+                    : 'Added to every week up to that date now, so later '
+                        'weeks show it straight away.',
+                style: PT.inter(12.5, color: PT.muted)),
+          ],
+        ],
+        if (!isNew && b!.repeats && _weekly) ...[
+          const SizedBox(height: 12),
+          Text('Changes apply to', style: PT.inter(14, color: PT.muted)),
           const SizedBox(height: 6),
           _Chips<bool>(
               values: const [true, false],
