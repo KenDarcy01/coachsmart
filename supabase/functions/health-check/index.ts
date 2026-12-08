@@ -496,8 +496,18 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
     </tr>`;
   }
 
-  // AI spend per model (estimates from token counts).
-  const models: any[] = Array.isArray(kpis.ai_models) ? kpis.ai_models : [];
+  // AI spend per model (estimates from token counts): CoachSmart's own ai_usage rows, then other
+  // apps' models (Oma's Cookbook, from its function logs) labelled with the app name.
+  const appAi: any[] = Array.isArray(kpis.app_ai) ? kpis.app_ai : [];
+  const models: any[] = [
+    ...(Array.isArray(kpis.ai_models) ? kpis.ai_models : []),
+    ...appAi.map((r) => ({ model: r.model, features: r.calls ? `${r.app}` : `${r.app}, no calls today`,
+      calls_24h: r.calls, cost_24h: r.cost, cost_mtd: r.cost_mtd })),
+  ];
+  const sum = (k: string) => appAi.reduce((a, r) => a + Number(r[k] || 0), 0);
+  const totCalls = Number(kpis.ai_calls || 0) + sum("calls");
+  const tot24 = Number(kpis.ai_cost_usd || 0) + sum("cost");
+  const totMtd = Number(kpis.ai_cost_mtd_usd || 0) + sum("cost_mtd");
   const td = "padding:6px 4px;border-bottom:1px solid #eaecf0;font-size:14px";
   const usd = (v: any) => `$${Number(v || 0).toFixed(2)}`;
   const aiRows = models.map((m) => `<tr>
@@ -512,7 +522,7 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
       ${models.length ? `<table style="width:100%;border-collapse:collapse">
         <tr><th style="text-align:left;${th}">Model</th><th style="text-align:right;${th}">Calls</th><th style="text-align:right;${th}">24h</th><th style="text-align:right;${th}">Month</th></tr>
         ${aiRows}
-        <tr><td style="${td};font-weight:600">Total</td><td style="${td};text-align:right">${esc(kpis.ai_calls ?? 0)}</td><td style="${td};text-align:right;font-weight:700">${esc(usd(kpis.ai_cost_usd))}</td><td style="${td};text-align:right;font-weight:600">${esc(usd(kpis.ai_cost_mtd_usd))}</td></tr>
+        <tr><td style="${td};font-weight:600">Total</td><td style="${td};text-align:right">${esc(totCalls)}</td><td style="${td};text-align:right;font-weight:700">${esc(usd(tot24))}</td><td style="${td};text-align:right;font-weight:600">${esc(usd(totMtd))}</td></tr>
       </table>` : `<p style="font-size:14px;color:#344054;margin:0">No AI calls logged yet.</p>`}
       <div style="font-size:11px;color:#98a2b3;margin-top:6px">US dollars, estimated from token counts at list prices.</div>
     </div>`;
@@ -608,6 +618,35 @@ Deno.serve(async (req) => {
   findings.push(...(op.findings as Finding[]), ...(st.findings as Finding[]));
   kpis.projects = op.projects;
   kpis.sites = st.sites;
+
+  // Other apps' AI spend (Oma's Cookbook, 2026-12-08). Logs give the last 24h; the month total adds the
+  // earlier nightly reports of this month. Anthropic limit check counts CoachSmart and Oma together.
+  try {
+    const { data: monthRows } = await sb.from("health_reports").select("kpis")
+      .gte("run_date", runDate.slice(0, 8) + "01").lt("run_date", runDate);
+    const app: Record<string, any> = {};
+    const add = (ref: string, r: any, today: boolean) => {
+      const key = `${ref}|${r.model}`;
+      const a = app[key] ||= { app: r.app, model: r.model, calls: 0, cost: 0, cost_mtd: 0 };
+      if (today) { a.calls += Number(r.calls || 0); a.cost += Number(r.cost || 0); }
+      a.cost_mtd += Number(r.cost || 0);
+    };
+    for (const h of monthRows || []) {
+      for (const [ref, p] of Object.entries((h.kpis?.projects || {}) as Record<string, any>)) for (const r of (p?.ai || [])) add(ref, r, false);
+    }
+    for (const [ref, p] of Object.entries(op.projects as Record<string, any>)) for (const r of (p?.ai || [])) add(ref, r, true);
+    kpis.app_ai = Object.values(app).sort((a: any, b: any) => b.cost_mtd - a.cost_mtd);
+    const claude = (rows: any[], f: (r: any) => number) => rows.filter((r) => /^claude/.test(String(r.model))).reduce((a, r) => a + f(r), 0);
+    const csMtd = claude(Array.isArray(kpis.ai_models) ? kpis.ai_models : [], (r) => Number(r.cost_mtd || 0));
+    const omaMtd = claude(kpis.app_ai, (r) => Number(r.cost_mtd || 0));
+    const both = csMtd + omaMtd;
+    if (omaMtd > 0 && csMtd < 16 && both >= 16) {
+      findings.push({ level: both >= 20 ? "critical" : "warning", area: "AI spend",
+        title: `Anthropic spend this month is $${both.toFixed(2)} (CoachSmart $${csMtd.toFixed(2)} + Oma's Cookbook $${omaMtd.toFixed(2)})`,
+        impact: "At the $20 monthly limit Claude calls stop: drawings in CoachSmart, recipe tidying and photos in Oma's Cookbook.",
+        action: "Raise the Anthropic monthly limit in the Claude Console, or wait for the 1st." });
+    }
+  } catch (e) { console.error("app ai", e); }
 
   // preview: build the email and return it, without saving or sending.
   if (body.preview) {

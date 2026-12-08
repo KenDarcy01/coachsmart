@@ -10,6 +10,8 @@
 
 export type Level = "critical" | "warning" | "planned" | "info";
 export type PFinding = { level: Level; area: string; title: string; detail?: string; impact?: string; action?: string };
+// One row per AI model an app in another project used in the last 24h (from its "oma_ai_usage" log lines).
+export type AppAiRow = { app: string; model: string; calls: number; cost: number; unpriced: number };
 
 const MGMT = "https://api.supabase.com/v1";
 const ASK = "Ask Claude in the CoachSmart project to ";
@@ -38,6 +40,7 @@ export const OTHER_PROJECTS: { ref: string; name: string; kpiSql: string; kpis: 
       ["turncloak_players", "Turncloak: players"],
       ["oma_recipes_added", "Oma's Cookbook: recipes added"],
       ["oma_ai_calls", "Oma's Cookbook: AI calls"],
+      ["oma_ai_cost_usd", "Oma's Cookbook: AI spend $"],
       ["gifts_added", "Gift tracker: gifts added"],
       ["db_mb", "Database MB"],
       ["storage_mb", "File storage MB"],
@@ -82,10 +85,10 @@ async function logs(token: string, ref: string, sql: string): Promise<any[]> {
 
 export async function otherProjectChecks(
   history: Record<string, any>[],
-): Promise<{ findings: PFinding[]; projects: Record<string, { name: string; kpis: Record<string, any>; labels: [string, string][] }> }> {
+): Promise<{ findings: PFinding[]; projects: Record<string, { name: string; kpis: Record<string, any>; labels: [string, string][]; ai?: AppAiRow[] }> }> {
   const token = Deno.env.get("MGMT_API_TOKEN") || "";
   const findings: PFinding[] = [];
-  const projects: Record<string, { name: string; kpis: Record<string, any>; labels: [string, string][] }> = {};
+  const projects: Record<string, { name: string; kpis: Record<string, any>; labels: [string, string][]; ai?: AppAiRow[] }> = {};
   if (!token) return { findings, projects };
 
   let all: any[] = [];
@@ -130,7 +133,7 @@ export async function otherProjectChecks(
       }
       if (k.oma_ai_calls > 100) {
         findings.push({ level: "warning", area: A, title: `Oma's Cookbook made ${k.oma_ai_calls} AI calls in a day`,
-          impact: "Higher Gemini bill on the shared Google account.", action: "Check that's expected (lots of recipes added?)." });
+          impact: "Higher Claude and Gemini bills.", action: "Check that's expected (lots of recipes added?)." });
       }
     } catch (e) {
       const s = String(e);
@@ -162,6 +165,35 @@ export async function otherProjectChecks(
           action: `${ASK}look at the ${A} edge function errors.` });
       }
     } catch (_) { /* logs/functions permission missing: KPIs just blank */ }
+
+    // AI spend: oma-tidy / oma-picture log one {"oma_ai_usage": {...}} JSON line per model call
+    // (tokens + estimated cost, added 2026-12-08). Logs only cover 24h, so the month total is
+    // built from the nightly reports (see index.ts).
+    try {
+      const rows = await logs(token, p.ref,
+        "select event_message as m from logs where source = 'function_logs' " +
+        "and position(event_message, 'oma_ai_usage') > 0 limit 2000");
+      const by = new Map<string, AppAiRow>();
+      for (const r of rows) {
+        let u: any = null;
+        const m = String(r.m || "");
+        try { u = JSON.parse(m.slice(m.indexOf("{")))?.oma_ai_usage; } catch (_) { continue; }
+        if (!u?.model) continue;
+        const row = by.get(u.model) || { app: "Oma's Cookbook", model: String(u.model), calls: 0, cost: 0, unpriced: 0 };
+        row.calls++;
+        if (typeof u.cost_usd === "number") row.cost += u.cost_usd; else row.unpriced++;
+        by.set(u.model, row);
+      }
+      const ai = [...by.values()].map((x) => ({ ...x, cost: Math.round(x.cost * 10000) / 10000 })).sort((a, b) => b.cost - a.cost);
+      projects[p.ref].ai = ai;
+      if (p.kpis.some(([key]) => key === "oma_ai_cost_usd")) {
+        k.oma_ai_cost_usd = Math.round(ai.reduce((a, x) => a + x.cost, 0) * 100) / 100;
+      }
+      if (k.oma_ai_cost_usd > 3) {
+        findings.push({ level: "warning", area: "AI spend", title: `Oma's Cookbook AI spend was $${k.oma_ai_cost_usd.toFixed(2)} in 24h`,
+          impact: "Adds to the Anthropic and Google bills.", action: "Check that's expected (lots of recipes or photos added?)." });
+      }
+    } catch (_) { /* logs permission missing: no Oma AI rows */ }
 
     // Branches and paid add-ons.
     try {
