@@ -91,7 +91,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
 
   // Fixtures / Results pill on the club screen (Ken, 2026-11-27).
   ClubResultsData? _clubResults;
-  bool _clubShowResults = false;
+  bool _clubShowResults = true; // Results first by default (Ken 2026-12-08).
 
   // Home (club) and Events tabs (Ken, 2026-11-26): team members land on
   // Events; Home is the club screen, with a badge for club news and

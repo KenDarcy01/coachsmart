@@ -90,7 +90,7 @@ class V3ClubHome extends StatelessWidget {
     this.important = const [],
     this.sections = const {},
     this.results,
-    this.showResults = false,
+    this.showResults = true,
     this.onShowResults,
   });
 
@@ -505,7 +505,7 @@ class V3ClubHome extends StatelessWidget {
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
             color: V3.card, borderRadius: BorderRadius.circular(22)),
-        child: Row(children: [seg('Fixtures', false), seg('Results', true)]),
+        child: Row(children: [seg('Results', true), seg('Fixtures', false)]),
       ),
     );
   }
