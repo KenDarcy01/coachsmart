@@ -406,8 +406,8 @@ class _V3EventTeamsCardState extends State<V3EventTeamsCard> {
                     style: V3.inter(14, color: V3.amberText))),
             if (widget.onEdit != null)
               Text('Republish',
-                  style: V3.inter(14,
-                      weight: FontWeight.w600, color: V3.green)),
+                  style:
+                      V3.inter(14, weight: FontWeight.w600, color: V3.green)),
           ]),
         ),
       );

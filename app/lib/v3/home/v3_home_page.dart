@@ -213,7 +213,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     if (!mounted) return;
     final pendingEventId = await actions.checkAndNavigatePending();
     if (pendingEventId != '' && mounted) {
-      context.pushNamed(NotificationsWidget.routeName);
+      context.pushNamed('Notifications');
     }
   }
 
@@ -326,7 +326,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     // a Home still showing its spinner (first sign-in hang, 2026-11-29).
     final onTeam = data != null && data.userOnboarded == true;
     if (data == null || (!onTeam && followed.isEmpty)) {
-      context.goNamed(OnBoardingWidget.routeName);
+      context.goNamed('onBoarding');
       return;
     }
     var homeClubs = const <FollowedClub>[];
@@ -615,7 +615,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
 
   Future<void> _openEvent(EventsStruct e) async {
     await context.pushNamed(
-      EventDetailsWidget.routeName,
+      'EventDetails',
       queryParameters: {
         'eventID': serializeParam(e.eventId, ParamType.int),
         'fromSearch': serializeParam(false, ParamType.bool),
@@ -678,7 +678,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
               padding: const EdgeInsets.only(right: 6),
               child: IconButton(
                 onPressed: () async {
-                  await context.pushNamed(NotificationsWidget.routeName);
+                  await context.pushNamed('Notifications');
                   if (mounted) _load();
                 },
                 // Red badge with the unread count, as in v2 (Ken,
@@ -1147,7 +1147,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
             InkWell(
               onTap: () async {
                 Navigator.pop(context);
-                await context.pushNamed(EditUserWidget.routeName);
+                await context.pushNamed('EditUser');
                 if (mounted) _load();
               },
               child: Padding(
@@ -1225,7 +1225,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
               item(
                 Icons.search,
                 'Search events',
-                () => context.pushNamed(SearchPageWidget.routeName),
+                () => context.pushNamed('SearchPage'),
               ),
             if (role >= 30)
               item(

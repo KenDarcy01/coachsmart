@@ -234,8 +234,7 @@ class _ValidatePageWidgetState extends State<ValidatePageWidget>
                                                           'login_navigate_to');
 
                                                       context.pushNamed(
-                                                          HomePageWidget
-                                                              .routeName);
+                                                          'HomePage');
 
                                                       safeSetState(() {});
                                                     },

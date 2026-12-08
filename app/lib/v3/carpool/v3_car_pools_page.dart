@@ -7,7 +7,6 @@ import '/auth/supabase_auth/auth_util.dart';
 import '/backend/schema/structs/index.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/index.dart';
 import '../teams/v3_team_models.dart' show V3Avatar;
 import '../v3_theme.dart';
 import 'v3_car_pool_models.dart';
@@ -101,7 +100,7 @@ class _V3CarPoolsPageState extends State<V3CarPoolsPage> {
   }
 
   Future<void> _open(CarPoolsStruct p) async {
-    await context.pushNamed(CarPoolDetailsWidget.routeName, queryParameters: {
+    await context.pushNamed('CarPoolDetails', queryParameters: {
       'eventID': serializeParam(widget.eventId, ParamType.int)!,
       'carPoolId': serializeParam(p.carPoolId, ParamType.int)!,
       'roleLevel': serializeParam(widget.roleLevel, ParamType.int)!,

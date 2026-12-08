@@ -440,8 +440,7 @@ class _CreateTeamWidgetState extends State<CreateTeamWidget> {
                     Switch.adaptive(
                       value: _model.switchFemaleValue!,
                       onChanged: (newValue) async {
-                        safeSetState(
-                            () => _model.switchFemaleValue = newValue);
+                        safeSetState(() => _model.switchFemaleValue = newValue);
                       },
                       activeColor: FlutterFlowTheme.of(context).alternate,
                       activeTrackColor:

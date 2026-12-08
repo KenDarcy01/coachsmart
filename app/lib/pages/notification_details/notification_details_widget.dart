@@ -323,7 +323,7 @@ class _NotificationDetailsWidgetState extends State<NotificationDetailsWidget> {
                                       logFirebaseEvent('Button_navigate_to');
 
                                       context.pushNamed(
-                                        EventDetailsWidget.routeName,
+                                        'EventDetails',
                                         queryParameters: {
                                           'eventID': serializeParam(
                                             childNotificationItem.eventId,

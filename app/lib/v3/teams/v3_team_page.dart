@@ -186,7 +186,7 @@ class _V3TeamPageState extends State<V3TeamPage> {
   }
 
   Future<void> _openPending() async {
-    await context.pushNamed(PendingRequestsWidget.routeName, queryParameters: {
+    await context.pushNamed('PendingRequests', queryParameters: {
       'paramTeamID': serializeParam(widget.teamId, ParamType.int)!,
     });
     if (mounted) _load();

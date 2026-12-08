@@ -171,8 +171,7 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 6, 16, 40),
                 children: [
-                  Text(widget.teamName,
-                      style: V3.inter(14, color: V3.muted)),
+                  Text(widget.teamName, style: V3.inter(14, color: V3.muted)),
                   const SizedBox(height: 10),
                   _statusCard(s),
                   if (s.ready && s.approved) ...[
@@ -216,7 +215,9 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
       icon = Icons.hourglass_top;
       colour = V3.amberText;
       tint = V3.amberTint;
-      title = s.detailsSubmitted ? 'Stripe is checking your details' : 'Finish your Stripe setup';
+      title = s.detailsSubmitted
+          ? 'Stripe is checking your details'
+          : 'Finish your Stripe setup';
       body = s.due > 0
           ? 'Stripe needs ${s.due} more ${s.due == 1 ? 'detail' : 'details'} before the team can take payments.'
           : 'This usually takes a few minutes. Pull down to check again.';
@@ -243,8 +244,7 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
               decoration: BoxDecoration(color: tint, shape: BoxShape.circle),
               child: Icon(icon, color: colour, size: 24)),
           const SizedBox(width: 12),
-          Expanded(
-              child: Text(title, style: V3.tight(18, color: V3.text))),
+          Expanded(child: Text(title, style: V3.tight(18, color: V3.text))),
         ]),
         const SizedBox(height: 10),
         Text(body, style: V3.inter(15, color: V3.muted, height: 1.4)),
@@ -258,8 +258,8 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
                   onPressed: () => _open(_link!),
                   icon: const Icon(Icons.open_in_new, size: 18),
                   label: Text('Open Stripe sign-up',
-                      style: V3.inter(15,
-                          weight: FontWeight.w700, color: V3.bg)),
+                      style:
+                          V3.inter(15, weight: FontWeight.w700, color: V3.bg)),
                   style: _btn())
               : FilledButton(
                   key: const ValueKey('team-stripe-action'),
@@ -300,15 +300,14 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
             color: V3.card, borderRadius: BorderRadius.circular(14)),
         child: Row(children: [
           Expanded(
-            child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Take payments at events',
-                      style: V3.inter(16, weight: FontWeight.w600)),
-                  const SizedBox(height: 2),
-                  Text('Adds a payment option when you create an event.',
-                      style: V3.inter(13, color: V3.muted)),
-                ]),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('Take payments at events',
+                  style: V3.inter(16, weight: FontWeight.w600)),
+              const SizedBox(height: 2),
+              Text('Adds a payment option when you create an event.',
+                  style: V3.inter(13, color: V3.muted)),
+            ]),
           ),
           Switch(
             key: const ValueKey('team-payments-switch'),
@@ -341,8 +340,8 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
               child: Icon(Icons.circle, size: 6, color: V3.green),
             ),
             Expanded(
-                child: Text(t,
-                    style: V3.inter(14, color: V3.muted, height: 1.4))),
+                child:
+                    Text(t, style: V3.inter(14, color: V3.muted, height: 1.4))),
           ]),
         );
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -352,8 +351,7 @@ class _V3TeamPaymentsPageState extends State<V3TeamPaymentsPage>
           'Stripe asks who is signing up: you as a person, or your club. That is your call.'),
       line(
           'Stripe checks ID and bank details. CoachSmart never sees your bank details.'),
-      line(
-          'Stripe takes its card fee from each payment, about 1.5% + €0.25.'),
+      line('Stripe takes its card fee from each payment, about 1.5% + €0.25.'),
       line(
           'Refunds you make in the app come out of the team\'s Stripe balance.'),
     ]);

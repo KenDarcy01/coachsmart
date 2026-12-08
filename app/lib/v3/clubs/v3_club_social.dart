@@ -32,7 +32,8 @@ class ClubSocialPost {
     final t = postedAt;
     if (t == null) return '';
     final d = DateTime.now().difference(t);
-    if (d.inMinutes < 60) return d.inMinutes <= 1 ? 'Just now' : '${d.inMinutes}m ago';
+    if (d.inMinutes < 60)
+      return d.inMinutes <= 1 ? 'Just now' : '${d.inMinutes}m ago';
     if (d.inHours < 24) return '${d.inHours}h ago';
     // Calendar days, so 47 hours ago is not "Yesterday".
     final now = DateTime.now();
@@ -41,7 +42,20 @@ class ClubSocialPost {
         .inDays;
     if (days0 <= 1) return 'Yesterday';
     const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
+    ];
     if (days0 < 7) return days[t.weekday - 1];
     return '${t.day} ${months[t.month - 1]}';
   }
@@ -109,8 +123,8 @@ class _V3ClubSocialNewsState extends State<V3ClubSocialNews> {
                   minimumSize: const Size(44, 36),
                   padding: const EdgeInsets.symmetric(horizontal: 4)),
               child: Text('See all ›',
-                  style: V3.inter(14.5,
-                      weight: FontWeight.w600, color: V3.green)),
+                  style:
+                      V3.inter(14.5, weight: FontWeight.w600, color: V3.green)),
             ),
           ]),
         ),
@@ -165,8 +179,7 @@ Widget _byline(ClubSocialPost p, {double crest = 18}) => Row(children: [
         const SizedBox(width: 7),
       ],
       Flexible(
-        child: Text(
-            [p.clubName, p.when].where((s) => s.isNotEmpty).join(' · '),
+        child: Text([p.clubName, p.when].where((s) => s.isNotEmpty).join(' · '),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: V3.inter(12.5, color: V3.muted)),
@@ -273,7 +286,8 @@ class V3ClubSocialPage extends StatelessWidget {
           backgroundColor: V3.bg,
           surfaceTintColor: Colors.transparent,
           foregroundColor: V3.green,
-          title: Text('Club news', style: V3.tight(20, weight: FontWeight.w700)),
+          title:
+              Text('Club news', style: V3.tight(20, weight: FontWeight.w700)),
           centerTitle: false,
         ),
         body: ListView.builder(
@@ -296,8 +310,7 @@ class V3ClubSocialPage extends StatelessWidget {
                   _photo(p.imageUrl, fit: BoxFit.fitWidth),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(13, 11, 13, 14),
-                    child: Text(p.caption,
-                        style: V3.inter(14.5, height: 1.45)),
+                    child: Text(p.caption, style: V3.inter(14.5, height: 1.45)),
                   ),
                 ],
               ),

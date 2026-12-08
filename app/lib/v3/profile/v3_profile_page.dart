@@ -566,7 +566,7 @@ class _V3ProfilePageState extends State<V3ProfilePage> {
           _row(Icons.person, m.fullName, m.subtitle, () => _memberSheet(m)),
         _row(Icons.group_add_outlined, 'Join another team', 'Enter a team code',
             () async {
-          await context.pushNamed(JoinTeamNewWidget.routeName);
+          await context.pushNamed('JoinTeamNew');
           if (mounted) _load();
         }, last: true),
       ]),

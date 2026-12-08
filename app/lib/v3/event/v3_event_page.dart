@@ -433,7 +433,7 @@ class _V3EventPageState extends State<V3EventPage> {
           ? (body['unitPrice'] as num).toInt()
           : e.paymentAmount;
       await context.pushNamed(
-        CheckoutWidget.routeName,
+        'Checkout',
         queryParameters: {
           'paramEventId': serializeParam(_eventId, ParamType.int),
           'paramNumPayments': serializeParam(paying.length, ParamType.int),
@@ -464,7 +464,7 @@ class _V3EventPageState extends State<V3EventPage> {
       };
 
   void _openAttendees(int responseId) {
-    _open(AttendeeListWidget.routeName, {
+    _open('AttendeeList', {
       'eventID': serializeParam(_eventId, ParamType.int),
       'responseID': serializeParam(responseId, ParamType.int),
     });
@@ -1222,7 +1222,7 @@ class _V3EventPageState extends State<V3EventPage> {
       sub: unpaid == 0
           ? 'Everyone attending has paid'
           : '$unpaid attending ${unpaid == 1 ? 'player has' : 'players have'} not paid yet',
-      onTap: () => _open(PaymentTransactionsWidget.routeName, {
+      onTap: () => _open('PaymentTransactions', {
         'paramEventID': serializeParam(_eventId, ParamType.int),
         'eventTitle': serializeParam(e.eventTitle, ParamType.String),
       }),
@@ -1270,7 +1270,7 @@ class _V3EventPageState extends State<V3EventPage> {
       // Coach: + Stats, Report. Admin: + Lineup (Ken, 2026-11-12).
       if (_role >= 30) {
         out.add(_Tool('Stats', Icons.bar_chart,
-            () => _open(MatchStatsWidget.routeName, _matchParams())));
+            () => _open('MatchStats', _matchParams())));
       }
       if (_role >= 30) {
         out.add(_Tool(
@@ -1303,7 +1303,7 @@ class _V3EventPageState extends State<V3EventPage> {
     return out;
   }
 
-  void _openCarPool() => _open(CreateCarPoolWidget.routeName, {
+  void _openCarPool() => _open('CreateCarPool', {
         'paramEventID': serializeParam(_eventId, ParamType.int),
         'paramRoleLevel': serializeParam(_role, ParamType.int),
       });
@@ -1786,7 +1786,7 @@ class _V3EventPageState extends State<V3EventPage> {
                         '${_euro(cur.newGrossAmount)} collected · ${cur.newNumPayments} of ${cur.acceptedPlayerCount} paid',
                         onTap: () {
                       Navigator.pop(ctx);
-                      _open(PaymentTransactionsWidget.routeName, {
+                      _open('PaymentTransactions', {
                         'paramEventID': serializeParam(_eventId, ParamType.int),
                         'eventTitle':
                             serializeParam(cur.eventTitle, ParamType.String),

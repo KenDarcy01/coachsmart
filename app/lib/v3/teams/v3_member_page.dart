@@ -7,7 +7,6 @@ import '/auth/supabase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/index.dart';
 import '../v3_theme.dart';
 import 'v3_team_models.dart';
 import '/v3/v3_squads.dart';
@@ -370,11 +369,11 @@ class _V3MemberPageState extends State<V3MemberPage> {
                         'Statistics',
                         Icons.bar_chart,
                         V3.green,
-                        () => context.pushNamed(MemberAnalyticsWidget.routeName,
-                                queryParameters: {
-                                  'memberId': serializeParam(
-                                      widget.memberId, ParamType.int)!,
-                                })),
+                        () => context
+                                .pushNamed('MemberAnalytics', queryParameters: {
+                              'memberId': serializeParam(
+                                  widget.memberId, ParamType.int)!,
+                            })),
                   if (_admin)
                     _outline('Remove from team', null, V3.redText, _remove,
                         border: V3.red),

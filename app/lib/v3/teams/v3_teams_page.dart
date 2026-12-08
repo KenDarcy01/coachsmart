@@ -93,15 +93,13 @@ class _V3TeamsPageState extends State<V3TeamsPage> {
                     padding: const EdgeInsets.fromLTRB(0, 6, 0, 18),
                     child: Row(children: [
                       Expanded(
-                          child: _outlineButton(
-                              Icons.keyboard_alt_outlined,
-                              'Join a team',
-                              () => _open(JoinTeamNewWidget.routeName))),
+                          child: _outlineButton(Icons.keyboard_alt_outlined,
+                              'Join a team', () => _open('JoinTeamNew'))),
                       if (_overall >= 110) ...[
                         const SizedBox(width: 10),
                         Expanded(
                             child: _outlineButton(Icons.add, 'Create a team',
-                                () => _open(CreateTeamNewWidget.routeName))),
+                                () => _open('CreateTeamNew'))),
                       ],
                     ]),
                   ),
@@ -163,7 +161,7 @@ class _V3TeamsPageState extends State<V3TeamsPage> {
               if (admin && t.pending > 0) ...[
                 const SizedBox(height: 12),
                 V3PendingStrip(t.pending,
-                    onTap: () => _open(PendingRequestsWidget.routeName, {
+                    onTap: () => _open('PendingRequests', {
                           'paramTeamID':
                               serializeParam(t.teamId, ParamType.int)!
                         })),

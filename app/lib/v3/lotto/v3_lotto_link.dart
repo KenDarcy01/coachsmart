@@ -48,8 +48,8 @@ class V3LottoLink {
     }
     var code = _ready(slug);
     if (code == null && !kIsWeb) {
-      code = await _fetch(slug).timeout(const Duration(seconds: 4),
-          onTimeout: () => null);
+      code = await _fetch(slug)
+          .timeout(const Duration(seconds: 4), onTimeout: () => null);
     }
     if (code == null) {
       if (kIsWeb) unawaited(_fetch(slug));

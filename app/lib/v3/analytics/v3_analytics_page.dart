@@ -13,7 +13,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '/auth/supabase_auth/auth_util.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/index.dart';
 import '../v3_theme.dart';
 import 'v3_analytics_charts.dart';
 import 'v3_analytics_models.dart';
@@ -308,7 +307,7 @@ class _V3AnalyticsPageState extends State<V3AnalyticsPage> {
   }
 
   void _openPlayer(int id, String name) {
-    context.pushNamed(MemberAnalyticsWidget.routeName,
+    context.pushNamed('MemberAnalytics',
         queryParameters: {
           'memberId': serializeParam(id, ParamType.int),
           'memberName': serializeParam(name, ParamType.String),

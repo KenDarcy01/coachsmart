@@ -24,7 +24,6 @@ import '/backend/api_requests/api_calls.dart';
 import '/backend/schema/structs/index.dart';
 import '/backend/supabase/supabase.dart';
 import '/flutter_flow/flutter_flow_util.dart';
-import '/index.dart';
 import '../teams/v3_role_picker.dart';
 import '../profile/v3_notification_settings_page.dart';
 import '../v3_theme.dart';
@@ -474,7 +473,7 @@ class _V3NotificationsPageState extends State<V3NotificationsPage> {
 
   Future<void> _openEvent(int eventId) async {
     await context.pushNamed(
-      EventDetailsWidget.routeName,
+      'EventDetails',
       queryParameters: {
         'eventID': serializeParam(eventId, ParamType.int),
         'fromSearch': serializeParam(false, ParamType.bool),

@@ -433,7 +433,8 @@ class _V3MessageFormPageState extends State<V3MessageFormPage> {
           decoration: BoxDecoration(
               color: hi ? V3.greenTint : V3.bg,
               borderRadius: BorderRadius.circular(12)),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(n,
                 style: V3.tight(28,
                     weight: FontWeight.w700, color: hi ? V3.green : V3.text)),
@@ -631,9 +632,7 @@ class _V3MessageFormPageState extends State<V3MessageFormPage> {
         endsAt: _endsAt,
       );
       final m = _m;
-      if (id > 0 &&
-          m?.pushSentAt == null &&
-          (_push || (m?.push ?? false))) {
+      if (id > 0 && m?.pushSentAt == null && (_push || (m?.push ?? false))) {
         await widget.api.setPush(id, _kind == MessageKind.important && _push);
         if (_kind == MessageKind.important && _push) {
           V3Track.event('app_message_push');
@@ -773,8 +772,8 @@ class _V3MessageFormPageState extends State<V3MessageFormPage> {
           ]),
           Padding(
             padding: const EdgeInsets.only(right: 8),
-            child: Text(hint,
-                style: V3.inter(13, color: V3.muted, height: 1.35)),
+            child:
+                Text(hint, style: V3.inter(13, color: V3.muted, height: 1.35)),
           ),
         ],
       ),

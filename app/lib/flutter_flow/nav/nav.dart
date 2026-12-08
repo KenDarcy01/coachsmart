@@ -117,13 +117,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: GamesAgesWidget.routeName,
-              path: GamesAgesWidget.routePath,
+              name: 'GamesAges',
+              path: 'gamesAges',
               builder: (context, params) => GamesAgesWidget(),
             ),
             FFRoute(
-              name: GamesWidget.routeName,
-              path: GamesWidget.routePath,
+              name: 'Games',
+              path: 'games',
               builder: (context, params) => GamesWidget(
                 gameAge: params.getParam(
                   'gameAge',
@@ -149,13 +149,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => V3TeamsPage(),
             ),
             FFRoute(
-              name: CreateTeamWidget.routeName,
-              path: CreateTeamWidget.routePath,
+              name: 'CreateTeam',
+              path: 'createTeam',
               builder: (context, params) => CreateTeamWidget(),
             ),
             FFRoute(
-              name: JoinTeamWidget.routeName,
-              path: JoinTeamWidget.routePath,
+              name: 'JoinTeam',
+              path: 'joinTeam',
               builder: (context, params) => JoinTeamWidget(
                 pageParamJoiningCode: params.getParam(
                   'pageParamJoiningCode',
@@ -164,19 +164,19 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: SelectTeamsWidget.routeName,
-              path: SelectTeamsWidget.routePath,
+              name: 'SelectTeams',
+              path: 'selectTeams',
               builder: (context, params) => SelectTeamsWidget(),
             ),
             FFRoute(
-                name: UserMemberDetailsWidget.routeName,
-                path: UserMemberDetailsWidget.routePath,
+                name: 'UserMemberDetails',
+                path: 'UserMemberDetails',
                 builder: (context, params) =>
                     const V3ProfilePage() // v3: members live on the profile page,
                 ),
             FFRoute(
-              name: ValidatePageWidget.routeName,
-              path: ValidatePageWidget.routePath,
+              name: 'ValidatePage',
+              path: 'validatePage',
               builder: (context, params) => ValidatePageWidget(
                 varEmailAddress: params.getParam(
                   'varEmailAddress',
@@ -192,21 +192,21 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-                name: UpdatePasswordWidget.routeName,
-                path: UpdatePasswordWidget.routePath,
+                name: 'Update_Password',
+                path: 'updatePassword',
                 builder: (context, params) =>
                     const V3ChangePasswordPage() // v3,
                 ),
             FFRoute(
-              name: MatchReportWidget.routeName,
-              path: MatchReportWidget.routePath,
+              name: 'MatchReport',
+              path: 'matchReport',
               builder: (context, params) => V3MatchReportPage(
                   eventId: params.getParam('paramEventID', ParamType.int) ??
                       0), // v3
             ),
             FFRoute(
-              name: MatchReportDetailWidget.routeName,
-              path: MatchReportDetailWidget.routePath,
+              name: 'MatchReportDetail',
+              path: 'matchReportDetail',
               builder: (context, params) => MatchReportDetailWidget(
                 rowMatchReport: params.getParam<ViewMatchReportsRow>(
                   'rowMatchReport',
@@ -222,8 +222,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: AttendeeListWidget.routeName,
-              path: AttendeeListWidget.routePath,
+              name: 'AttendeeList',
+              path: 'attendeeList',
               // v3: one attendance page for every attendee list.
               builder: (context, params) => V3AttendancePage(
                 eventId: params.getParam('eventID', ParamType.int) ?? 0,
@@ -231,27 +231,27 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-                name: EditUserWidget.routeName,
-                path: EditUserWidget.routePath,
+                name: 'EditUser',
+                path: 'editUser',
                 builder: (context, params) =>
                     const V3ProfilePage() // v3 profile page,
                 ),
             FFRoute(
-              name: CheckoutSuccessWidget.routeName,
-              path: CheckoutSuccessWidget.routePath,
+              name: 'CheckoutSuccess',
+              path: 'checkoutSuccess',
               builder: (context, params) => V3CheckoutSuccessPage(
                 stripeSessionId:
                     params.getParam('stripeSessionId', ParamType.String) ?? '',
               ),
             ),
             FFRoute(
-              name: CheckoutFailedWidget.routeName,
-              path: CheckoutFailedWidget.routePath,
+              name: 'CheckoutFailed',
+              path: 'checkoutFailed',
               builder: (context, params) => const V3CheckoutFailedPage(),
             ),
             FFRoute(
-              name: CheckoutWidget.routeName,
-              path: CheckoutWidget.routePath,
+              name: 'Checkout',
+              path: 'checkout',
               builder: (context, params) => V3CheckoutPage(
                 eventId: params.getParam('paramEventId', ParamType.int) ?? 0,
                 numPayments:
@@ -269,23 +269,23 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: UnpaidTransactionsWidget.routeName,
-              path: UnpaidTransactionsWidget.routePath,
+              name: 'UnpaidTransactions',
+              path: 'unpaidTransactions',
               builder: (context, params) => V3PaymentsPage(
                 eventId: params.getParam('paramEventID', ParamType.int) ?? 0,
               ),
             ),
             FFRoute(
-              name: PaymentTransactionsWidget.routeName,
-              path: PaymentTransactionsWidget.routePath,
+              name: 'PaymentTransactions',
+              path: 'paymentTransactions',
               builder: (context, params) => V3PaymentsPage(
                 eventId: params.getParam('paramEventID', ParamType.int) ?? 0,
                 title: params.getParam('eventTitle', ParamType.String),
               ),
             ),
             FFRoute(
-              name: SearchPageWidget.routeName,
-              path: SearchPageWidget.routePath,
+              name: 'SearchPage',
+              path: 'searchPage',
               builder: (context, params) => const V3SearchPage(),
             ),
             FFRoute(
@@ -301,8 +301,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: AdminOptionsWidget.routeName,
-              path: AdminOptionsWidget.routePath,
+              name: 'AdminOptions',
+              path: 'adminOptions',
               builder: (context, params) => AdminOptionsWidget(
                 eventID: params.getParam(
                   'eventID',
@@ -311,8 +311,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: CreateCarPoolWidget.routeName,
-              path: CreateCarPoolWidget.routePath,
+              name: 'CreateCarPool',
+              path: 'createCarPool',
               builder: (context, params) => V3CarPoolsPage(
                 eventId: params.getParam('paramEventID', ParamType.int) ?? 0,
                 roleLevel:
@@ -320,16 +320,16 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: CarPoolDetailsWidget.routeName,
-              path: CarPoolDetailsWidget.routePath,
+              name: 'CarPoolDetails',
+              path: 'carPoolDetails',
               builder: (context, params) => V3CarPoolPage(
                 eventId: params.getParam('eventID', ParamType.int) ?? 0,
                 carPoolId: params.getParam('carPoolId', ParamType.int) ?? 0,
               ),
             ),
             FFRoute(
-              name: NotificationDetailsWidget.routeName,
-              path: NotificationDetailsWidget.routePath,
+              name: 'NotificationDetails',
+              path: 'notificationDetails',
               builder: (context, params) => NotificationDetailsWidget(
                 paramNotificationID: params.getParam(
                   'paramNotificationID',
@@ -338,8 +338,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: AttendeeListAdminsWidget.routeName,
-              path: AttendeeListAdminsWidget.routePath,
+              name: 'AttendeeListAdmins',
+              path: 'attendeeListAdmins',
               // v3: one attendance page for every attendee list.
               builder: (context, params) => V3AttendancePage(
                 eventId: params.getParam('eventID', ParamType.int) ?? 0,
@@ -347,8 +347,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: TeamSelectorWidget.routeName,
-              path: TeamSelectorWidget.routePath,
+              name: 'TeamSelector',
+              path: 'teamSelector',
               builder: (context, params) => TeamSelectorWidget(
                 eventId: params.getParam(
                   'eventId',
@@ -376,13 +376,13 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
                   look: params.getParam('look', ParamType.String)), // v3
             ),
             FFRoute(
-              name: AnalyticsWidget.routeName,
-              path: AnalyticsWidget.routePath,
+              name: 'Analytics',
+              path: 'analytics',
               builder: (context, params) => const V3AnalyticsPage(), // v3
             ),
             FFRoute(
-              name: GameDetailsWidget.routeName,
-              path: GameDetailsWidget.routePath,
+              name: 'GameDetails',
+              path: 'gameDetails',
               builder: (context, params) => GameDetailsWidget(
                 gameRow: params.getParam<GamesRow>(
                   'gameRow',
@@ -391,63 +391,63 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               ),
             ),
             FFRoute(
-              name: FavouritesWidget.routeName,
-              path: FavouritesWidget.routePath,
+              name: 'Favourites',
+              path: 'favourites',
               builder: (context, params) => const V3Coaching(), // v3
             ),
             FFRoute(
-              name: MatchScoreWidget.routeName,
-              path: MatchScoreWidget.routePath,
+              name: 'MatchScore',
+              path: 'matchScore',
               builder: (context, params) => V3ScoreKeeperPage(
                 eventId: params.getParam('eventId', ParamType.int) ?? 0,
               ), // v3
             ),
             FFRoute(
-              name: OnBoardingWidget.routeName,
-              path: OnBoardingWidget.routePath,
+              name: 'onBoarding',
+              path: 'onBoarding',
               builder: (context, params) => const V3OnboardingPage(), // v3
             ),
             FFRoute(
-              name: PendingRequestsWidget.routeName,
-              path: PendingRequestsWidget.routePath,
+              name: 'PendingRequests',
+              path: 'pendingRequests',
               builder: (context, params) => V3RequestsPage(
                 teamId: params.getParam('paramTeamID', ParamType.int) ?? 0,
               ),
             ),
             FFRoute(
-              name: JoinTeamNewWidget.routeName,
-              path: JoinTeamNewWidget.routePath,
+              name: 'JoinTeamNew',
+              path: 'joinTeamNew',
               builder: (context, params) => const V3JoinTeamPage(), // v3
             ),
             FFRoute(
-              name: MatchStatsWidget.routeName,
-              path: MatchStatsWidget.routePath,
+              name: 'MatchStats',
+              path: 'matchStats',
               builder: (context, params) => V3MatchStatsPage(
                 eventId: params.getParam('eventId', ParamType.int) ?? 0,
                 teamId: params.getParam('teamId', ParamType.int),
               ), // v3
             ),
             FFRoute(
-              name: MemberAnalyticsWidget.routeName,
-              path: MemberAnalyticsWidget.routePath,
+              name: 'MemberAnalytics',
+              path: 'memberAnalytics',
               builder: (context, params) => V3MemberStatsPage(
                   memberId:
                       params.getParam('memberId', ParamType.int) ?? 0), // v3
             ),
             FFRoute(
-              name: NotificationsWidget.routeName,
-              path: NotificationsWidget.routePath,
+              name: 'Notifications',
+              path: 'notifications',
               // v3 notifications page on the v2 route name.
               builder: (context, params) => const V3NotificationsPage(),
             ),
             FFRoute(
-              name: CreateTeamNewWidget.routeName,
-              path: CreateTeamNewWidget.routePath,
+              name: 'CreateTeamNew',
+              path: 'createTeamNew',
               builder: (context, params) => const V3CreateTeamPage(), // v3
             ),
             FFRoute(
-              name: EventDetailsWidget.routeName,
-              path: EventDetailsWidget.routePath,
+              name: 'EventDetails',
+              path: 'eventDetails',
               builder: (context, params) => V3EventPage(
                 eventID: params.getParam(
                   'eventID',
@@ -465,37 +465,37 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => V3HomePage(),
             ),
             FFRoute(
-              name: ResourcesWidget.routeName,
-              path: ResourcesWidget.routePath,
+              name: 'Resources',
+              path: 'resources',
               builder: (context, params) => const V3Coaching(), // v3
             ),
             FFRoute(
-              name: ResourcesAddWidget.routeName,
-              path: ResourcesAddWidget.routePath,
+              name: 'ResourcesAdd',
+              path: 'resourcesAdd',
               builder: (context, params) => const V3GameUploadPage(), // v3
             ),
             FFRoute(
-              name: SessionPlannerWidget.routeName,
-              path: SessionPlannerWidget.routePath,
+              name: 'SessionPlanner',
+              path: 'sessionPlanner',
               builder: (context, params) => V3SessionPlanPage(
                 eventId: params.getParam('pEventId', ParamType.int),
               ), // v3
             ),
             FFRoute(
-              name: FavouritesNewWidget.routeName,
-              path: FavouritesNewWidget.routePath,
+              name: 'FavouritesNew',
+              path: 'favouritesNew',
               builder: (context, params) => const V3Coaching(), // v3
             ),
             FFRoute(
-              name: MatchReportNewWidget.routeName,
-              path: MatchReportNewWidget.routePath,
+              name: 'MatchReportNew',
+              path: 'matchReportNew',
               builder: (context, params) => V3MatchReportPage(
                   eventId: params.getParam('paramEventId', ParamType.int) ??
                       0), // v3
             ),
             FFRoute(
-              name: LiveUpdatesWidget.routeName,
-              path: LiveUpdatesWidget.routePath,
+              name: 'LiveUpdates',
+              path: 'liveUpdate',
               // Live match alerts push /liveUpdate?eventID=<id>.
               builder: (context, params) => V3MatchLivePage(
                   eventId: params.getParam('paramEventId', ParamType.int) ??
