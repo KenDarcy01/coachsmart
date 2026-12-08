@@ -35,6 +35,7 @@ import 'v3_home_cards.dart';
 import '../clubs/v3_follow_api.dart';
 import '../clubs/v3_follow_club_page.dart';
 import '../matches/v3_matches_models.dart';
+import '../matches/v3_live_shared.dart';
 
 class V3HomePage extends StatefulWidget {
   const V3HomePage({super.key});
@@ -84,6 +85,10 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
   List<FollowedClub> _followed = const [];
   bool _followerOnly = false;
   LiveMatchesData? _clubMatches;
+
+  /// Keeps the club screen's Live now scores current, the same way the
+  /// Matches pages do: Realtime on live_pulse plus polling as a backup.
+  LivePulse? _livePulse;
   int _selectedClub = 0;
 
   /// Club news from the club's social posts (get_club_social_posts).
@@ -130,7 +135,11 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     if (_clubTab) return;
     V3Track.event('club_tab_opened', {'badge': _clubBadge});
     setState(() => _clubTab = true);
-    if (_clubMatches == null) unawaited(_loadClubMatches());
+    if (_clubMatches == null) {
+      unawaited(_loadClubMatches());
+    } else {
+      unawaited(_loadLiveMatches());
+    }
     // Seen once Home is open: the badge clears and stays cleared.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _clubTab) setState(_markClubSeen);
@@ -147,10 +156,11 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _tick = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted) setState(() => _now = DateTime.now());
-      if (_onClubScreen && (_clubMatches?.live.isNotEmpty ?? false)) {
-        _loadClubMatches();
-      }
     });
+    _livePulse = LivePulse(
+        onChange: _pulseLiveMatches,
+        fast: const Duration(seconds: 15),
+        slow: const Duration(seconds: 30));
     WidgetsBinding.instance.addPostFrameCallback((_) => _firstLoad());
     WidgetsBinding.instance.addPostFrameCallback((_) => _loadPitchAccess());
     V3Sponsors.notifier.addListener(_sponsorsChanged);
@@ -187,6 +197,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     V3Sponsors.notifier.removeListener(_sponsorsChanged);
     _tick?.cancel();
+    _livePulse?.dispose();
     super.dispose();
   }
 
@@ -384,12 +395,28 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
   Future<void> _loadClubMatches() async {
     unawaited(_loadClubResults());
     unawaited(_loadClubSocial());
+    await _loadLiveMatches();
+  }
+
+  /// Pulse or poll: re-read the scores only while the club screen shows.
+  Future<void> _pulseLiveMatches() async {
+    if (!mounted) return;
+    if (!_onClubScreen || _clubMatches == null) {
+      _livePulse?.subscribe(const []);
+      return;
+    }
+    await _loadLiveMatches();
+  }
+
+  Future<void> _loadLiveMatches() async {
     try {
       final r = await SupaFlow.client
           .rpc('get_live_matches', params: {'p_upcoming_days': 14});
       if (!mounted) return;
-      setState(() =>
-          _clubMatches = LiveMatchesData.fromJson(r is Map ? r : const {}));
+      final d = LiveMatchesData.fromJson(r is Map ? r : const {});
+      setState(() => _clubMatches = d);
+      // Realtime for matches on now; a kick-off is picked up by polling.
+      _livePulse?.subscribe({for (final m in d.live) m.eventId}.toList());
     } catch (_) {
       if (mounted && _clubMatches == null) {
         setState(() => _clubMatches = LiveMatchesData.fromJson(const {}));
