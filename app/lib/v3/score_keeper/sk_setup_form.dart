@@ -130,7 +130,10 @@ class _SkSetupFormState extends State<SkSetupForm> {
           dropdownColor: V3.card2,
           style: V3.inter(17),
           iconEnabledColor: V3.muted,
-          decoration: _dec('Pick a squad'),
+          // DropdownButtonFormField ignores the decoration's hintStyle and
+          // paints its hint in the theme's hintColor (dark), so pass our own.
+          hint: Text('Pick a squad', style: V3.inter(17, color: V3.muted)),
+          decoration: _dec(''),
           items: [
             DropdownMenuItem<int?>(
                 value: 0, child: Text('Whole team', style: V3.inter(17))),
