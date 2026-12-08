@@ -95,6 +95,10 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
   int _codeId = 0;
   int _typeId = 0;
   int _audienceId = 0;
+  // Set once Create/Save is tapped with something missing: the missing rows
+  // then show amber with a "Needed" tag, and clear as they are filled.
+  bool _tried = false;
+  final _scroll = ScrollController();
   String _homeAway = 'Home';
   DateTime? _date;
   TimeOfDay? _time;
@@ -134,6 +138,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
     ]) {
       c.dispose();
     }
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -301,6 +306,44 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
 
   // ------------------------------------------------------------------ save
 
+  /// Required fields still empty, by row key, in form order.
+  List<String> _missing() => [
+        if (_team == null) 'Team',
+        if (_team != null && _codeId == 0) 'Code',
+        if (_team != null && _typeId == 0) 'Type',
+        if (_date == null) 'Date',
+        if (_time == null) 'Starts',
+        if (!_editing && _venue.text.trim().isEmpty) 'Venue',
+        if (_team != null && _audienceId == 0) 'Visible to',
+        if (_payment &&
+            _paymentsOn &&
+            (euroToCents(_amount.text.trim()) ?? 0) <= 0)
+          'Amount',
+      ];
+
+  bool _miss(String key) => _tried && _missing().contains(key);
+
+  static const _missWords = {
+    'Team': 'team',
+    'Code': 'code',
+    'Type': 'event type',
+    'Date': 'date',
+    'Starts': 'start time',
+    'Venue': 'venue',
+    'Visible to': 'who it is for',
+    'Amount': 'amount',
+  };
+
+  String _missingLine(List<String> m) {
+    final words = [for (final k in m) _missWords[k] ?? k.toLowerCase()];
+    final list = words.length == 1
+        ? words.first
+        : '${words.sublist(0, words.length - 1).join(', ')} and ${words.last}';
+    return m.length == 1
+        ? '1 thing still needed: $list.'
+        : '${m.length} things still needed: $list.';
+  }
+
   String? _validate() {
     if (_team == null) return 'Pick a team.';
     if (_typeId == 0) return 'Pick an event type.';
@@ -324,6 +367,14 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
   }
 
   Future<void> _save() async {
+    if (_missing().isNotEmpty) {
+      setState(() => _tried = true);
+      if (_scroll.hasClients) {
+        _scroll.animateTo(0,
+            duration: const Duration(milliseconds: 300), curve: Curves.easeOut);
+      }
+      return;
+    }
     final err = _validate();
     if (err != null) {
       _snack(err, warn: true);
@@ -831,17 +882,53 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
     final roles = t?.teamRoles ?? const <TeamRolesStruct>[];
     final showSquads = squads.length >= 2;
     final showCodes = codes.length > 1;
+    final missing = _tried ? _missing() : const <String>[];
     return ListView(
+      controller: _scroll,
       padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 4, 2, 0),
+          child: Text.rich(TextSpan(children: [
+            TextSpan(
+                text: '* ',
+                style: V3.inter(13, weight: FontWeight.w700, color: V3.green)),
+            TextSpan(
+                text: _editing
+                    ? 'needed before you can save'
+                    : 'needed before you can create the event',
+                style: V3.inter(13, color: V3.muted)),
+          ])),
+        ),
+        if (missing.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+                color: V3.amberTint,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: V3.amberLine)),
+            child: Row(children: [
+              const Icon(Icons.warning_amber_rounded,
+                  color: V3.amber, size: 20),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(_missingLine(missing),
+                      style: V3.inter(14,
+                          weight: FontWeight.w500, color: V3.amberText))),
+            ]),
+          ),
         _sec('Team'),
         _card([
           _row(
             'Team',
+            req: true,
             t == null
                 ? Text('Pick a team',
-                    style: V3.inter(15.5, color: const Color(0xFF6F737C)))
+                    style: V3.inter(15.5,
+                        color:
+                            _miss('Team') ? V3.amber : const Color(0xFF6F737C)))
                 : Text(t.teamName, style: V3.inter(15.5)),
             onTap: !_editing && _teams.length > 1 ? _pickTeamSheet : null,
           ),
@@ -858,6 +945,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           if (t != null && showCodes)
             _row(
                 'Code',
+                req: true,
                 _chips([
                   for (final c in codes)
                     _Chip(V3TeamGender.code(c.name, t.teamId), _codeId == c.id,
@@ -865,7 +953,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
                 ])),
         ]),
         if (t != null) ...[
-          _sec('What'),
+          _sec('What', req: true, miss: _miss('Type')),
           _types(types),
           if (_isMatch)
             _card([
@@ -882,16 +970,19 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           _card([
             _row(
                 'Date',
+                req: true,
                 _value(
                     _date == null
                         ? null
                         : DateFormat('EEE d MMM yyyy').format(_date!),
-                    'Pick a date'),
+                    'Pick a date',
+                    miss: _miss('Date')),
                 onTap: _pickDate),
             _row(
                 'Starts',
+                req: true,
                 _value(_time == null ? null : _fmt(_time!), 'Pick a time',
-                    green: true),
+                    green: true, miss: _miss('Starts')),
                 onTap: _pickTime),
             _row('Meet at', _text(_meet, 'e.g. 9:30, 9:30 / 10:30 or TBC')),
             if (!_editing)
@@ -902,8 +993,9 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           _card([
             _row(
                 'Venue',
+                req: !_editing,
                 _text(_venue, 'e.g. Seafield, Pitch 2',
-                    cap: TextCapitalization.words)),
+                    cap: TextCapitalization.words, miss: _miss('Venue'))),
             _row(
                 'Map link',
                 _text(_pin, 'Paste a Google Maps link',
@@ -996,7 +1088,9 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
             if (_paymentsOn && _payment)
               _row(
                   'Amount',
+                  req: true,
                   _text(_amount, '0',
+                      miss: _miss('Amount'),
                       keyboard:
                           const TextInputType.numberWithOptions(decimal: true),
                       prefix: '€ ',
@@ -1011,6 +1105,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           _card([
             _row(
                 'Visible to',
+                req: true,
                 _chips([
                   for (final r in roles)
                     _Chip(
@@ -1027,11 +1122,25 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
   String _fmt(TimeOfDay t) =>
       '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
 
-  Widget _sec(String s) => Padding(
+  Widget _sec(String s, {bool req = false, bool miss = false}) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 18, 0, 8),
-        child: Text(s.toUpperCase(),
-            style: V3.inter(13,
-                weight: FontWeight.w700, color: V3.green, letterSpacing: .8)),
+        child: Row(children: [
+          Text(req ? '${s.toUpperCase()} *' : s.toUpperCase(),
+              style: V3.inter(13,
+                  weight: FontWeight.w700,
+                  color: miss ? V3.amber : V3.green,
+                  letterSpacing: .8)),
+          if (miss) ...[const Spacer(), _neededPill()],
+        ]),
+      );
+
+  Widget _neededPill() => Container(
+        margin: const EdgeInsets.only(left: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        decoration: BoxDecoration(
+            color: V3.amberTint, borderRadius: BorderRadius.circular(999)),
+        child: Text('Needed',
+            style: V3.inter(12, weight: FontWeight.w600, color: V3.amber)),
       );
 
   Widget _card(List<Widget> rows) => Container(
@@ -1048,7 +1157,11 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
       );
 
   Widget _row(String key, Widget value,
-      {VoidCallback? onTap, Widget? trailing, bool noKey = false}) {
+      {VoidCallback? onTap,
+      Widget? trailing,
+      bool noKey = false,
+      bool req = false}) {
+    final miss = _miss(key);
     final child = Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: ConstrainedBox(
@@ -1057,8 +1170,18 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           if (!noKey)
             SizedBox(
                 width: 96,
-                child: Text(key, style: V3.inter(15.5, color: V3.muted))),
+                child: Text.rich(TextSpan(children: [
+                  TextSpan(
+                      text: key,
+                      style: V3.inter(15.5, color: miss ? V3.amber : V3.muted)),
+                  if (req)
+                    TextSpan(
+                        text: ' *',
+                        style: V3.inter(15.5,
+                            weight: FontWeight.w700, color: V3.green)),
+                ]))),
           Expanded(child: value),
+          if (miss) _neededPill(),
           if (trailing != null) trailing,
           if (onTap != null && trailing == null)
             const Padding(
@@ -1073,10 +1196,12 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
             onTap: onTap, borderRadius: BorderRadius.circular(8), child: child);
   }
 
-  Widget _value(String? v, String placeholder, {bool green = false}) => Text(
+  Widget _value(String? v, String placeholder,
+          {bool green = false, bool miss = false}) =>
+      Text(
         v ?? placeholder,
         style: v == null
-            ? V3.inter(15.5, color: const Color(0xFF6F737C))
+            ? V3.inter(15.5, color: miss ? V3.amber : const Color(0xFF6F737C))
             : V3.inter(15.5,
                 weight: green ? FontWeight.w600 : FontWeight.w400,
                 color: green ? V3.green : V3.text),
@@ -1088,6 +1213,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
       int lines = 1,
       bool big = false,
       String? prefix,
+      bool miss = false,
       List<TextInputFormatter>? formatters}) {
     return TextField(
       controller: c,
@@ -1107,7 +1233,8 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
         prefixText: prefix,
         prefixStyle: V3.inter(big ? 16 : 15.5),
         hintText: hint,
-        hintStyle: V3.inter(big ? 16 : 15.5, color: const Color(0xFF6F737C)),
+        hintStyle: V3.inter(big ? 16 : 15.5,
+            color: miss ? V3.amber : const Color(0xFF6F737C)),
       ),
     );
   }
