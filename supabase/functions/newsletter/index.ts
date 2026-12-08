@@ -101,6 +101,12 @@ serve(async (req) => {
     try { role = JSON.parse(atob(auth.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))).role; } catch (_) { /* no */ }
     if (role !== "service_role") return fail("Not allowed.", 403);
     try {
+      if (body.resuggest) {
+        const iss = await issueOf(sb, Number(body.club_id) || 0, body.issue_id);
+        if (iss.status === "approved") throw new Error("Published editions aren't changed.");
+        const d = await resuggest(sb, iss);
+        return ok({ issue_id: d.issue.issue_id, stories: d.stories.length });
+      }
       const d = await openWeek(sb, Number(body.club_id) || 0, String(body.week_start || ""));
       return ok({ issue_id: d.issue.issue_id, issue_no: d.issue.issue_no, stories: d.stories.length });
     } catch (e) { return fail((e as Error).message, 400); }
@@ -127,17 +133,7 @@ serve(async (req) => {
       }
       case "open": return ok(await openWeek(sb, clubId, String(body.week_start || "")));
       case "get": return ok(await issueData(sb, await issueOf(sb, clubId, body.issue_id)));
-      case "resuggest": {
-        const iss = await issueOf(sb, clubId, body.issue_id);
-        // Remember photos first: the club site's feed only shows recent posts,
-        // so a photo found last time may not be found again.
-        const { data: old } = await sb.from("newsletter_stories").select("data, photo_path").eq("issue_id", iss.issue_id).eq("edited", false).neq("kind", "custom");
-        const prior: Record<string, any> = {};
-        for (const o of old || []) if (o.data?.home && o.photo_path) prior[gameKey(o.data)] = { image: o.data.image, photo_path: o.photo_path };
-        await sb.from("newsletter_stories").delete().eq("issue_id", iss.issue_id).eq("edited", false).neq("kind", "custom");
-        await suggest(sb, iss, prior);
-        return ok(await issueData(sb, await draft(sb, iss)));
-      }
+      case "resuggest": return ok(await resuggest(sb, await issueOf(sb, clubId, body.issue_id)));
       case "save": return ok(await saveStory(sb, clubId, body.story || {}));
       case "order": return ok(await order(sb, clubId, body));
       case "add": {
@@ -260,6 +256,17 @@ async function clubData(sb: any, clubId: number) {
     club, settings, last_week: lastWeekStart(),
     issues: (issues || []).map((i: any) => ({ ...i, lead: leads[i.issue_id] || "", photo_url: pics[i.issue_id] || "", stories_in: ins[i.issue_id] || 0, stories_out: outs[i.issue_id] || 0, pdf_url: i.pdf_path ? PUBLIC + i.pdf_path : "" })),
   };
+}
+
+async function resuggest(sb: any, iss: any) {
+  // Remember photos first: the club site's feed only shows recent posts,
+  // so a photo found last time may not be found again.
+  const { data: old } = await sb.from("newsletter_stories").select("data, photo_path").eq("issue_id", iss.issue_id).eq("edited", false).neq("kind", "custom");
+  const prior: Record<string, any> = {};
+  for (const o of old || []) if (o.data?.home && o.photo_path) prior[gameKey(o.data)] = { image: o.data.image, photo_path: o.photo_path };
+  await sb.from("newsletter_stories").delete().eq("issue_id", iss.issue_id).eq("edited", false).neq("kind", "custom");
+  await suggest(sb, iss, prior);
+  return issueData(sb, await draft(sb, iss));
 }
 
 async function issueOf(sb: any, clubId: number, id: any) {
@@ -566,7 +573,7 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
     items.push({
       kind: "win", source: "results", placement: i === 0 && !hasLead ? "lead" : "story", included: i < 3,
       kicker: `${x.label} · ${x.grade}${x.round ? " · " + x.round : ""}`,
-      data: { ...scoreData(x, true), game_id: x.g.game_id, result: "win" },
+      data: { ...scoreData(x, true), game_id: x.g.game_id, result: "win" }, _at: Date.parse(x.g.start_at),
     });
   });
   if (wins.length >= 2) {
@@ -581,7 +588,7 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
     items.push({
       kind: "final", source: "results", placement: "story", included: true,
       kicker: `${x.label} · ${x.grade} · ${x.round}`,
-      data: { ...scoreData(x, close), game_id: x.g.game_id, result: close ? "close" : "runners_up" },
+      data: { ...scoreData(x, close), game_id: x.g.game_id, result: close ? "close" : "runners_up" }, _at: Date.parse(x.g.start_at),
     });
   }
   const go = week.filter((x) => x.ccc1);
@@ -592,16 +599,24 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
   }
   // A club post about a game we already have (both scores in its text) gives
   // that story its photo instead of becoming a second story.
+  // Ken 2026-12-08: scores match by their numbers (the club writes 1-08 where
+  // the results say 1-8), or a post naming the opponent within 2 days after
+  // the game. Build-up posts (fixture, team sheet) for a game whose result is
+  // in are left out (unticked).
+  const results = items.filter((it) => (it.kind === "win" || it.kind === "final") && it.data.home);
   for (const n of news) {
-    const twin = items.find((it) => (it.kind === "win" || it.kind === "final") && it.data.home_score && it.data.away_score
-      && n.text.includes(it.data.home_score) && n.text.includes(it.data.away_score));
+    const twin = results.find((it) => postIsAbout(n, it.data, it._at));
+    if (!twin) {
+      const before = results.find((it) => postIsBefore(n, it.data, it._at));
+      if (before) { n.buildup = true; }
+    }
     if (twin) {
       // Ken 2026-11-26: the club's own post leads the story (and gives its photo).
       if (n.image && !twin.data.image) twin.data.image = n.image;
       if (!twin.data.post_text) { twin.data.post_text = n.text.slice(0, 1500); twin.data.post_url = n.url; }
       n.used = true;
     }
-    else if ((kept || []).some((k: any) => k.data?.home_score && k.data?.away_score && n.text.includes(k.data.home_score) && n.text.includes(k.data.away_score))) n.used = true;
+    else if ((kept || []).some((k: any) => k.data?.home && postIsAbout(n, k.data, NaN))) n.used = true;
   }
   // Ken 2026-11-26: socials first. Among the top wins, the lead goes to the
   // first one the club posted about (it has a photo and the club's words).
@@ -610,10 +625,19 @@ async function suggest(sb: any, iss: any, prior: Record<string, any> = {}) {
     const pick = top.find((it) => it.data.post_text || it.data.image);
     if (pick) for (const it of items) if (it.kind === "win") it.placement = it === pick ? "lead" : "story";
   }
+  // Ken 2026-12-08: never repeat a post from a published edition, and the
+  // website and Instagram copies of one post count as one.
+  const used = await usedPosts(sb, iss.club_id, iss.issue_id);
+  const seenText = new Set<string>();
+  for (const it of items) if (it.data?.post_text) seenText.add(textKey(it.data.post_text));
+  for (const k of kept || []) { const t = k.data?.text || k.data?.post_text; if (t) seenText.add(textKey(t)); }
   for (const n of news) {
     if (n.used || (n.image && keptImages.has(n.image))) continue;
+    const tk = textKey(n.text);
+    if ((n.image && used.images.has(n.image)) || used.texts.has(tk) || seenText.has(tk)) continue;
+    seenText.add(tk);
     items.push({
-      kind: "club_news", source: n.source, placement: "story", included: true,
+      kind: "club_news", source: n.source, placement: "story", included: !n.buildup,
       kicker: n.source === "website" ? "Club news" : "From the club",
       data: { title: n.title, text: n.text, url: n.url, image: n.image, at: n.at },
     });
@@ -831,8 +855,53 @@ function gameItem(x: any) {
 }
 function twinPost(it: any, posts: any[]) {
   const d = it.data;
-  if (!d.home_score || !d.away_score) return null;
-  return posts.find((n) => n.text && n.text.includes(d.home_score) && n.text.includes(d.away_score)) || null;
+  if (!d.home) return null;
+  return posts.find((n) => postIsAbout(n, d, NaN)) || null;
+}
+// Scores as numbers: "1-08", "1 - 8" and "1-8" are the same.
+function scoresIn(text: string) {
+  const out = new Set<string>();
+  for (const m of String(text || "").matchAll(/\b(\d{1,2})\s*-\s*(\d{1,2})\b/g)) out.add(`${Number(m[1])}-${Number(m[2])}`);
+  return out;
+}
+const normScore = (s: string) => { const m = /^(\d+)-(\d+)$/.exec(String(s || "").trim()); return m ? `${Number(m[1])}-${Number(m[2])}` : ""; };
+function oppWords(d: any) {
+  const opp = String(d.us === "home" ? d.away : d.home || "").replace(/\(.*?\)/g, " ").toLowerCase();
+  return opp.split(/[^a-z']+/).filter((w) => w.length >= 4 && !["naomh", "saint", "gaels", "club"].includes(w));
+}
+const mentionsOpp = (text: string, d: any) => { const t = String(text || "").toLowerCase(); const w = oppWords(d); return w.length > 0 && w.every((x) => t.includes(x)); };
+// Names the team, e.g. "U21" and "Hurling" (also "U21B Hurling").
+const mentionsTeam = (text: string, d: any) => {
+  const t = String(text || "").toLowerCase(), age = String(d.age || "").toLowerCase(), code = String(d.code || "").toLowerCase();
+  return !!age && !!code && new RegExp("\\b" + age.replace(/[^a-z0-9]/g, "")).test(t) && t.includes(code.split(" ")[0]);
+};
+// A post about a played game: both scores in it, or it names the opponent and
+// was posted within 2 days after the game started.
+function postIsAbout(n: any, d: any, at: number) {
+  if (!n?.text) return false;
+  const hs = normScore(d.home_score), as = normScore(d.away_score);
+  if (hs && as) { const sc = scoresIn(n.text); if (sc.has(hs) && sc.has(as)) return true; }
+  const pAt = Number(n.at);
+  return Number.isFinite(at) && pAt >= at && pAt <= at + 2 * 864e5 && (mentionsOpp(n.text, d) || mentionsTeam(n.text, d));
+}
+// A build-up post (fixture, team sheet): names the opponent, posted in the 7 days before the game.
+function postIsBefore(n: any, d: any, at: number) {
+  const pAt = Number(n?.at);
+  return Number.isFinite(at) && pAt < at && pAt >= at - 7 * 864e5 && (mentionsOpp(n.text, d) || mentionsTeam(n.text, d));
+}
+const textKey = (t: string) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, "").slice(0, 120);
+async function usedPosts(sb: any, clubId: number, issueId: number) {
+  const { data: pub } = await sb.from("newsletter_issues").select("issue_id").eq("club_id", clubId).eq("status", "approved").neq("issue_id", issueId);
+  const ids = (pub || []).map((p: any) => p.issue_id);
+  const images = new Set<string>(), texts = new Set<string>();
+  if (ids.length) {
+    const { data: st } = await sb.from("newsletter_stories").select("data").in("issue_id", ids).eq("included", true);
+    for (const s of st || []) {
+      if (s.data?.image) images.add(s.data.image);
+      for (const t of [s.data?.text, s.data?.post_text]) if (t) texts.add(textKey(t));
+    }
+  }
+  return { images, texts };
 }
 function describe(it: any) {
   const d = it.data || {};
