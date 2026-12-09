@@ -9,7 +9,7 @@
 //   POST /functions/v1/camogie-diary-events   with the signed-in user's JWT
 //   body: { from?: "2026-12-01", to?: "2027-06-30" }
 //
-// Signed-in CoachSmart users only. Returns only what a diary needs (like team-diary):
+// Team members and diary admins only (camogie_diary_allowed). Returns only what a diary needs (like team-diary):
 // date, time, type, code, title, opposition, meet time, venue, cancelled. Event details
 // are never returned (they can hold players' names). Times are wall-clock
 // (events.event_date_time_2).
@@ -39,6 +39,10 @@ serve(async (req) => {
     const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: { user } } = await sb.auth.getUser(jwt).catch(() => ({ data: { user: null } } as any));
     if (!user) return json({ error: "Please sign in" }, 401);
+    // Only the team and diary admins (Ken, 2026-12-09).
+    const { data: allowed, error: accessErr } = await sb.rpc("camogie_diary_allowed", { p_uid: user.id });
+    if (accessErr) throw accessErr;
+    if (!allowed) return json({ error: "This diary is for the Dublin Minor Camogie team only" }, 403);
 
     const body = await req.json().catch(() => ({}));
     const from = isDay(body.from) ? body.from : "2026-01-01";
