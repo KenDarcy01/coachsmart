@@ -38,8 +38,7 @@
   // Two sources, as in the diary: the team's CoachSmart events (tick ids cs:<event id>)
   // and the published sheet plan.
   function planner(pub, events) {
-    const cs = {};
-    (events || []).forEach(e => { (cs[e.date] = cs[e.date] || []).push(window.CS_ITEM(e)); });
+    const { cs, keep } = window.CS_BUILD(events, pub);
     const csDays = Object.keys(cs).sort();
     if ((pub && pub.blocks && pub.blocks.length) || csDays.length) {
       pub = pub || {};
@@ -61,7 +60,7 @@
         items(email, d) {
           const mine = (own[email] || {})[d];
           const inBlock = blocks.some(b => d >= b.from && d <= b.to);
-          const slots = inBlock ? ((mine && mine.slots) || (pub.days || {})[d] || []).map(slot).filter(Boolean) : [];
+          const slots = inBlock ? ((mine && mine.slots) || (pub.days || {})[d] || []).filter(keep).map(slot).filter(Boolean) : [];
           const fromCs = (cs[d] || []).map(x => ({ id: x.id, kind: x.kind, s: x.s, name: x.title }));
           const extras = [...((pub.extras || {})[d] || []), ...((mine && mine.extras) || [])];
           return [
