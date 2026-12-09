@@ -101,6 +101,17 @@ window.ACCOUNT = (function () {
     user = u;
     try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
     gate('<p class="gm">Loading your diary…</p>');
+    // Only the Dublin Minor Camogie team in CoachSmart, and diary admins (Ken, 2026-12-09).
+    const { data: allowed, error: accessErr } = await sb.rpc('camogie_diary_access');
+    if (accessErr || !allowed) {
+      gate(`<img src="/crests/dublin-gaa-510.png" alt="">
+        <h2>Not on this team</h2>
+        <p class="gm">${accessErr ? 'Could not check your team just now. Please refresh.' : `This diary is for the Dublin Minor Camogie team. You are signed in as ${esc(u.email)}, which is not on the team in CoachSmart. If you should be, ask the management to add you, then come back.`}</p>
+        <button class="gbtn" id="signout2" type="button">Sign out</button>`);
+      $('#signout2').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+      user = null;
+      return;
+    }
     const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }, evs] = await Promise.all([
       sb.from('camogie_diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       sb.from('camogie_diary_ticks').select('day, ticks').eq('user_id', user.id),
