@@ -17,7 +17,7 @@ window.ACCOUNT = (function () {
     { k: 'medical_notes', l: 'Injuries or medical notes', area: true }
   ];
 
-  let sb = null, user = null, profile = null, store = {}, published = null, synced = false, done;
+  let sb = null, user = null, profile = null, store = {}, published = null, events = [], synced = false, done;
   const ready = new Promise(r => { done = r; });
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -101,14 +101,17 @@ window.ACCOUNT = (function () {
     user = u;
     try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
     gate('<p class="gm">Loading your diary…</p>');
-    const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }] = await Promise.all([
+    const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }, evs] = await Promise.all([
       sb.from('camogie_diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       sb.from('camogie_diary_ticks').select('day, ticks').eq('user_id', user.id),
       // The plan as last published from the coaches' Google Sheet.
       sb.from('camogie_diary_plan').select('plan').order('id', { ascending: false }).limit(1).maybeSingle(),
       // This player's own days, coach notes, events and activities (RLS returns only their email's rows).
-      sb.from('camogie_diary_player_days').select('*')
+      sb.from('camogie_diary_player_days').select('*'),
+      // The team's CoachSmart events, live (training, S&C, games).
+      loadEvents()
     ]);
+    events = evs;
     if (!error) { store = {}; (rows || []).forEach(r => { store[r.day] = r.ticks; }); keep(); synced = true; }
     if (pub && pub.plan && pub.plan.blocks && pub.plan.blocks.length) {
       const own = {};
@@ -125,6 +128,27 @@ window.ACCOUNT = (function () {
       return;
     }
     who(); ungate(); done();
+  }
+
+  // The team's events from CoachSmart. Kept on the phone too, so a bad signal
+  // still shows the last ones seen.
+  async function loadEvents() {
+    const key = 'camogie-diary:events';
+    try {
+      const { data: { session } } = await sb.auth.getSession();
+      const r = await fetch(SUPABASE_URL + '/functions/v1/camogie-diary-events', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token },
+        body: '{}'
+      });
+      const j = await r.json();
+      if (!r.ok || !Array.isArray(j.events)) throw new Error(j.error || 'No events');
+      try { localStorage.setItem(key, JSON.stringify(j.events)); } catch (e) {}
+      return j.events;
+    } catch (e) {
+      console.warn('CoachSmart events not loaded', e);
+      try { return JSON.parse(localStorage.getItem(key)) || []; } catch (x) { return []; }
+    }
   }
 
   // ---- ticks: kept on the phone for speed, saved to the account a moment later ----
@@ -193,5 +217,5 @@ window.ACCOUNT = (function () {
 
   document.addEventListener('click', e => { if (e.target.closest('#who')) showProfile(false); });
   boot();
-  return { ready, ticked, toggle, value, setValue, saved, published: () => published };
+  return { ready, ticked, toggle, value, setValue, saved, published: () => published, events: () => events };
 })();

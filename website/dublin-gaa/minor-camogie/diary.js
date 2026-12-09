@@ -1,5 +1,7 @@
-// Dublin minor camogie diary: works out each day from the plan the coaches
-// published from their Google Sheet, then draws it. Ticks and numbers are
+// Dublin minor camogie diary: works out each day from two sources (Ken, 2026-12-09):
+// the team's CoachSmart events, live (training, S&C and games, with ticks), and the
+// plan the coaches published from their Google Sheet (blocks, extra sessions, notes,
+// events and activities). Then draws it. Ticks and numbers are
 // saved to the player's account (account.js). A copy of the Clontarf senior
 // diary, with pitch and match sessions, no bodyweight logging and no plan.js:
 // until the first publish the page says the plan is on its way.
@@ -7,17 +9,22 @@
   let P = null;
   const { ticked, toggle, value, setValue, saved } = window.ACCOUNT;
 
-  // The published sheet plan, in the shape the rest of this file uses.
-  // A player's own rows for a day replace the team's slots for that day.
-  function fromSheet(pub) {
-    const blocks = pub.blocks.slice().sort((a, b) => a.from.localeCompare(b.from));
+  // The published sheet plan plus the CoachSmart events, in the shape the rest of this
+  // file uses. A player's own rows for a day replace the team's sheet slots for that
+  // day (never the CoachSmart events). Either source may be missing.
+  function fromSheet(pub, events) {
+    pub = pub || { blocks: [], sessions: {}, days: {} };
+    const blocks = (pub.blocks || []).slice().sort((a, b) => a.from.localeCompare(b.from));
     const own = pub.own || {};
+    const cs = {};
+    (events || []).forEach(e => { (cs[e.date] = cs[e.date] || []).push(window.CS_ITEM(e)); });
     // The diary runs from the first block to the last block, or further if an
     // event, activity or note falls outside them (e.g. over Christmas).
-    const dated = [...Object.keys(pub.extras || {}), ...Object.keys(pub.notes || {}),
+    const dated = [...Object.keys(pub.extras || {}), ...Object.keys(pub.notes || {}), ...Object.keys(cs),
       ...Object.keys(own).filter(d => (own[d].extras || []).length || (own[d].notes || []).length)].sort();
-    const first = [blocks[0].from, dated[0]].filter(Boolean).sort()[0];
-    const last = [blocks[blocks.length - 1].to, dated[dated.length - 1]].filter(Boolean).sort().pop();
+    const first = [blocks[0] && blocks[0].from, dated[0]].filter(Boolean).sort()[0];
+    const last = [blocks.length && blocks[blocks.length - 1].to, dated[dated.length - 1]].filter(Boolean).sort().pop();
+    if (!first) return null;
     const slot = x => {
       if (x.kind === 'rest' || !x.code) return { t: x.t, kind: 'rest', title: x.title || 'Off', detail: x.detail || '' };
       const s = pub.sessions[x.code];
@@ -29,7 +36,8 @@
       BLOCKS: blocks,
       VIEW_START: first,
       VIEW_END: last,
-      slots: d => ((own[d] && own[d].slots) || pub.days[d] || []).map(slot).filter(Boolean),
+      slots: d => ((own[d] && own[d].slots) || (pub.days || {})[d] || []).map(slot).filter(Boolean),
+      coachsmart: d => cs[d] || [],
       // Events and activities from the sheet: the squad's, then this player's own.
       extras: d => [...((pub.extras || {})[d] || []), ...((own[d] && own[d].extras) || [])],
       notes: d => [...((pub.notes || {})[d] || []), ...((own[d] && own[d].notes) || [])]
@@ -63,8 +71,9 @@
   function planDay(d) {
     const b = blockOf(d);
     const wk = b ? weekOf(d, b) : null;
-    const plan = b ? (P.slots ? P.slots(d) : P.day(dow(d), wk)) : [];
+    const plan = b ? P.slots(d) : [];
     const items = [
+      ...P.coachsmart(d),
       ...plan.map((x, i) => ({ ...x, id: 'i:' + i, title: x.s ? x.s.name : x.title, detail: x.s ? x.s.sub : x.detail })),
       ...(P.extras ? P.extras(d) : []).map(x => ({ ...x, id: x.id || 'e:' + x.title }))
     ];
@@ -91,7 +100,7 @@
       $('#phase').textContent = b.name;
     } else {
       $('#count').textContent = '–';
-      const firstBlock = P.BLOCKS[0].from, ahead = P.BLOCKS.find(x => x.from > today);
+      const firstBlock = P.BLOCKS.length ? P.BLOCKS[0].from : P.VIEW_START, ahead = P.BLOCKS.find(x => x.from > today);
       $('#count-label').textContent = ahead ? 'starts ' + short(ahead.from) : today > firstBlock ? 'next block soon' : 'starts ' + short(firstBlock);
       $('#phase').textContent = '';
     }
@@ -274,10 +283,9 @@
   }, { passive: true });
 
   window.ACCOUNT.ready.then(() => {
-    const pub = window.ACCOUNT.published();
-    if (pub) { try { P = fromSheet(pub); } catch (e) { console.warn('Published plan unreadable', e); } }
+    try { P = fromSheet(window.ACCOUNT.published(), window.ACCOUNT.events()); } catch (e) { console.warn('Plan unreadable', e); }
     if (!P) {
-      $('#day').innerHTML = '<div class="page"><div class="pd">Plan coming soon</div><p class="aim">The coaches have not published the plan yet. Check back soon.</p></div>';
+      $('#day').innerHTML = '<div class="page"><div class="pd">Plan coming soon</div><p class="aim">Nothing is planned yet. Check back soon.</p></div>';
       return;
     }
     current = clamp(todayIso());
