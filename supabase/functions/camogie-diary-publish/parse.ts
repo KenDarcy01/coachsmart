@@ -132,7 +132,9 @@ export function build(tabs: Record<string, unknown>): Built {
   });
 
   // ---- Schedule: one row per slot; Player blank = whole team ----
-  type Slot = { t: string; code?: string; kind?: string; title?: string; detail?: string };
+  // cs = the CoachSmart event this row is (CoachSmart ID column). The diary then shows that
+  // event once, live from CoachSmart, with this row's session as its "what to do".
+  type Slot = { t: string; code?: string; kind?: string; title?: string; detail?: string; cs?: number };
   const days: Record<string, Slot[]> = {};
   const player: Record<string, { slots?: Slot[]; notes: string[]; extras?: unknown[] }> = {}; // key email|day
   const pkey = (e: string, d: string) => `${e}|${d}`;
@@ -144,6 +146,11 @@ export function build(tabs: Record<string, unknown>): Built {
     if (email && !isEmail(email)) return err("Schedule", r, `Player "${email}" is not an email address`);
     if (!inBlocks(d)) warnings.push(`Schedule row ${r.n}: ${d} is outside every block, so players won't see it`);
     const slot: Slot = { t: r.get("When") || "Any time" };
+    const csId = r.get("CoachSmart ID");
+    if (csId) {
+      if (!/^\d+$/.test(csId)) return err("Schedule", r, `CoachSmart ID "${csId}" should be a number (or blank)`);
+      slot.cs = +csId;
+    }
     if (REST.includes(what.toLowerCase())) Object.assign(slot, { kind: "rest", title: "Off", detail: r.get("Note") });
     else {
       const code = what.toUpperCase();

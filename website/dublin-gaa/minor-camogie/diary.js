@@ -16,8 +16,7 @@
     pub = pub || { blocks: [], sessions: {}, days: {} };
     const blocks = (pub.blocks || []).slice().sort((a, b) => a.from.localeCompare(b.from));
     const own = pub.own || {};
-    const cs = {};
-    (events || []).forEach(e => { (cs[e.date] = cs[e.date] || []).push(window.CS_ITEM(e)); });
+    const { cs, keep } = window.CS_BUILD(events, pub);
     // The diary runs from the first block to the last block, or further if an
     // event, activity or note falls outside them (e.g. over Christmas).
     const dated = [...Object.keys(pub.extras || {}), ...Object.keys(pub.notes || {}), ...Object.keys(cs),
@@ -36,7 +35,7 @@
       BLOCKS: blocks,
       VIEW_START: first,
       VIEW_END: last,
-      slots: d => ((own[d] && own[d].slots) || (pub.days || {})[d] || []).map(slot).filter(Boolean),
+      slots: d => ((own[d] && own[d].slots) || (pub.days || {})[d] || []).filter(keep).map(slot).filter(Boolean),
       coachsmart: d => cs[d] || [],
       // Events and activities from the sheet: the squad's, then this player's own.
       extras: d => [...((pub.extras || {})[d] || []), ...((own[d] && own[d].extras) || [])],

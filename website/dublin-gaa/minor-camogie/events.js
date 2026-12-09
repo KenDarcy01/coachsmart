@@ -13,3 +13,25 @@ window.CS_ITEM = function (e) {
   else item.s = { name: e.title, sub: item.detail, mins: 0, track: null, blocks: [] };
   return item;
 };
+
+// The two sources joined (Ken, 2026-12-09: the sheet also lists the CoachSmart events).
+// A sheet Schedule row with a CoachSmart ID is that event: the diary shows it once, live
+// from CoachSmart (date, time, venue, cancelled), with the row's session from the sheet
+// as its "what to do". So the sheet's date or time for that row is ignored; change those
+// in CoachSmart. Rows without an ID are extra sessions and show as they are.
+// Returns { cs: date -> items, keep: slot -> false for rows that are a known event }.
+// With no events loaded (offline, first visit) every sheet row shows as written.
+window.CS_BUILD = function (events, pub) {
+  const byId = {}, cs = {}, extra = {};
+  (events || []).forEach(e => { byId[e.id] = e; });
+  const sessions = (pub && pub.sessions) || {};
+  Object.values((pub && pub.days) || {}).forEach(list => (list || []).forEach(x => {
+    if (x.cs && byId[x.cs] && x.code && sessions[x.code]) extra[x.cs] = sessions[x.code];
+  }));
+  (events || []).forEach(e => {
+    const it = window.CS_ITEM(e), s = extra[e.id];
+    if (s && it.s) it.s = { ...it.s, blocks: s.blocks || [], mins: s.mins || 0, track: s.track || null };
+    (cs[e.date] = cs[e.date] || []).push(it);
+  });
+  return { cs, keep: x => !(x && x.cs && byId[x.cs]) };
+};
