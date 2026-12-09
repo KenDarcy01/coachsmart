@@ -17,7 +17,7 @@
  *   Events      Status | Date | Start | End | Type | Title | Where | Details | Who | Link
  *   Activities  Status | From | To | Days | Time | Type | Title | Minutes | Subtitle | Steps | Video link | Who | Replaces plan
  *   Notes       Status | From | To | Who | Message      (or the old Player | From | To | Note)
- *   Schedule    Date | When | Session | Note | Player   (CoachSmart ID is for reference only)
+ *   Schedule    Date | When | Session | Note | Player   (extra sessions only: CoachSmart events show in the diary by themselves)
  *   Sessions    Code | Kind (gym, pitch, match, speed, run) | Session | Subtitle | Minutes | Track lift | Section | Section note | Exercise | Detail | Video
  *   Blocks      Block | From | To | Aim
  *   Settings    Setting | Value        (Check-in form, Weights guidance)

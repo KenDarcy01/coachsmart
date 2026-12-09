@@ -8,6 +8,7 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.min.js';
   const FN = SUPABASE_URL + '/functions/v1/camogie-diary-dashboard';
+  const EVENTS_FN = SUPABASE_URL + '/functions/v1/camogie-diary-events';
 
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -34,9 +35,18 @@
 
   // ---- the plan: which sessions each player had on a day ----
   // Tick ids match diary.js: plan slots are i:<n>, sheet activities their own id.
-  function planner(pub) {
-    if (pub && pub.blocks && pub.blocks.length) {
-      const blocks = pub.blocks.slice().sort((a, b) => a.from.localeCompare(b.from));
+  // Two sources, as in the diary: the team's CoachSmart events (tick ids cs:<event id>)
+  // and the published sheet plan.
+  function planner(pub, events) {
+    const cs = {};
+    (events || []).forEach(e => { (cs[e.date] = cs[e.date] || []).push(window.CS_ITEM(e)); });
+    const csDays = Object.keys(cs).sort();
+    if ((pub && pub.blocks && pub.blocks.length) || csDays.length) {
+      pub = pub || {};
+      const blocks = (pub.blocks || []).slice().sort((a, b) => a.from.localeCompare(b.from));
+      // Weeks shown: the blocks, stretched to cover every CoachSmart event.
+      const span = [blocks[0] && blocks[0].from, blocks.length && blocks[blocks.length - 1].to, csDays[0], csDays[csDays.length - 1]].filter(Boolean).sort();
+      const first = span[0], last = span[span.length - 1];
       const own = {};
       (D.player_days || []).forEach(r => { (own[r.email] = own[r.email] || {})[r.day] = r; });
       const lifts = {};
@@ -47,13 +57,15 @@
         return s ? { kind: s.kind, s } : null;
       };
       return {
-        blocks, lifts,
+        blocks, lifts, first, last,
         items(email, d) {
           const mine = (own[email] || {})[d];
           const inBlock = blocks.some(b => d >= b.from && d <= b.to);
           const slots = inBlock ? ((mine && mine.slots) || (pub.days || {})[d] || []).map(slot).filter(Boolean) : [];
+          const fromCs = (cs[d] || []).map(x => ({ id: x.id, kind: x.kind, s: x.s, name: x.title }));
           const extras = [...((pub.extras || {})[d] || []), ...((mine && mine.extras) || [])];
           return [
+            ...fromCs,
             ...slots.map((x, i) => ({ id: 'i:' + i, kind: x.kind, s: x.s, name: x.s && x.s.name })),
             ...extras.map(x => ({ id: x.id || 'e:' + x.title, kind: x.kind, s: x.s, name: x.title }))
           ].filter(x => x.s);
@@ -92,7 +104,7 @@
 
   // Weeks the plan covers, Monday first.
   function weeks() {
-    const out = [], first = monday(P.blocks[0].from), last = P.blocks[P.blocks.length - 1].to;
+    const out = [], first = monday(P.first), last = P.last;
     for (let m = first; m <= last; m = add(m, 7)) out.push(m);
     return out;
   }
@@ -104,10 +116,10 @@
   }
 
   // ---- calls ----
-  async function call(body) {
+  async function call(body, fn = FN) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) throw new Error('Please sign in');
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+    const r = await fetch(fn, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r.status; throw e; }
     return j;
@@ -115,7 +127,10 @@
 
   async function load() {
     centre('<p class="muted">Loading the squad…</p>');
-    try { D = await call({ action: 'load' }); }
+    try {
+      const [d, ev] = await Promise.all([call({ action: 'load' }), call({}, EVENTS_FN).catch(e => { console.warn('CoachSmart events not loaded', e); return { events: [] }; })]);
+      D = d; D.events = ev.events || [];
+    }
     catch (e) {
       if (e.status === 403) return centre(`<h2>Admins only</h2><p class="muted">${esc(e.message)}</p><button class="btn" id="out">Sign out</button>`);
       return centre(`<h2>Could not load</h2><p class="muted">${esc(e.message)}</p><button class="btn" id="retry">Try again</button>`);
@@ -126,8 +141,8 @@
       (tickOf[r.user_id] = tickOf[r.user_id] || {})[r.day] = r.ticks || {};
       if (!savedAt[r.user_id] || r.updated_at > savedAt[r.user_id]) savedAt[r.user_id] = r.updated_at;
     });
-    P = planner(D.plan && D.plan.plan);
-    if (!P) return centre('<h2>No plan yet</h2><p class="muted">Publish the plan from the coaches\' sheet (Diary &gt; Publish to players), then refresh.</p><button class="btn" id="retry">Refresh</button><button class="btn" id="out">Sign out</button>');
+    P = planner(D.plan && D.plan.plan, D.events);
+    if (!P) return centre('<h2>Nothing planned yet</h2><p class="muted">There are no CoachSmart events for the team and nothing published from the coaches\' sheet yet.</p><button class="btn" id="retry">Refresh</button><button class="btn" id="out">Sign out</button>');
     pdfLibs().catch(() => {});   // ready before the PDF button is tapped (phones need the tap fresh to share)
     const ws = weeks();
     if (!ws.includes(week)) week = monday(todayIso()) < ws[0] ? ws[0] : ws[ws.length - 1];
@@ -147,7 +162,7 @@
       </div>
       <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
-      <p class="foot">Plan published from the coaches' sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. Session ticks only; exercise ticks inside a session are not counted.</p>`;
+      <p class="foot">Team sessions live from CoachSmart (${D.events.length} events). ${D.plan ? `Sheet plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}` : 'Nothing published from the coaches\' sheet yet'}. Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
   }
 
