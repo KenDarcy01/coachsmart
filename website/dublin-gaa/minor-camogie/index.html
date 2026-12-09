@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<!-- Dublin minor camogie diary. A separate copy of the Clontarf senior diary
+     (clontarf-gaa/senior-diary/): own tables (camogie_diary_*), own sheet,
+     own dashboard (dashboard/). Colours and crest from the Dublin GAA clubs row. -->
+<title>Minor Camogie Diary · Dublin GAA</title>
+<meta name="description" content="Dublin minor camogie: your training, S&amp;C and games for today.">
+<meta property="og:title" content="Minor Camogie Diary · Dublin GAA">
+<meta property="og:description" content="Your plan for today. Sign in with CoachSmart.">
+<meta property="og:image" content="https://coachsmart.app/crests/dublin-gaa-510.png">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#022E64">
+<link rel="icon" href="/crests/dublin-gaa-510.png">
+<link rel="apple-touch-icon" href="/crests/dublin-gaa-510.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="diary.css?v=20261209a">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <img src="/crests/dublin-gaa-510.png" alt="Dublin GAA crest">
+    <div class="ht">
+      <div class="club">Dublin GAA · Minor Camogie</div>
+      <h1>2027 Season</h1>
+      <div class="codes"><span>Camogie</span><span id="phase"></span></div>
+    </div>
+    <div class="side"><button id="who" class="who" hidden>Account</button><div class="count"><b id="count"></b><span id="count-label"></span></div></div>
+  </div>
+</header>
+
+<nav class="strip" aria-label="Choose a day">
+  <div class="strip-in">
+    <div class="sh">
+      <button id="prev" aria-label="Previous week">‹</button>
+      <span id="week-label"></span>
+      <button id="next" aria-label="Next week">›</button>
+      <button id="today">Today</button>
+    </div>
+    <div id="days" class="days"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="day"></div>
+  <section class="card">
+    <h2>This week</h2>
+    <div id="week" class="weeklist"></div>
+  </section>
+  <section class="card key">
+    <span class="k-team">◉ Training</span><span class="k-match">★ Game</span><span class="k-snc">◆ Gym</span><span class="k-run">➜ Runs</span><span class="k-rest">☾ Off</span><span class="k-home">✚ Extra</span><span class="k-event">● Event</span>
+  </section>
+  <p class="foot">Times and venues are confirmed in CoachSmart. Ticks and numbers are saved to your CoachSmart account.<br>Injured? Follow your agreed plan and talk to the management or the physio.</p>
+</main>
+
+<script src="account.js?v=20261209a"></script>
+<script src="diary.js?v=20261209a"></script>
+</body>
+</html>
