@@ -105,6 +105,8 @@ button.stat:active { transform: scale(.96); }
 .r.hide, .phase.hide, .card.hide { display: none; }
 /* The games list is for paper only; on screen the Games card filters to them (Ken). */
 .print-only { display: none; }
+.stat em { font-style: normal; } .prt { display: none; }
+@media print { .scr { display: none; } .prt { display: inline; } }
 .chrono[hidden], .phases[hidden] { display: none; }
 .month header { padding-bottom: 8px; }
 .note { margin: 18px 4px 0; font-size: 13px; color: var(--muted); text-align: center; }
@@ -131,7 +133,6 @@ button.stat:active { transform: scale(.96); }
   .wrap { max-width: none; padding: 0; }
   .stats { padding-top: 2.5mm; gap: 2.5mm; grid-template-columns: repeat(5, 1fr); }
   .controls { display: none !important; }
-  .print-only { display: block; }
   /* Printing follows the chosen layout: By phase, or By date (split by month). */
   body:not(.pv-date) .chrono { display: none !important; }
   body:not(.pv-date) .phases[hidden] { display: grid !important; }
@@ -143,7 +144,6 @@ button.stat:active { transform: scale(.96); }
   body.pv-date .g:nth-child(-n+6) { border-top: 0; }
   body.pv-date .gt b { font-size: 7.6pt; } body.pv-date .gt i { font-size: 6.3pt; }
   body.pv-date .gd b { font-size: 10pt; }
-  body.pv-date .stats { display: none; }
   body.pv-date .month header > div { display: flex; align-items: baseline; gap: 2mm; }
   body.pv-date .month header { padding-top: 1.2mm; }
   .r.hide, .phase.hide, .card.hide { display: grid; } .phase.hide, .card.hide { display: block; }
@@ -191,7 +191,7 @@ button.stat:active { transform: scale(.96); }
 
 <main class="wrap">
   <div class="stats" role="group" aria-label="Show only">
-    <button class="stat on" data-f="all" aria-pressed="true"><b>{{TOTAL}}</b><span>All</span></button>
+    <button class="stat on" data-f="all" aria-pressed="true"><b>{{TOTAL}}</b><span><em class="scr">All</em><em class="prt">Sessions</em></span></button>
     <button class="stat s-game" data-f="game" aria-pressed="false"><b>{{NGAME}}</b><span>Games</span></button>
     <button class="stat" data-f="pitch" aria-pressed="false"><b>{{NPITCH}}</b><span>Training</span></button>
     <button class="stat s-gym" data-f="gym" aria-pressed="false"><b>{{NGYM}}</b><span>Gym</span></button>
