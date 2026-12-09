@@ -984,11 +984,13 @@ class _V3CreateTeamPageState extends State<V3CreateTeamPage> {
         constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
         style: IconButton.styleFrom(
             backgroundColor: V3.card2,
-            foregroundColor: V3.text,
+            foregroundColor: Colors.white,
             disabledBackgroundColor: V3.card2.withValues(alpha: 0.5),
-            disabledForegroundColor: V3.barGrey),
+            disabledForegroundColor: V3.muted),
         onPressed: onTap,
-        icon: Icon(icon, size: 24),
+        // Colour set on the icon too, so it stays white whatever the theme.
+        icon: Icon(icon,
+            size: 24, color: onTap == null ? V3.muted : Colors.white),
       );
 
   Widget _squadRow(int i) {
