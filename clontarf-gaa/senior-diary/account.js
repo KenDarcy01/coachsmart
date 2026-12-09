@@ -88,6 +88,15 @@ window.ACCOUNT = (function () {
     }
   }
 
+  function notOnTeam() {
+    gate(`<img src="../images/clontarf-crest.png" alt="">
+      <h2>Not on this team</h2>
+      <p class="gm">This diary is for the Clontarf Senior Footballers. ${esc(user.email)} isn't on that team in CoachSmart.</p>
+      <p class="gm">If you should be, ask a coach to add you, then sign in again.</p>
+      <button class="gbtn" id="signout" type="button">Sign out</button>`);
+    $('#signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  }
+
   function who() {
     const el = $('#who'); if (!el || !profile) return;
     el.textContent = profile.first_name || 'Account';
@@ -100,6 +109,9 @@ window.ACCOUNT = (function () {
     user = u;
     try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
     gate('<p class="gm">Loading your diary…</p>');
+    // Only the senior team (and diary admins) get in; the database enforces it too.
+    const { data: allowed, error: accessError } = await sb.rpc('diary_is_member');
+    if (!accessError && allowed === false) { notOnTeam(); return; }
     const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }] = await Promise.all([
       sb.from('diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id),
