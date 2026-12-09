@@ -176,7 +176,7 @@ button.stat:active { transform: scale(.96); }
 }
 </style>
 </head>
-<body>
+<body class="pv-date">
 <header class="hero"><div class="hero-in">
   <img src="/crests/dublin-gaa-510.png" alt="Dublin GAA crest">
   <div>
@@ -196,8 +196,8 @@ button.stat:active { transform: scale(.96); }
   </div>
   <div class="controls">
     <div class="views" role="group" aria-label="Layout">
-      <button class="vchip on" data-v="phase" aria-pressed="true">By phase</button>
-      <button class="vchip" data-v="date" aria-pressed="false">By date</button>
+      <button class="vchip on" data-v="date" aria-pressed="true">By date</button>
+      <button class="vchip" data-v="phase" aria-pressed="false">By phase</button>
     </div>
     <span id="showing" aria-live="polite"></span>
   </div>
@@ -207,18 +207,18 @@ button.stat:active { transform: scale(.96); }
     <ol class="games">{{GAMES}}</ol>
   </section>
 
-  <div class="phases">{{PHASES}}</div>
-  <div class="chrono" hidden>{{CHRONO}}</div>
+  <div class="chrono">{{CHRONO}}</div>
+  <div class="phases" hidden>{{PHASES}}</div>
 
   <p class="note"><b>Times and venues to be confirmed.</b> Knockout games are on the Saturday or Sunday of that weekend. Check CoachSmart for the latest details.</p>
-<p class="note dl">Download the A4 PDF: <a href="dublin-minor-camogie-2027-by-phase.pdf" download>by phase</a> · <a href="dublin-minor-camogie-2027-by-month.pdf" download>by month</a></p>
+<p class="note dl">Download the A4 PDF: <a href="dublin-minor-camogie-2027-by-month.pdf" download>by month</a> · <a href="dublin-minor-camogie-2027-by-phase.pdf" download>by phase</a></p>
   <p class="brand">Dublin Minor Camogie · Powered by <a href="https://coachsmart.app">CoachSmart</a></p>
 </main>
 
 <script>
 // Filter cards (All, Games, Training, Gym, Runs) and the By phase / By date chips.
 (function () {
-  let f = 'all', v = 'phase';
+  let f = 'all', v = 'date';
   const LABEL = { game: 'games', pitch: 'training sessions', gym: 'gym sessions', runs: 'runs sessions' };
   const $$ = s => document.querySelectorAll(s);
   function apply() {
@@ -233,11 +233,11 @@ button.stat:active { transform: scale(.96); }
     document.getElementById('games').classList.toggle('hide', f !== 'all' && f !== 'game');
     const n = document.querySelectorAll((v === 'phase' ? '.phases' : '.chrono') + ' .r:not(.hide)').length;
     document.getElementById('showing').textContent = f === 'all' ? `All ${n} sessions` : `${n} ${LABEL[f]}`;
-    try { history.replaceState(null, '', location.pathname + (f !== 'all' || v !== 'phase' ? `?show=${f}&view=${v}` : '')); } catch (e) {}
+    try { history.replaceState(null, '', location.pathname + (f !== 'all' || v !== 'date' ? `?show=${f}&view=${v}` : '')); } catch (e) {}
   }
   const q = new URLSearchParams(location.search);
   if (['all', 'game', 'pitch', 'gym', 'runs'].includes(q.get('show'))) f = q.get('show');
-  if (q.get('view') === 'date') v = 'date';
+  if (q.get('view') === 'phase') v = 'phase';
   document.addEventListener('click', e => {
     const s = e.target.closest('.stat[data-f]');
     if (s) { f = s.dataset.f === f ? 'all' : s.dataset.f; apply(); return; }
