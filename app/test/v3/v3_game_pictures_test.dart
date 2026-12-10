@@ -107,6 +107,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.text('3 OF 3'), findsOneWidget);
       expect(find.text('Rotation'), findsOneWidget);
+      // Pages seen are kept (not loaded again when swiping back).
+      expect(find.byType(V3GameImage, skipOffstage: false), findsNWidgets(3));
     });
 
     testWidgets('a game with one picture keeps the single diagram',

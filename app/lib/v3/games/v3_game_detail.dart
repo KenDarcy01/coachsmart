@@ -204,7 +204,10 @@ class _V3GamePicturesState extends State<V3GamePictures>
             controller: _pages,
             itemCount: pics.length,
             onPageChanged: (i) => setState(() => _at = i),
-            itemBuilder: (context, i) => Padding(
+            // Each page is kept once seen, so swiping back does not load
+            // it again (those reloads fail on iPhone home-screen web).
+            itemBuilder: (context, i) => _KeepAlive(
+                child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: Align(
                 alignment: Alignment.topCenter,
@@ -220,7 +223,7 @@ class _V3GamePicturesState extends State<V3GamePictures>
                           subtitle: pics[i].label))),
                 ),
               ),
-            ),
+            )),
           ),
         );
       }),
