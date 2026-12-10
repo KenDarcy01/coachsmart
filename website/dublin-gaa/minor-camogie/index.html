@@ -56,12 +56,13 @@
     <span class="k-team">◉ Training</span><span class="k-match">★ Game</span><span class="k-snc">◆ Gym</span><span class="k-run">➜ Runs</span><span class="k-event">● Event</span>
   </section>
   <section class="pdf">
-    <a class="gbtn" href="schedule/?pdf=1">Download PDF</a>
+    <a class="gbtn" id="pdfbtn" href="schedule/?pdf=1">Download PDF</a>
     <a class="plink" href="schedule/">See the full schedule</a>
   </section>
   <p class="foot">Times and venues come from the coaches and update here as they change.<br>Injured? Follow your agreed plan and talk to the management or the physio.</p>
 </main>
 
+<script>if (navigator.canShare && matchMedia('(pointer: coarse)').matches) document.getElementById('pdfbtn').textContent = 'Share PDF';</script>
 <script src="load.js?v=20261210c"></script>
 <script src="diary.js?v=20261210c"></script>
 </body>
