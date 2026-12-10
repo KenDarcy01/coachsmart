@@ -15,8 +15,9 @@ import { aiFetch } from "../_shared/ai-usage.ts";
 // DIAGRAM_EFFORT sets the v2 thinking effort (default "high"; "medium" is faster).
 
 const ANTHROPIC_URL = "https://api.anthropic.com/v1/messages";
-// Fable 5.1 by default (Ken, 2026-11-02); set the DIAGRAM_MODEL secret to switch back without a redeploy.
-const MODEL = Deno.env.get("DIAGRAM_MODEL") ?? "claude-fable-5-1";
+// Fable 5.2 by default (Ken, 2026-12-10; was 5.1 from 2026-11-02): better and cheaper per token.
+// Set the DIAGRAM_MODEL secret to switch without a redeploy.
+const MODEL = Deno.env.get("DIAGRAM_MODEL") ?? "claude-fable-5-2";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -278,6 +279,27 @@ type ConvertResult =
 // A check (drawing from words only) sends the rendered picture back so the model can look at its own result.
 type Revision = { scene: Scene; instruction: string; rendered?: string };
 
+// What else the app knows about the drill (Ken 2026-12-10): the other photos of the same upload
+// (for a drill with phases, the other phases) and the drill as the text AI wrote it up.
+type Extra = { others: { data: string; media_type: string }[]; phase?: { n: number; of: number }; drillText?: string };
+
+const EXTRA_PROMPT = (x: Extra) => (x.others.length
+  ? `
+
+THE OTHER PHOTOS
+${x.phase
+    ? `This drill has ${x.phase.of} phases, one photo each. The first image is phase ${x.phase.n}: draw that one only. The other images, after it, are the other phases, in order, shown so you understand the drill.`
+    : `The coach added ${x.others.length + 1} photos for this drill. Draw the first image only; the others, after it, are there so you understand the drill.`}
+Use them to read this drawing the same way: the same players, stations and labels mean the same thing in every photo, so keep the same letters or numbers for the same players, and read marks that are unclear here the way they are drawn more clearly there. Never copy anything from the other photos into this diagram.`
+  : "") + (x.drillText
+  ? `
+
+THE DRILL AS WRITTEN UP
+Another assistant read all the photos and wrote the drill up (it may be imperfect):
+"""${x.drillText.slice(0, 4000)}"""
+Use it to understand what the drawing shows: who the players or stations are (label players with the letters or numbers it uses when the drawing shows which player is which), which lines are runs, passes or shots and in what order. Positions come from the drawing, never from the write-up. Do not add players or equipment that are only in the write-up.`
+  : "");
+
 // The coach's own description of the drill (typed or spoken on the upload screen).
 const NOTES_PROMPT = (notes: string) => `
 
@@ -310,7 +332,8 @@ THE DRILL TO DRAW
 
 `;
 
-async function sceneConvert(apiKey: string, image_base64: string | null, media_type: string | null, revision?: Revision, notes?: string, drawing?: string, sport?: DrillSport): Promise<ConvertResult> {
+async function sceneConvert(apiKey: string, image_base64: string | null, media_type: string | null, revision?: Revision, notes?: string, drawing?: string, sport?: DrillSport, extra?: Extra): Promise<ConvertResult> {
+  const x = image_base64 && extra ? extra : undefined;
   // Drawing from words has no picture to lean on, so it gets the most thinking (DIAGRAM_TEXT_EFFORT overrides).
   const effort = image_base64 ? (Deno.env.get("DIAGRAM_EFFORT") ?? "high") : (Deno.env.get("DIAGRAM_TEXT_EFFORT") ?? "high");
   const claudeRes = await aiFetch("diagram-to-drawio", ANTHROPIC_URL, {
@@ -332,7 +355,8 @@ async function sceneConvert(apiKey: string, image_base64: string | null, media_t
             ...(image_base64 && media_type
               ? [{ type: "image", source: { type: "base64", media_type, data: image_base64 } }]
               : []),
-            { type: "text", text: (sport ? SPORT_NOTE[sport] : "") + (image_base64 ? "" : FROM_TEXT_PROMPT(drawing || notes || "", sport)) + SCENE_PROMPT + (notes ? NOTES_PROMPT(notes) : "") },
+            ...(x ? x.others.map((o) => ({ type: "image", source: { type: "base64", media_type: o.media_type, data: o.data } })) : []),
+            { type: "text", text: (sport ? SPORT_NOTE[sport] : "") + (image_base64 ? "" : FROM_TEXT_PROMPT(drawing || notes || "", sport)) + SCENE_PROMPT + (notes ? NOTES_PROMPT(notes) : "") + (x ? EXTRA_PROMPT(x) : "") },
           ],
         },
         ...(revision ? [
@@ -352,7 +376,7 @@ async function sceneConvert(apiKey: string, image_base64: string | null, media_t
   }
 
   const claudeData = await claudeRes.json();
-  console.log("v2", MODEL, effort, image_base64 ? "image" : "text", "stop_reason:", claudeData?.stop_reason, "| usage:", JSON.stringify(claudeData?.usage));
+  console.log("v2", MODEL, effort, image_base64 ? "image" : "text", x ? `others=${x.others.length} phase=${x.phase ? `${x.phase.n}/${x.phase.of}` : "-"} drill_text=${x.drillText ? "yes" : "no"}` : "", "stop_reason:", claudeData?.stop_reason, "| usage:", JSON.stringify(claudeData?.usage));
   const rawText: string = (claudeData?.content ?? [])
     .filter((c: any) => c.type === "text")
     .map((c: any) => c.text ?? "")
@@ -371,7 +395,7 @@ async function sceneConvert(apiKey: string, image_base64: string | null, media_t
   console.log("v2 scene:", scene.items?.length ?? 0, "items,", scene.lines?.length ?? 0, "lines, image", size.w, "x", size.h);
   // Drill text and scene (no personal data) so diagrams drawn from words can be reviewed and re-rendered.
   if (!image_base64) console.log("v2 words-scene", JSON.stringify({ check: !!revision?.rendered, drawing: (drawing || "").slice(0, 3000), scene }).slice(0, 12000));
-  else console.log("v2 photo-scene", JSON.stringify({ fix: revision?.instruction || "", notes: (notes || "").slice(0, 2000), size, scene }).slice(0, 12000));
+  else console.log("v2 photo-scene", JSON.stringify({ fix: revision?.instruction || "", notes: (notes || "").slice(0, 2000), drill_text: (x?.drillText || "").slice(0, 2000), others: x?.others.length ?? 0, phase: x?.phase ?? null, size, scene }).slice(0, 12000));
 
   const gameName = scene.game_name?.trim() || null;
   const suggestedCodes = scene.sport === "hurling" ? ["hurling", "camogie"] : scene.sport === "football" ? ["football"]
@@ -500,7 +524,17 @@ serve(async (req) => {
   }
 
   try {
-    const { image_base64, media_type, scene: prevScene, instruction, notes: rawNotes, drawing: rawDrawing, check_image_base64, sport: rawSport } = await req.json();
+    const { image_base64, media_type, scene: prevScene, instruction, notes: rawNotes, drawing: rawDrawing, check_image_base64, sport: rawSport,
+      context_images: rawOthers, phase: rawPhase, drill_text: rawDrillText } = await req.json();
+    // The other photos of the upload (at most 3) and the written-up drill, to read this photo by.
+    const others = (Array.isArray(rawOthers) ? rawOthers : []).slice(0, 3)
+      .map((o: any) => ({ data: String(o?.base64 || ""), media_type: String(o?.mimeType || o?.mime_type || "") }))
+      .filter((o: { data: string; media_type: string }) => o.data && /^image\/(png|jpeg|webp|gif)$/.test(o.media_type));
+    const phase = rawPhase && Number.isInteger(rawPhase.n) && Number.isInteger(rawPhase.of) && rawPhase.of >= 2 && rawPhase.of <= 4 &&
+        rawPhase.n >= 1 && rawPhase.n <= rawPhase.of && others.length === rawPhase.of - 1
+      ? { n: rawPhase.n as number, of: rawPhase.of as number } : undefined;
+    const drillText = typeof rawDrillText === "string" && rawDrillText.trim() ? rawDrillText.trim() : undefined;
+    const extra: Extra | undefined = others.length || drillText ? { others, phase, drillText } : undefined;
     // v3 only: a soccer or rugby club's drill. Anything else (v2) stays GAA.
     const sport: DrillSport | undefined = rawSport === "soccer" || rawSport === "rugby" ? rawSport : undefined;
     const notes = typeof rawNotes === "string" && rawNotes.trim() ? rawNotes.trim() : undefined;
@@ -552,7 +586,7 @@ serve(async (req) => {
     const run = async () => {
       const result = engine === "legacy" && !revision && !drawing && !sport
         ? await legacyConvert(apiKey, image_base64, media_type)
-        : await sceneConvert(apiKey, image_base64 || null, media_type || null, revision, notes, drawing, sport);
+        : await sceneConvert(apiKey, image_base64 || null, media_type || null, revision, notes, drawing, sport, extra);
       if ("error" in result) return result.error;
       const { xml, gameName, suggestedCodes, scene } = result;
       return { xml, game_name: gameName, suggested_codes: suggestedCodes, scene: scene ?? null };

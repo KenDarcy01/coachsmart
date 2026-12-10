@@ -55,6 +55,7 @@ TIDY UP FOR CLARITY
 The diagram is for other coaches to read at a glance, so you may improve on the sketch where that makes the drill clearer. For example: space players and cones evenly, line up rows and lanes, make a setup the coach clearly meant as a square, line or circle into a neat one, move an item a little so an arrow does not run through a player or cross another arrow, lengthen an arrow too short to read, and start and end each arrow at the player or target it belongs to.
 Never change the drill itself: keep the same players with the same numbers or letters and teams, the same equipment and how many of each, the same moves in the same order and direction, and the same overall layout (what is on the left stays on the left, what is near the goal stays near the goal). Do not add anything that is not drawn, except goalposts where a shot is clearly aimed at a goal that was not drawn.
 In "tidied", say in one short plain sentence what you improved compared with the sketch (for example "Spaced the cones evenly and ended the shot over the bar."). Use "" if you kept it as drawn.
+Word "tidied" in the drill's own sport: only Gaelic football (or soccer or rugby) has kicks. For hurling, camogie or an unknown sport never write kick or kick pass; say pass, strike or hand pass.
 
 Before answering, scan the whole image from top to bottom twice and check that every player, ball, cone, line and arrow is in your answer.`;
 
