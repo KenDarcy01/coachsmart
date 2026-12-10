@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cached_network_image_platform_interface/cached_network_image_platform_interface.dart'
     show ImageRenderMethodForWeb;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -315,7 +316,11 @@ class _V3GameImageState extends State<V3GameImage> {
 
   Future<void> _retry() async {
     if (!mounted) return;
-    await CachedNetworkImage.evictFromCache(widget.url);
+    if (kIsWeb) {
+      _webImage.evict();
+    } else {
+      await CachedNetworkImage.evictFromCache(widget.url);
+    }
     if (!mounted) return;
     setState(() {
       _attempt++;
@@ -323,8 +328,68 @@ class _V3GameImageState extends State<V3GameImage> {
     });
   }
 
+  // On the web the picture is a plain <img> the browser looks after
+  // (Ken 2026-12-10: on the iPhone home-screen app, pictures decoded by the
+  // app went blank after scrolling or swiping, and once that happened a
+  // reload failed too). The browser keeps and redraws its own pictures.
+  late NetworkImage _webImage = NetworkImage(widget.url,
+      webHtmlElementStrategy: WebHtmlElementStrategy.prefer);
+
+  @override
+  void didUpdateWidget(V3GameImage old) {
+    super.didUpdateWidget(old);
+    if (old.url != widget.url) {
+      _webImage = NetworkImage(widget.url,
+          webHtmlElementStrategy: WebHtmlElementStrategy.prefer);
+    }
+  }
+
+  Widget _placeholder() => Container(
+      height: widget.spinner ? 200 : 160,
+      color: V3.card2,
+      alignment: Alignment.center,
+      child: widget.spinner
+          ? const CircularProgressIndicator(color: V3.green)
+          : null);
+
+  // Fills the picture's space when it has one (a phase page), so the whole
+  // area can be tapped to try again.
+  Widget _failedBox() => LayoutBuilder(
+      builder: (_, box) => Container(
+            height: box.maxHeight.isFinite ? box.maxHeight : 160,
+            color: V3.card2,
+            alignment: Alignment.center,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              const Icon(Icons.refresh, color: V3.green, size: 30),
+              const SizedBox(height: 8),
+              Text("Picture didn't load", style: V3.inter(16)),
+              const SizedBox(height: 2),
+              Text('Tap to try again', style: V3.inter(14, color: V3.muted)),
+            ]),
+          ));
+
+  Widget _web() => GestureDetector(
+        onTap: () => _failed ? _retry() : widget.onTap?.call(),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(widget.radius),
+          child: Image(
+            key: ValueKey(_attempt),
+            image: _webImage,
+            width: double.infinity,
+            fit: BoxFit.fitWidth,
+            frameBuilder: (_, child, frame, sync) =>
+                frame == null && !sync ? _placeholder() : child,
+            errorBuilder: (_, error, __) {
+              _onError(error);
+              return _failedBox();
+            },
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    if (kIsWeb) return _web();
     final dpr = MediaQuery.devicePixelRatioOf(context);
     return LayoutBuilder(builder: (context, box) {
       // Decode at the size shown, not the full 1800px upload: full-size
@@ -353,19 +418,7 @@ class _V3GameImageState extends State<V3GameImage> {
                     : null),
             errorWidget: (_, __, error) {
               _onError(error);
-              return Container(
-                height: 160,
-                color: V3.card2,
-                alignment: Alignment.center,
-                child: Column(mainAxisSize: MainAxisSize.min, children: [
-                  const Icon(Icons.refresh, color: V3.green, size: 30),
-                  const SizedBox(height: 8),
-                  Text("Picture didn't load", style: V3.inter(16)),
-                  const SizedBox(height: 2),
-                  Text('Tap to try again',
-                      style: V3.inter(14, color: V3.muted)),
-                ]),
-              );
+              return _failedBox();
             },
           ),
         ),

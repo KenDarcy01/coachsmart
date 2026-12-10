@@ -128,16 +128,37 @@ class _V3ImageViewerPageState extends State<V3ImageViewerPage> {
               transformationController: _zoom,
               minScale: 1,
               maxScale: 5,
-              child: CachedNetworkImage(
-                imageUrl: widget.imageUrl,
-                fit: BoxFit.fitWidth,
-                width: double.infinity,
-                placeholder: (_, __) => const SizedBox(
-                    height: 240,
-                    child: Center(
-                        child: CircularProgressIndicator(color: V3.green))),
-                errorWidget: (_, __, ___) => const SizedBox.shrink(),
-              ),
+              // On the web a plain <img> the browser looks after: a
+              // full-size picture decoded by the app can blank the
+              // iPhone home-screen app (Ken 2026-12-10).
+              child: kIsWeb
+                  ? Image(
+                      image: NetworkImage(widget.imageUrl,
+                          webHtmlElementStrategy:
+                              WebHtmlElementStrategy.prefer),
+                      fit: BoxFit.fitWidth,
+                      width: double.infinity,
+                      frameBuilder: (_, child, frame, sync) =>
+                          frame == null && !sync
+                              ? const SizedBox(
+                                  height: 240,
+                                  child: Center(
+                                      child: CircularProgressIndicator(
+                                          color: V3.green)))
+                              : child,
+                      errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                    )
+                  : CachedNetworkImage(
+                      imageUrl: widget.imageUrl,
+                      fit: BoxFit.fitWidth,
+                      width: double.infinity,
+                      placeholder: (_, __) => const SizedBox(
+                          height: 240,
+                          child: Center(
+                              child:
+                                  CircularProgressIndicator(color: V3.green))),
+                      errorWidget: (_, __, ___) => const SizedBox.shrink(),
+                    ),
             ),
           ),
           Padding(

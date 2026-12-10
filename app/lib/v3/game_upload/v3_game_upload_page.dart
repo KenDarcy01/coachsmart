@@ -740,7 +740,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: _stage != _Stage.review,
+      // Once saved, Back (and the automatic close) leaves with the result,
+      // so the games list reloads and shows the new game.
+      canPop: _stage != _Stage.review || _saved,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && _stage == _Stage.review) _toStage(_Stage.create);
       },
