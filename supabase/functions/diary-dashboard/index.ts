@@ -1,14 +1,15 @@
 // deno-lint-ignore-file no-explicit-any
-// Senior diary coach dashboard (clontarf-gaa/senior-diary/dashboard/): what players log.
+// Club diary coach dashboard (clontarf-gaa/diary/dashboard/): what each team's players log.
 //
-// Who (Ken, 2026-11-06): only diary admins, i.e. the caller's sign-in email is in
-// diary_admins. Players can still only see their own rows (RLS); this function is the
-// one way to read everyone's, and it checks the caller first.
+// Who: diary admins (diary_admins). A row with team_id = a team covers that team;
+// team_id NULL covers every team with the diary on (Ken). Players can still only
+// see their own rows (RLS); this function is the one way to read a team's, and it
+// checks the caller first.
 //
 // POST JSON with the caller's JWT:
-//   { action: "load" }                    players, ticks/numbers, the published plan, player days, admins
-//   { action: "admin_add", email }        add a diary admin
-//   { action: "admin_remove", email }     remove a diary admin (not yourself)
+//   { action: "load", team? }                 my teams, and for one team: players, ticks, plan, player days, admins
+//   { action: "admin_add", team, email, all? } add an admin for the team (all = every team; all-team admins only)
+//   { action: "admin_remove", team, id }       remove an admin row (not yourself)
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
@@ -36,39 +37,61 @@ serve(async (req) => {
     if (!user || !user.email) throw new HttpError(401, "Please sign in");
     const me = user.email.toLowerCase();
 
-    const { data: adminRow, error: adminErr } = await sb.from("diary_admins").select("email").eq("email", me).maybeSingle();
-    if (adminErr) throw adminErr;
-    if (!adminRow) throw new HttpError(403, "The diary dashboard is for diary admins only. Ask an admin to add your email.");
+    // Which teams this admin covers.
+    const { data: mine, error: mineErr } = await sb.from("diary_admins").select("team_id").eq("email", me);
+    if (mineErr) throw mineErr;
+    const allTeams = (mine || []).some((a: any) => a.team_id === null);
+    if (!mine || !mine.length) throw new HttpError(403, "The diary dashboard is for diary admins only. Ask an admin to add your email.");
+    let q = sb.from("teams").select("team_id, team_name, club_id").eq("diary", true).order("team_name");
+    if (!allTeams) q = q.in("team_id", (mine || []).map((a: any) => a.team_id));
+    const { data: teams, error: teamsErr } = await q;
+    if (teamsErr) throw teamsErr;
+    if (!teams || !teams.length) throw new HttpError(403, "The diary dashboard is for diary admins only. Ask an admin to add your email.");
 
     const body = await req.json().catch(() => ({}));
     const action = body.action || "load";
+    const team = teams.find((t: any) => String(t.team_id) === String(body.team)) || teams[0];
+    if (body.team && String(team.team_id) !== String(body.team)) throw new HttpError(403, "You are not an admin for that team");
 
-    if (action === "admin_add" || action === "admin_remove") {
+    if (action === "admin_add") {
       const email = String(body.email || "").trim().toLowerCase();
       if (!EMAIL.test(email)) throw new HttpError(400, "That does not look like an email address");
-      if (action === "admin_add") {
-        const { error } = await sb.from("diary_admins").upsert({ email, added_by: me }, { onConflict: "email", ignoreDuplicates: true });
-        if (error) throw error;
-      } else {
-        if (email === me) throw new HttpError(400, "You cannot remove yourself. Ask another admin.");
-        const { error } = await sb.from("diary_admins").delete().eq("email", email);
+      if (body.all && !allTeams) throw new HttpError(403, "Only admins for every team can add one");
+      const team_id = body.all ? null : team.team_id;
+      let dup = sb.from("diary_admins").select("id").eq("email", email);
+      dup = team_id === null ? dup.is("team_id", null) : dup.eq("team_id", team_id);
+      const { data: exists } = await dup.maybeSingle();
+      if (!exists) {
+        const { error } = await sb.from("diary_admins").insert({ email, team_id, added_by: me });
         if (error) throw error;
       }
-      return json({ admins: await admins(sb) });
+      return json({ admins: await admins(sb, team.team_id) });
+    }
+    if (action === "admin_remove") {
+      const { data: row } = await sb.from("diary_admins").select("id, email, team_id").eq("id", body.id).maybeSingle();
+      if (!row || (row.team_id !== null && row.team_id !== team.team_id)) throw new HttpError(404, "Not found");
+      if (row.email === me) throw new HttpError(400, "You cannot remove yourself. Ask another admin.");
+      if (row.team_id === null && !allTeams) throw new HttpError(403, "Only admins for every team can remove one");
+      const { error } = await sb.from("diary_admins").delete().eq("id", row.id);
+      if (error) throw error;
+      return json({ admins: await admins(sb, team.team_id) });
     }
     if (action !== "load") throw new HttpError(400, "Unknown action");
 
     const [players, ticks, plan, days, list] = await Promise.all([
-      sb.rpc("diary_dashboard_players"),
-      all(sb, "diary_ticks", "user_id, day, ticks, updated_at", ["user_id", "day"]),
-      sb.from("diary_plan").select("plan, published_at, published_by").order("id", { ascending: false }).limit(1).maybeSingle(),
-      all(sb, "diary_player_days", "email, day, slots, extras", ["email", "day"]),
-      admins(sb),
+      sb.rpc("diary_dashboard_players", { p_team: team.team_id }),
+      all(sb, "diary_ticks", "user_id, day, ticks, updated_at", ["user_id", "day"], team.team_id),
+      sb.from("diary_plan").select("plan, published_at, published_by").eq("team_id", team.team_id).order("id", { ascending: false }).limit(1).maybeSingle(),
+      all(sb, "diary_player_days", "email, day, slots, extras", ["email", "day"], team.team_id),
+      admins(sb, team.team_id),
     ]);
     if (players.error) throw players.error;
     if (plan.error) throw plan.error;
     return json({
       me,
+      all_teams: allTeams,
+      teams: teams.map((t: any) => ({ team_id: t.team_id, team_name: t.team_name })),
+      team: { team_id: team.team_id, team_name: team.team_name },
       admins: list,
       players: players.data || [],
       ticks,
@@ -82,17 +105,19 @@ serve(async (req) => {
   }
 });
 
-async function admins(sb: any) {
-  const { data, error } = await sb.from("diary_admins").select("email, added_by, added_at").order("email");
+// The team's admins, then the admins for every team.
+async function admins(sb: any, team: number) {
+  const { data, error } = await sb.from("diary_admins").select("id, email, team_id, added_by, added_at")
+    .or(`team_id.eq.${team},team_id.is.null`).order("email");
   if (error) throw error;
-  return data || [];
+  return (data || []).map((a: any) => ({ ...a, all: a.team_id === null }));
 }
 
-/** Every row of a table, 1000 at a time. */
-async function all(sb: any, table: string, cols: string, order: string[]) {
+/** Every row of a team's table, 1000 at a time. */
+async function all(sb: any, table: string, cols: string, order: string[], team: number) {
   const out: any[] = [];
   for (let from = 0; ; from += 1000) {
-    let q = sb.from(table).select(cols);
+    let q = sb.from(table).select(cols).eq("team_id", team);
     for (const c of order) q = q.order(c);
     const { data, error } = await q.range(from, from + 999);
     if (error) throw error;

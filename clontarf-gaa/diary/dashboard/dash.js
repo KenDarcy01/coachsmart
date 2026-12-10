@@ -1,7 +1,7 @@
-// Senior diary · coach dashboard. Sign in with CoachSmart; the diary-dashboard edge
-// function only answers diary admins. Works out each player's planned sessions the
-// same way the diary does (published sheet plan, or plan.js before the first publish),
-// then shows what they ticked and the numbers they logged.
+// Club diary · coach dashboard. Sign in with CoachSmart; the diary-dashboard edge
+// function only answers diary admins, for the teams they cover. Works out each
+// player's planned sessions the same way the diary does (the team's published plan),
+// then shows what they ticked and the numbers they logged. One team at a time.
 (function () {
   const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
@@ -46,7 +46,7 @@
         return s ? { kind: s.kind, s } : null;
       };
       return {
-        blocks, lifts,
+        blocks, lifts, bw: !!(pub.bodyweight || blocks.some(b => b.bodyweight)),
         items(email, d) {
           const mine = (own[email] || {})[d];
           const inBlock = blocks.some(b => d >= b.from && d <= b.to);
@@ -59,25 +59,13 @@
         }
       };
     }
-    // Before the first publish: plan.js, the same for everyone.
-    const P = window.PLAN, lifts = {};
-    return {
-      blocks: P.BLOCKS, lifts,
-      items(email, d) {
-        const b = P.BLOCKS.find(x => d >= x.from && d <= x.to);
-        if (!b) return [];
-        const wk = Math.floor((parse(d) - parse(b.from)) / DAY / 7) + 1;
-        return P.day(dow(d), wk).map((x, i) => {
-          if (x.s && x.s.track) lifts[x.s.track.id] = x.s.track.n;
-          return { id: 'i:' + i, kind: x.kind, s: x.s, name: x.s && x.s.name };
-        }).filter(x => x.s);
-      }
-    };
+    return null;   // nothing published for this team yet
   }
 
   // ---- state ----
   let sb = null, D = null, P = null;
   let view = 'squad', week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
+  let teamId = new URLSearchParams(location.search).get('team') || (() => { try { return localStorage.getItem('diary-dash-team'); } catch (e) { return null; } })();
   const tickOf = {};   // user_id -> day -> ticks
   const savedAt = {};  // user_id -> latest updated_at
 
@@ -119,7 +107,7 @@
   async function call(body) {
     const { data: { session } } = await sb.auth.getSession();
     if (!session) throw new Error('Please sign in');
-    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+    const r = await fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify({ team: teamId || undefined, ...body }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { const e = new Error(j.error || 'Something went wrong'); e.status = r.status; throw e; }
     return j;
@@ -129,6 +117,7 @@
     centre('<p class="muted">Loading the squad…</p>');
     try { D = await call({ action: 'load' }); }
     catch (e) {
+      if (e.status === 403 && teamId) { teamId = null; try { localStorage.removeItem('diary-dash-team'); } catch (x) {} return load(); }
       if (e.status === 403) return centre(`<h2>Admins only</h2><p class="muted">${esc(e.message)}</p><button class="btn" id="out">Sign out</button>`);
       return centre(`<h2>Could not load</h2><p class="muted">${esc(e.message)}</p><button class="btn" id="retry">Try again</button>`);
     }
@@ -138,7 +127,10 @@
       (tickOf[r.user_id] = tickOf[r.user_id] || {})[r.day] = r.ticks || {};
       if (!savedAt[r.user_id] || r.updated_at > savedAt[r.user_id]) savedAt[r.user_id] = r.updated_at;
     });
+    teamId = String(D.team.team_id);
+    try { localStorage.setItem('diary-dash-team', teamId); } catch (e) {}
     P = planner(D.plan && D.plan.plan);
+    if (!P) { if (view !== 'admins') view = 'squad'; player = null; return render(); }
     pdfLibs().catch(() => {});   // ready before the PDF button is tapped (phones need the tap fresh to share)
     const ws = weeks();
     if (!ws.includes(week)) week = monday(todayIso()) < ws[0] ? ws[0] : ws[ws.length - 1];
@@ -153,12 +145,13 @@
     $('#app').innerHTML = `
       <header class="top"><div class="top-in">
         <img src="../../images/clontarf-crest.png" alt="">
-        <div class="tt"><div class="club">Clontarf GAA · Senior Football</div><h1>Diary dashboard</h1></div>
+        <div class="tt"><div class="club">Clontarf GAA · Diary dashboard</div>
+          ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
         <div class="me"><span>${esc(D.me)}</span><button class="link" id="out">Sign out</button></div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
-      <p class="foot">Plan ${D.plan ? `published from the coaches' sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}` : 'from plan.js (not published from the sheet yet)'}. Session ticks only; exercise ticks inside a session are not counted.</p>`;
+      <p class="foot">${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
   }
 
@@ -205,20 +198,20 @@
     const tile = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
 
     const head = `<tr><th class="nm">Player</th>${DOW.map((x, i) => `<th class="c${add(week, i) === todayIso() ? ' today' : ''}">${x}<small>${+add(week, i).slice(8)}</small></th>`).join('')}
-      <th class="c">Week</th><th>Bodyweight</th>${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}<th>Last saved</th></tr>`;
+      <th class="c">Week</th>${P.bw ? '<th>Bodyweight</th>' : ''}${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}<th>Last saved</th></tr>`;
     const body = rows.map(({ p, w }) => {
       const pc = pct(w.done, w.total);
       return `<tr data-player="${esc(p.user_id)}">
         <td class="nm"><b>${esc(name(p))}</b>${p.medical_notes ? ' <span class="flag" title="Has injury or medical notes">✚</span>' : ''}</td>
         ${w.days.map(s => cell(s, s.d, ticks(p, s.d))).join('')}
         <td class="c wk"><b>${w.done}/${w.total}</b>${pc !== null ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ''}</td>
-        <td>${w.bw ? esc(w.bw) + ' kg' : '<span class="muted">–</span>'}</td>
+        ${P.bw ? `<td>${w.bw ? esc(w.bw) + ' kg' : '<span class="muted">–</span>'}</td>` : ''}
         ${liftIds.map(id => `<td>${w.lifts[id] ? esc(w.lifts[id]) : '<span class="muted">–</span>'}</td>`).join('')}
         <td class="muted">${esc(ago(savedAt[p.user_id]))}</td></tr>`;
     }).join('');
 
     shell(`${weekNav()}
-      <div class="tiles">${tile(D.players.length, 'players signed up')}${tile(active, 'logged something this week')}${tile(planned ? pct(done, planned) + '%' : '–', `sessions ticked (${done} of ${planned})`)}${tile(bws, 'Monday bodyweights')}</div>
+      <div class="tiles">${tile(D.players.length, 'players signed up')}${tile(active, 'logged something this week')}${tile(planned ? pct(done, planned) + '%' : '–', `sessions ticked (${done} of ${planned})`)}${P.bw ? tile(bws, 'Monday bodyweights') : ''}</div>
       <section class="card">
         <div class="ch"><h2>Squad this week</h2>
           <label class="sort">Sort <select id="sort">
@@ -248,10 +241,10 @@
     shell(`<section class="card"><h2>${esc(name(p))}</h2><div class="info">${info}</div>
         ${p.medical_notes ? `<div class="med"><span>Injuries or medical notes</span><p>${esc(p.medical_notes)}</p></div>` : ''}</section>
       <section class="card"><h2>Week by week</h2>
-        ${stats.length ? `<div class="scroll"><table class="grid hist"><tr><th class="nm">Week</th><th class="c">Sessions</th><th>Bodyweight</th>${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}</tr>
+        ${stats.length ? `<div class="scroll"><table class="grid hist"><tr><th class="nm">Week</th><th class="c">Sessions</th>${P.bw ? '<th>Bodyweight</th>' : ''}${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}</tr>
         ${stats.slice().reverse().map(({ m, w }) => { const pc = pct(w.done, w.total); return `<tr data-week="${m}" class="${m === week ? 'on' : ''}"><td class="nm"><b>${esc(weekLabel(m))}</b><small>${short(m)}</small></td>
           <td class="c wk"><b>${w.done}/${w.total}</b>${pc !== null ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ''}</td>
-          <td>${w.bw ? esc(w.bw) + ' kg' : '<span class="muted">–</span>'}</td>
+          ${P.bw ? `<td>${w.bw ? esc(w.bw) + ' kg' : '<span class="muted">–</span>'}</td>` : ''}
           ${liftIds.map(id => `<td>${w.lifts[id] ? esc(w.lifts[id]) : '<span class="muted">–</span>'}</td>`).join('')}</tr>`; }).join('')}</table></div>`
         : '<p class="muted">The plan has not started yet.</p>'}
       </section>
@@ -259,15 +252,19 @@
   }
 
   function adminsView() {
-    shell(`<section class="card"><h2>Diary admins</h2>
-      <p class="muted">These people can sign in here and see every player's diary. They sign in with the CoachSmart login for the email below.</p>
-      <ul class="admins">${D.admins.map(a => `<li><span><b>${esc(a.email)}</b><small>${a.added_by && a.added_by !== 'setup' ? 'added by ' + esc(a.added_by) : ''}</small></span>
-        ${a.email === D.me ? '<span class="muted">you</span>' : `<button class="small danger" data-remove="${esc(a.email)}">Remove</button>`}</li>`).join('')}</ul>
-      <form id="add" class="add"><input name="email" type="email" placeholder="coach@email.com" required><button class="btn" type="submit">Add admin</button></form>
-    </section>`);
+    const row = a => `<li><span><b>${esc(a.email)}</b><small>${[a.all ? 'every team' : '', a.added_by && a.added_by !== 'setup' ? 'added by ' + esc(a.added_by) : ''].filter(Boolean).join(' · ')}</small></span>
+        ${a.email === D.me ? '<span class="muted">you</span>' : a.all && !D.all_teams ? '' : `<button class="small danger" data-remove="${a.id}" data-email="${esc(a.email)}">Remove</button>`}</li>`;
+    shell(`<section class="card"><h2>Admins for ${esc(D.team.team_name)}</h2>
+      <p class="muted">These people can sign in here and see this team's diaries. They sign in with the CoachSmart login for the email below.</p>
+      <ul class="admins">${D.admins.filter(a => !a.all).map(row).join('') || '<li class="muted">No admins just for this team yet.</li>'}</ul>
+      <form id="add" class="add"><input name="email" type="email" placeholder="coach@email.com" required>
+        ${D.all_teams ? '<label class="all"><input type="checkbox" name="all"> Every team</label>' : ''}<button class="btn" type="submit">Add admin</button></form>
+    </section>
+    <section class="card"><h2>Admins for every team</h2><ul class="admins">${D.admins.filter(a => a.all).map(row).join('')}</ul></section>`);
   }
 
   function render() {
+    if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} from the club sheet yet. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();
     else if (view === 'admins') adminsView();
     else { view = 'squad'; squad(); }
@@ -303,7 +300,7 @@
     let x = 12;
     if (crest) { try { doc.addImage(crest, 'PNG', 10, 4, 18, 18); x = 32; } catch (e) {} }
     doc.setTextColor(255, 255, 255);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text('CLONTARF GAA · SENIOR FOOTBALL · DIARY', x, 10);
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(8); doc.text(`CLONTARF GAA · ${D.team.team_name.toUpperCase()} · DIARY`, x, 10);
     doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(title, x, 18);
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.text(sub, W - 10, 18, { align: 'right' });
     doc.setTextColor(...GREY); doc.setFontSize(8);
@@ -335,19 +332,19 @@
     const { rows, liftIds, planned, done, active, bws } = squadData();
     let y = pdfHeader(doc, 'Squad · ' + weekLabel(week), `${short(week)} to ${short(add(week, 6))} ${add(week, 6).slice(0, 4)}`);
     doc.setFontSize(10); doc.setTextColor(27, 35, 51);
-    doc.text(`${D.players.length} players signed up  ·  ${active} logged something this week  ·  ${planned ? pct(done, planned) : 0}% of sessions ticked (${done} of ${planned})  ·  ${bws} Monday bodyweights`, 10, y);
+    doc.text(`${D.players.length} players signed up  ·  ${active} logged something this week  ·  ${planned ? pct(done, planned) : 0}% of sessions ticked (${done} of ${planned})${P.bw ? `  ·  ${bws} Monday bodyweights` : ''}`, 10, y);
     const dayCols = DOW.map((x, i) => `${x} ${+add(week, i).slice(8)}`);
     table(doc, {
       startY: y + 4,
-      head: [['Player', ...dayCols, 'Week', 'Bodyweight', ...liftIds.map(liftName), 'Last saved']],
+      head: [['Player', ...dayCols, 'Week', ...(P.bw ? ['Bodyweight'] : []), ...liftIds.map(liftName), 'Last saved']],
       body: rows.map(({ p, w }) => [name(p) + (p.medical_notes ? ' +' : ''), ...w.days.map(s => s.total ? `${s.done}/${s.total}` : '–'),
-        `${w.done}/${w.total}${w.total ? ` (${pct(w.done, w.total)}%)` : ''}`, w.bw ? w.bw + ' kg' : '–', ...liftIds.map(id => dash(w.lifts[id])), ago(savedAt[p.user_id]) || '–']),
+        `${w.done}/${w.total}${w.total ? ` (${pct(w.done, w.total)}%)` : ''}`, ...(P.bw ? [w.bw ? w.bw + ' kg' : '–'] : []), ...liftIds.map(id => dash(w.lifts[id])), ago(savedAt[p.user_id]) || '–']),
       columnStyles: Object.fromEntries([...DOW.map((_, i) => [i + 1, { halign: 'center' }]), [8, { halign: 'center', fontStyle: 'bold' }], [0, { fontStyle: 'bold' }]]),
       didParseCell: colour(d => d.section === 'body' && d.column.index >= 1 && d.column.index <= 7 ? dayClass(rows[d.row.index].w.days[d.column.index - 1], add(week, d.column.index - 1)) : '')
     });
     doc.setFontSize(7.5); doc.setTextColor(...GREY);
     doc.text('Sessions ticked of sessions planned each day. Green all done, amber some done, red none on a day that has passed. + has injury or medical notes.', 10, doc.lastAutoTable.finalY + 5);
-    return `senior-diary-squad-${week}.pdf`;
+    return `${slug(D.team.team_name)}-diary-squad-${week}.pdf`;
   }
 
   function playerPdf(doc, p) {
@@ -364,8 +361,8 @@
     const hist = stats.slice().reverse();
     table(doc, {
       startY: y + 8,
-      head: [['Week', 'Starts', 'Sessions', 'Bodyweight', ...liftIds.map(liftName)]],
-      body: hist.length ? hist.map(({ m, w }) => [weekLabel(m), short(m), `${w.done}/${w.total}${w.total ? ` (${pct(w.done, w.total)}%)` : ''}`, w.bw ? w.bw + ' kg' : '–', ...liftIds.map(id => dash(w.lifts[id]))])
+      head: [['Week', 'Starts', 'Sessions', ...(P.bw ? ['Bodyweight'] : []), ...liftIds.map(liftName)]],
+      body: hist.length ? hist.map(({ m, w }) => [weekLabel(m), short(m), `${w.done}/${w.total}${w.total ? ` (${pct(w.done, w.total)}%)` : ''}`, ...(P.bw ? [w.bw ? w.bw + ' kg' : '–'] : []), ...liftIds.map(id => dash(w.lifts[id]))])
         : [['The plan has not started yet.', '', '', '']],
       columnStyles: { 2: { halign: 'center' } },
       didParseCell: colour(d => { if (d.section !== 'body' || d.column.index !== 2 || !hist[d.row.index]) return ''; const x = hist[d.row.index].w; return x.total ? (x.done === x.total ? 'full' : x.done ? 'part' : hist[d.row.index].m < monday(todayIso()) ? 'miss' : '') : ''; })
@@ -382,7 +379,7 @@
       columnStyles: { 0: { cellWidth: 24, fontStyle: 'bold' }, 2: { cellWidth: 24, halign: 'center' } },
       didParseCell: colour(d => d.section === 'body' && d.column.index === 2 && lines[d.row.index] ? (lines[d.row.index].ok ? 'full' : lines[d.row.index].s.d < todayIso() ? 'miss' : '') : '')
     });
-    return `senior-diary-${slug(name(p))}-${week}.pdf`;
+    return `${slug(D.team.team_name)}-diary-${slug(name(p))}-${week}.pdf`;
   }
 
   // Phones and tablets get the share sheet (Save to Files, WhatsApp, Mail...);
@@ -394,7 +391,7 @@
     const doc = new window.jspdf.jsPDF({ orientation: playerPage ? 'portrait' : 'landscape', unit: 'mm', format: 'a4' });
     const filename = playerPage ? playerPdf(doc, player) : squadPdf(doc);
     pdfFooter(doc);
-    const title = playerPage ? `${name(player)} · diary report` : `Senior diary · ${weekLabel(week)}`;
+    const title = playerPage ? `${name(player)} · diary report` : `${D.team.team_name} diary · ${weekLabel(week)}`;
     const blob = doc.output('blob');
     const file = new File([blob], filename, { type: 'application/pdf' });
     let canShare = false;
@@ -444,7 +441,7 @@
   // ---- sign in ----
   function signIn(err = '') {
     centre(`<img src="../../images/clontarf-crest.png" alt="" class="crest">
-      <h2>Diary dashboard</h2><p class="muted">For senior diary admins. Sign in with your CoachSmart email and password.</p>
+      <h2>Diary dashboard</h2><p class="muted">For diary admins. Sign in with your CoachSmart email and password.</p>
       ${err ? `<p class="err">${esc(err)}</p>` : ''}
       <form id="signin"><label>Email<input name="email" type="email" autocomplete="email" required></label>
       <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -462,7 +459,7 @@
     }
     if (f.id === 'add') {
       b.disabled = true;
-      try { D.admins = (await call({ action: 'admin_add', email: f.email.value })).admins; msg = 'Added. They can sign in here now.'; }
+      try { D.admins = (await call({ action: 'admin_add', email: f.email.value, all: !!(f.all && f.all.checked) })).admins; msg = 'Added. They can sign in here now.'; }
       catch (err) { msg = err.message; }
       render();
     }
@@ -483,12 +480,15 @@
     const pr = t.closest('[data-player]');
     if (pr) { player = D.players.find(p => p.user_id === pr.dataset.player); view = 'player'; render(); window.scrollTo(0, 0); return; }
     const rm = t.closest('[data-remove]');
-    if (rm && confirm(`Remove ${rm.dataset.remove} as a diary admin?`)) {
-      try { D.admins = (await call({ action: 'admin_remove', email: rm.dataset.remove })).admins; } catch (err) { msg = err.message; }
+    if (rm && confirm(`Remove ${rm.dataset.email} as a diary admin?`)) {
+      try { D.admins = (await call({ action: 'admin_remove', id: +rm.dataset.remove })).admins; } catch (err) { msg = err.message; }
       render();
     }
   });
-  document.addEventListener('change', e => { if (e.target.id === 'sort') { sortBy = e.target.value; render(); } });
+  document.addEventListener('change', e => {
+    if (e.target.id === 'sort') { sortBy = e.target.value; render(); }
+    if (e.target.id === 'teamsel') { teamId = e.target.value; player = null; if (view === 'player') view = 'squad'; week = monday(todayIso()); load(); }
+  });
 
   async function boot() {
     if (!window.supabase) await new Promise(r => { const s = document.createElement('script'); s.src = SDK; s.onload = s.onerror = r; document.head.appendChild(s); });

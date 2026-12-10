@@ -116,3 +116,9 @@ td.c { font-variant-numeric: tabular-nums; border-radius: 6px; }
    zoomed, so every field is 16px; and nothing may push the page wider than the screen. */
 html, body { overflow-x: clip; }
 input, textarea, select, .box input, .sort select { font-size: 16px; }
+
+/* Club diary: team dropdown and every-team admins */
+.teamsel { margin-top: 2px; max-width: 100%; font-family: 'Anton', var(--heading-font); font-size: 20px; letter-spacing: .02em; text-transform: uppercase; color: #fff; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); border-radius: 8px; padding: 2px 8px; }
+.teamsel option { color: #1B2333; font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; font-size: 15px; text-transform: none; }
+.add .all { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); }
+.add .all input { flex: none; min-width: 0; width: auto; padding: 0; }
