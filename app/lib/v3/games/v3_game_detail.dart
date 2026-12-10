@@ -18,6 +18,7 @@ import 'v3_game_edit_page.dart';
 import 'v3_game_models.dart';
 import 'v3_games_api.dart';
 import 'v3_image_viewer.dart';
+import '../web/v3_web_page.dart';
 import '../v3_share.dart';
 import '../tracking/v3_track.dart';
 
@@ -119,7 +120,10 @@ class V3GameDetailView extends StatelessWidget {
           for (final l in textLines(g.teachingPoints))
             _IconLine(Icons.check_circle_outline, l, V3.green),
         ]),
-      if (g.video.trim().isNotEmpty) _Section('Video', [_VideoTile(g.video)]),
+      if (g.video.trim().isNotEmpty)
+        isAnimatedDrill(g.video)
+            ? _Section('Animation', [_AnimationTile(game: g)])
+            : _Section('Video', [_VideoTile(g.video)]),
       if (footer != null) footer!,
     ];
     return ListView(
@@ -501,6 +505,77 @@ class _IconLine extends StatelessWidget {
           Expanded(child: Text(text, style: V3.inter(16, height: 1.5))),
         ]),
       );
+}
+
+/// True for a CoachSmart animated drill (coachsmart.app/drills/play.html?game=N).
+bool isAnimatedDrill(String url) {
+  final u = Uri.tryParse(url.trim());
+  return u != null &&
+      u.host.endsWith('coachsmart.app') &&
+      u.path.startsWith('/drills/play.html');
+}
+
+/// Opens an animated drill full screen inside the app, branded with the
+/// user's default club (CoachSmart when none), like the game card PDF.
+Future<void> openAnimatedDrill(BuildContext context, V3Game g) async {
+  final brand = await const V3GamesApi().drillBrandQuery();
+  if (!context.mounted) return;
+  final base = g.video.trim();
+  final url =
+      brand.isEmpty ? base : '$base${base.contains('?') ? '&' : '?'}$brand';
+  V3Track.event('drill_animation_open', {'game_id': g.gameId});
+  await Navigator.of(context).push(MaterialPageRoute(
+      settings: const RouteSettings(name: 'V3DrillAnimation'),
+      builder: (_) => V3WebPage(title: g.name, url: url)));
+}
+
+/// The animation tile: the game's picture with a play button over it.
+class _AnimationTile extends StatelessWidget {
+  const _AnimationTile({required this.game});
+  final V3Game game;
+
+  @override
+  Widget build(BuildContext context) {
+    final img = game.image.trim();
+    void open() => openAnimatedDrill(context, game);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      GestureDetector(
+        onTap: open,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(14),
+          child: AspectRatio(
+            aspectRatio: 16 / 9,
+            child: Stack(fit: StackFit.expand, children: [
+              if (img.isNotEmpty)
+                CachedNetworkImage(
+                    imageUrl: img,
+                    fit: BoxFit.cover,
+                    errorWidget: (_, __, ___) =>
+                        const ColoredBox(color: Color(0xFF2E7D32)))
+              else
+                const ColoredBox(color: Color(0xFF2E7D32)),
+              const ColoredBox(color: Color(0x55000000)),
+              Center(
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: const BoxDecoration(
+                      color: V3.green, shape: BoxShape.circle),
+                  child: const Icon(Icons.play_arrow,
+                      color: Colors.black, size: 40),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+      const SizedBox(height: 10),
+      _MediaButton(
+          icon: Icons.play_circle_outline,
+          label: 'Play the animation',
+          onTap: open),
+    ]);
+  }
 }
 
 class _VideoTile extends StatelessWidget {

@@ -79,6 +79,32 @@ class V3GamesApi {
     return v is int ? v : int.tryParse('${v ?? ''}');
   }
 
+  /// Query string that brands an animated drill (coachsmart.app/drills/play.html) with the
+  /// signed-in user's default club, as the game card PDF does: club id, name and colours.
+  /// Empty (CoachSmart branding) when there is no default club.
+  Future<String> drillBrandQuery() async {
+    try {
+      final club = await myClubId();
+      if (club == null || club <= 0) return '';
+      final r = await SupaFlow.client
+          .from('clubs')
+          .select('club_name, primary_colour, secondary_colour, third_colour')
+          .eq('club_id', club)
+          .maybeSingle();
+      if (r == null) return '';
+      final q = <String, String>{
+        'club': '$club',
+        'name': '${r['club_name'] ?? ''}',
+        'c': '${r['primary_colour'] ?? ''}',
+        'c2': '${r['secondary_colour'] ?? ''}',
+        'c3': '${r['third_colour'] ?? ''}',
+      }..removeWhere((_, v) => v.isEmpty);
+      return Uri(queryParameters: q).query;
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// clubs.club_name, '' when unknown.
   Future<String> clubName(int clubId) async {
     try {
