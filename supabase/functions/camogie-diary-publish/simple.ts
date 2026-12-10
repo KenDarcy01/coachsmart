@@ -1,5 +1,8 @@
 // The simple camogie diary sheet (Ken, 2026-12-10: "just a list of events that will
-// update the diary"). One tab, Events, one row per event:
+// update the diary"). Since 10 Dec the sheet is the diary's only source: the diary is an
+// open page with no sign-in and no ticks, and CoachSmart is no longer read. A CoachSmart
+// ID column, if anyone adds one back, is still understood but nothing uses it.
+// One tab, Events, one row per event:
 //
 //   Date | Time | Type | Title | Where | Details | Link | CoachSmart ID | Coach notes
 //
@@ -78,5 +81,5 @@ export function buildSimple(cells: unknown): SimpleBuilt {
   });
   const nLinks = Object.keys(cslinks).length;
   return { errors: errors.slice(0, 50), warnings, extras, cslinks,
-    summary: `${own} event(s) from the sheet, ${nLinks} CoachSmart event(s) with extra details` };
+    summary: `${own} event(s) from the sheet` + (nLinks ? `, ${nLinks} CoachSmart event(s) with extra details` : "") };
 }

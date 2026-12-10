@@ -288,3 +288,7 @@ input, textarea, select { font-size: 16px; }
 /* Runs: a teal so they don't blur with the sky-blue gym */
 :root { --run: #0F766E; }
 .tag.k-run { background: #E3F4F2; color: var(--run); border-color: #B5E0DA; }
+
+/* Open diary (10 Dec 2026): PDF download under the week */
+.pdf { margin-top: 16px; text-align: center; }
+.pdf .plink { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--red-dark); }

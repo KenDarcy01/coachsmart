@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Dublin minor camogie diary. A separate copy of the Clontarf senior diary
-     (clontarf-gaa/senior-diary/): own tables (camogie_diary_*), own sheet,
-     own dashboard (dashboard/). Colours and crest from the Dublin GAA clubs row. -->
+<!-- Dublin minor camogie diary. Open link, no sign-in and no ticks (Ken, 2026-12-10).
+     Everything comes from the coaches' events sheet (tools/camogie-diary-sheet), loaded
+     by load.js. Colours and crest from the Dublin GAA clubs row. -->
 <title>Minor Camogie Diary · Dublin GAA</title>
-<meta name="description" content="Dublin minor camogie: your training, S&amp;C and games for today.">
+<meta name="description" content="Dublin minor camogie: training, S&amp;C and games, day by day.">
 <meta property="og:title" content="Minor Camogie Diary · Dublin GAA">
-<meta property="og:description" content="Your plan for today. Sign in with CoachSmart.">
+<meta property="og:description" content="Training, gym, runs and games, day by day.">
 <meta property="og:image" content="https://coachsmart.app/crests/dublin-gaa-510.png">
 <meta property="og:type" content="website">
 <meta name="robots" content="noindex">
@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="diary.css?v=20261209b">
+<link rel="stylesheet" href="diary.css?v=20261210c">
 </head>
 <body>
 <header class="hero">
@@ -30,7 +30,7 @@
       <h1>2027 Season</h1>
       <div class="codes"><span>Camogie</span><span id="phase"></span></div>
     </div>
-    <div class="side"><button id="who" class="who" hidden>Account</button><div class="count"><b id="count"></b><span id="count-label"></span></div></div>
+    <div class="side"><div class="count"><b id="count"></b><span id="count-label"></span></div></div>
   </div>
 </header>
 
@@ -53,13 +53,16 @@
     <div id="week" class="weeklist"></div>
   </section>
   <section class="card key">
-    <span class="k-team">◉ Training</span><span class="k-match">★ Game</span><span class="k-snc">◆ Gym</span><span class="k-run">➜ Runs</span><span class="k-rest">☾ Off</span><span class="k-home">✚ Extra</span><span class="k-event">● Event</span>
+    <span class="k-team">◉ Training</span><span class="k-match">★ Game</span><span class="k-snc">◆ Gym</span><span class="k-run">➜ Runs</span><span class="k-event">● Event</span>
   </section>
-  <p class="foot">Team training and games come live from CoachSmart; extra sessions and notes come from the coaches. Ticks and numbers are saved to your CoachSmart account.<br>Injured? Follow your agreed plan and talk to the management or the physio.</p>
+  <section class="pdf">
+    <a class="gbtn" href="schedule/?pdf=1">Download PDF</a>
+    <a class="plink" href="schedule/">See the full schedule</a>
+  </section>
+  <p class="foot">Times and venues come from the coaches and update here as they change.<br>Injured? Follow your agreed plan and talk to the management or the physio.</p>
 </main>
 
-<script src="events.js?v=20261210a"></script>
-<script src="account.js?v=20261209c"></script>
-<script src="diary.js?v=20261209d"></script>
+<script src="load.js?v=20261210c"></script>
+<script src="diary.js?v=20261210c"></script>
 </body>
 </html>
