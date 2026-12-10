@@ -10,12 +10,11 @@
  *      as the CAMOGIE_DIARY_SECRET edge function secret in Supabase.
  *   3. Reload the sheet, then Diary > Turn on automatic updates (Google asks you to allow it).
  *
- *   Events   Date | Time | Type | Title | Where | Details | Link | CoachSmart ID | Coach notes
- *   - No CoachSmart ID: an event of its own in the diary. Training, Gym, Runs and Game get
- *     a tick box; Meeting, Social and Other are just shown.
- *   - With a CoachSmart ID: adds Where, Details and Link to that CoachSmart event. Its date,
- *     time and venue still come from CoachSmart, and it shows once.
- *   - Coach notes are never shown to players.
+ *   Events   Date | Time | Type | Title | Where | Details | Link | Coach notes
+ *   - Every row is an event in the diary, which is an open page (no sign-in, no ticks)
+ *     and reads nothing else (Ken, 2026-12-10). Type: Training, Gym, Runs, Game,
+ *     Meeting, Social or Other.
+ *   - Coach notes are never shown.
  * Nothing is saved if a row has a mistake; A2 names the row.
  */
 var URL_ = 'https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/camogie-diary-publish';

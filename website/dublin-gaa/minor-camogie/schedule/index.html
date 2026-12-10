@@ -3,9 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<!-- Dublin Minor Camogie 2027 schedule. Static page built from the team's CoachSmart
-     events (team TMU6R2A, Dec 2026 to May 2027). Public on purpose: dates only, no names.
-     The same page prints to the A4 PDF (print styles at the bottom). -->
+<!-- Dublin Minor Camogie 2027 schedule. Live from the coaches' events sheet (the
+     public camogie_diary_public() function), like the diary (..). Public on purpose:
+     dates only, no names. The same page prints to the A4 PDF (print styles at the
+     bottom); ?pdf=1 opens the print dialog as soon as it has drawn. -->
 <title>Dublin Minor Camogie · 2027 Schedule</title>
 <meta name="description" content="Dublin Minor Camogie 2027: training, S&amp;C and games from December to the All-Ireland final in May.">
 <meta property="og:title" content="Dublin Minor Camogie · 2027 Schedule">
@@ -81,6 +82,14 @@ body { margin: 0; font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-
 .c-gym { background: var(--sky-soft); color: var(--sky-dark); border: 1px solid #C3DFF2; }
 .c-runs { background: var(--teal-soft); color: var(--teal); }
 .c-game { background: var(--gold); color: #fff; }
+.c-other { background: #EEF1F6; color: var(--muted); }
+.r.k-other { border-left-color: #A0AEC0; }
+.stats.six { grid-template-columns: repeat(6, 1fr); }
+.stat.s-other.on { background: #5B6478; border-color: #5B6478; }
+.stat[hidden] { display: none !important; }
+.loading { text-align: center; color: var(--muted); padding: 40px 0; }
+.pdfbtn { display: block; margin: 18px auto 0; padding: 12px 22px; background: var(--navy); color: #fff; border: 0; border-radius: 10px; font-family: var(--head); font-size: 15px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+@media print { .pdfbtn, .loading { display: none; } body.pv-date .stats.six, .stats.six { grid-template-columns: repeat(6, 1fr); } }
 .past { opacity: .45; }
 .next { box-shadow: inset 0 0 0 2px var(--sky); }
 .next .rd::after, .g.next .gw::after { content: ' · Next'; color: var(--sky-dark); font-weight: 600; }
@@ -185,17 +194,18 @@ button.stat:active { transform: scale(.96); }
   <div>
     <div class="kicker">Dublin GAA · Átha Cliath</div>
     <h1>Minor Camogie <span>2027</span></h1>
-    <p class="sub">Schedule for the Dublin Minor Camogie team · 11 December 2026 to 9 May 2027</p>
+    <p class="sub" id="sub">Schedule for the Dublin Minor Camogie team</p>
   </div>
 </div></header>
 
 <main class="wrap">
   <div class="stats" role="group" aria-label="Show only">
-    <button class="stat on" data-f="all" aria-pressed="true"><b>62</b><span><em class="scr">All</em><em class="prt">Sessions</em></span></button>
-    <button class="stat s-game" data-f="game" aria-pressed="false"><b>12</b><span>Games</span></button>
-    <button class="stat" data-f="pitch" aria-pressed="false"><b>24</b><span>Training</span></button>
-    <button class="stat s-gym" data-f="gym" aria-pressed="false"><b>21</b><span>Gym</span></button>
-    <button class="stat s-runs" data-f="runs" aria-pressed="false"><b>5</b><span>Runs</span></button>
+    <button class="stat on" data-f="all" aria-pressed="true"><b data-n="all"></b><span><em class="scr">All</em><em class="prt">Sessions</em></span></button>
+    <button class="stat s-game" data-f="game" aria-pressed="false"><b data-n="game"></b><span>Games</span></button>
+    <button class="stat" data-f="pitch" aria-pressed="false"><b data-n="pitch"></b><span>Training</span></button>
+    <button class="stat s-gym" data-f="gym" aria-pressed="false"><b data-n="gym"></b><span>Gym</span></button>
+    <button class="stat s-runs" data-f="runs" aria-pressed="false"><b data-n="runs"></b><span>Runs</span></button>
+    <button class="stat s-other" data-f="other" aria-pressed="false" hidden><b data-n="other"></b><span>Other</span></button>
   </div>
   <div class="controls">
     <div class="views" role="group" aria-label="Layout">
@@ -205,344 +215,122 @@ button.stat:active { transform: scale(.96); }
     <span id="showing" aria-live="polite"></span>
   </div>
 
-  <section class="card print-only" id="games">
-    <h2>Games</h2>
-    <ol class="games"><li class="g" data-d="2027-01-12"><span class="gd"><b>12</b>Jan</span>
-  <span class="gt"><small>Challenge game</small><b>v UCD</b><i>Fr. Meagher Cup</i></span>
-  <span class="gw">Tue</span></li><li class="g" data-d="2027-01-30"><span class="gd"><b>30</b>Jan</span>
-  <span class="gt"><small>Challenge game</small><b>v Tipperary</b></span>
-  <span class="gw">Sat</span></li><li class="g" data-d="2027-02-06"><span class="gd"><b>6</b>Feb</span>
-  <span class="gt"><small>Challenge game</small><b>v Waterford</b></span>
-  <span class="gw">Sat</span></li><li class="g" data-d="2027-02-21"><span class="gd"><b>21</b>Feb</span>
-  <span class="gt"><small>Leinster</small><b>Game 1</b><i>Opposition TBC</i></span>
-  <span class="gw">Sun</span></li><li class="g" data-d="2027-02-28"><span class="gd"><b>28</b>Feb</span>
-  <span class="gt"><small>Leinster</small><b>Game 2</b><i>Opposition TBC</i></span>
-  <span class="gw">Sun</span></li><li class="g" data-d="2027-03-07"><span class="gd"><b>7</b>Mar</span>
-  <span class="gt"><small>Leinster</small><b>Game 3</b><i>Opposition TBC</i></span>
-  <span class="gw">Sun</span></li><li class="g" data-d="2027-03-14"><span class="gd"><b>14</b>Mar</span>
-  <span class="gt"><small>All-Ireland</small><b>v Antrim</b><i>Group game 1 · Home</i></span>
-  <span class="gw">Sun</span></li><li class="g" data-d="2027-03-21"><span class="gd"><b>21</b>Mar</span>
-  <span class="gt"><small>All-Ireland</small><b>v Offaly</b><i>Group game 2 · Away</i></span>
-  <span class="gw">Sun</span></li><li class="g" data-d="2027-04-04"><span class="gd"><b>4</b>Apr</span>
-  <span class="gt"><small>All-Ireland</small><b>v Laois</b><i>Group game 3 · Home</i></span>
-  <span class="gw">Sun</span></li><li class="g ko" data-d="2027-04-11"><span class="gd"><b>11</b>Apr</span>
-  <span class="gt"><small>All-Ireland</small><b>Quarter-final</b><i>Opposition TBC</i></span>
-  <span class="gw">Weekend</span></li><li class="g ko" data-d="2027-04-25"><span class="gd"><b>25</b>Apr</span>
-  <span class="gt"><small>All-Ireland</small><b>Semi-final</b><i>Opposition TBC</i></span>
-  <span class="gw">Weekend</span></li><li class="g ko" data-d="2027-05-09"><span class="gd"><b>9</b>May</span>
-  <span class="gt"><small>All-Ireland</small><b>Final</b><i>Opposition TBC</i></span>
-  <span class="gw">Weekend</span></li></ol>
-  </section>
+  <p class="loading" id="loading">Loading the schedule…</p>
+  <div class="chrono"></div>
+  <div class="phases" hidden></div>
 
-  <div class="chrono"><div class="col"><section class="phase month"><header><div><h2>December 2026</h2><p class="cnt" data-total="7">7 sessions</p></div></header><ol><li class="r k-pitch" data-d="2026-12-11" data-k="pitch"><span class="rd">Fri 11 Dec</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2026-12-13" data-k="runs"><span class="rd">Sun 13 Dec</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2026-12-16" data-k="gym"><span class="rd">Wed 16 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2026-12-18" data-k="pitch"><span class="rd">Fri 18 Dec</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2026-12-20" data-k="runs"><span class="rd">Sun 20 Dec</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2026-12-23" data-k="gym"><span class="rd">Wed 23 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-gym" data-d="2026-12-30" data-k="gym"><span class="rd">Wed 30 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li></ol></section><section class="phase month"><header><div><h2>January 2027</h2><p class="cnt" data-total="15">15 sessions</p></div></header><ol><li class="r k-runs" data-d="2027-01-03" data-k="runs"><span class="rd">Sun 3 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2027-01-06" data-k="gym"><span class="rd">Wed 6 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-08" data-k="pitch"><span class="rd">Fri 8 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2027-01-10" data-k="runs"><span class="rd">Sun 10 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-game" data-d="2027-01-12" data-k="game"><span class="rd">Tue 12 Jan</span>
-      <span class="rt"><b>Challenge game · v UCD</b><i>Fr. Meagher Cup</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-01-13" data-k="gym"><span class="rd">Wed 13 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-15" data-k="pitch"><span class="rd">Fri 15 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2027-01-17" data-k="runs"><span class="rd">Sun 17 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2027-01-20" data-k="gym"><span class="rd">Wed 20 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-22" data-k="pitch"><span class="rd">Fri 22 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-pitch" data-d="2027-01-24" data-k="pitch"><span class="rd">Sun 24 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-01-27" data-k="gym"><span class="rd">Wed 27 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-29" data-k="pitch"><span class="rd">Fri 29 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-01-30" data-k="game"><span class="rd">Sat 30 Jan</span>
-      <span class="rt"><b>Challenge game · v Tipperary</b></span>
-      <span class="chip c-game">Game</span></li><li class="r k-pitch" data-d="2027-01-31" data-k="pitch"><span class="rd">Sun 31 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li></ol></section><section class="phase month"><header><div><h2>February 2027</h2><p class="cnt" data-total="13">13 sessions</p></div></header><ol><li class="r k-gym" data-d="2027-02-03" data-k="gym"><span class="rd">Wed 3 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-05" data-k="pitch"><span class="rd">Fri 5 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-06" data-k="game"><span class="rd">Sat 6 Feb</span>
-      <span class="rt"><b>Challenge game · v Waterford</b></span>
-      <span class="chip c-game">Game</span></li><li class="r k-pitch" data-d="2027-02-07" data-k="pitch"><span class="rd">Sun 7 Feb</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-02-10" data-k="gym"><span class="rd">Wed 10 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-12" data-k="pitch"><span class="rd">Fri 12 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-pitch" data-d="2027-02-14" data-k="pitch"><span class="rd">Sun 14 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-02-17" data-k="gym"><span class="rd">Wed 17 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-19" data-k="pitch"><span class="rd">Fri 19 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-21" data-k="game"><span class="rd">Sun 21 Feb</span>
-      <span class="rt"><b>Leinster · Game 1</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-02-24" data-k="gym"><span class="rd">Wed 24 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-26" data-k="pitch"><span class="rd">Fri 26 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-28" data-k="game"><span class="rd">Sun 28 Feb</span>
-      <span class="rt"><b>Leinster · Game 2</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li></ol></section></div><div class="col"><section class="phase month"><header><div><h2>March 2027</h2><p class="cnt" data-total="12">12 sessions</p></div></header><ol><li class="r k-gym" data-d="2027-03-03" data-k="gym"><span class="rd">Wed 3 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-05" data-k="pitch"><span class="rd">Fri 5 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-07" data-k="game"><span class="rd">Sun 7 Mar</span>
-      <span class="rt"><b>Leinster · Game 3</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-10" data-k="gym"><span class="rd">Wed 10 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-12" data-k="pitch"><span class="rd">Fri 12 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-14" data-k="game"><span class="rd">Sun 14 Mar</span>
-      <span class="rt"><b>All-Ireland · v Antrim</b><i>Group game 1 · Home</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-17" data-k="gym"><span class="rd">Wed 17 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-19" data-k="pitch"><span class="rd">Fri 19 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-21" data-k="game"><span class="rd">Sun 21 Mar</span>
-      <span class="rt"><b>All-Ireland · v Offaly</b><i>Group game 2 · Away</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-24" data-k="gym"><span class="rd">Wed 24 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-26" data-k="pitch"><span class="rd">Fri 26 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-03-31" data-k="gym"><span class="rd">Wed 31 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li></ol></section><section class="phase month"><header><div><h2>April 2027</h2><p class="cnt" data-total="12">12 sessions</p></div></header><ol><li class="r k-pitch" data-d="2027-04-02" data-k="pitch"><span class="rd">Fri 2 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-04" data-k="game"><span class="rd">Sun 4 Apr</span>
-      <span class="rt"><b>All-Ireland · v Laois</b><i>Group game 3 · Home</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-07" data-k="gym"><span class="rd">Wed 7 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-09" data-k="pitch"><span class="rd">Fri 9 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-11" data-k="game"><span class="rd">Wknd 10–11 Apr</span>
-      <span class="rt"><b>All-Ireland · Quarter-final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-14" data-k="gym"><span class="rd">Wed 14 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-16" data-k="pitch"><span class="rd">Fri 16 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-04-21" data-k="gym"><span class="rd">Wed 21 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-23" data-k="pitch"><span class="rd">Fri 23 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-25" data-k="game"><span class="rd">Wknd 24–25 Apr</span>
-      <span class="rt"><b>All-Ireland · Semi-final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-28" data-k="gym"><span class="rd">Wed 28 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-30" data-k="pitch"><span class="rd">Fri 30 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li></ol></section><section class="phase month"><header><div><h2>May 2027</h2><p class="cnt" data-total="3">3 sessions</p></div></header><ol><li class="r k-gym" data-d="2027-05-05" data-k="gym"><span class="rd">Wed 5 May</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-05-07" data-k="pitch"><span class="rd">Fri 7 May</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-05-09" data-k="game"><span class="rd">Wknd 8–9 May</span>
-      <span class="rt"><b>All-Ireland · Final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li></ol></section><p class="pnote"><b>Times and venues to be confirmed.</b> Knockout games are on the Saturday or Sunday of that weekend. Check CoachSmart for the latest details.<br>Dublin Minor Camogie · coachsmart.app/dublin-gaa/minor-camogie/schedule/</p></div></div>
-  <div class="phases" hidden><div class="col"><section class="phase" data-from="2026-12-07" data-to="2027-01-10">
-  <header><span class="pn">1</span><div><h2>Pre-season</h2><p>7 Dec to 10 Jan · 11 sessions</p></div></header>
-  <p class="aim">Build the base before Christmas and into the new year.</p>
-  <ol><li class="r k-pitch" data-d="2026-12-11" data-k="pitch"><span class="rd">Fri 11 Dec</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2026-12-13" data-k="runs"><span class="rd">Sun 13 Dec</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2026-12-16" data-k="gym"><span class="rd">Wed 16 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2026-12-18" data-k="pitch"><span class="rd">Fri 18 Dec</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2026-12-20" data-k="runs"><span class="rd">Sun 20 Dec</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2026-12-23" data-k="gym"><span class="rd">Wed 23 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-gym" data-d="2026-12-30" data-k="gym"><span class="rd">Wed 30 Dec</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-runs" data-d="2027-01-03" data-k="runs"><span class="rd">Sun 3 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2027-01-06" data-k="gym"><span class="rd">Wed 6 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-08" data-k="pitch"><span class="rd">Fri 8 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2027-01-10" data-k="runs"><span class="rd">Sun 10 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li></ol></section><section class="phase" data-from="2027-01-11" data-to="2027-02-14">
-  <header><span class="pn">2</span><div><h2>Challenge games</h2><p>11 Jan to 14 Feb · 18 sessions · 3 games</p></div></header>
-  <p class="aim">Three challenge games to sharpen up.</p>
-  <ol><li class="r k-game" data-d="2027-01-12" data-k="game"><span class="rd">Tue 12 Jan</span>
-      <span class="rt"><b>Challenge game · v UCD</b><i>Fr. Meagher Cup</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-01-13" data-k="gym"><span class="rd">Wed 13 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-15" data-k="pitch"><span class="rd">Fri 15 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-runs" data-d="2027-01-17" data-k="runs"><span class="rd">Sun 17 Jan</span>
-      <span class="rt"><b>S&amp;C runs &amp; ball work</b></span>
-      <span class="chip c-runs">Runs</span></li><li class="r k-gym" data-d="2027-01-20" data-k="gym"><span class="rd">Wed 20 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-22" data-k="pitch"><span class="rd">Fri 22 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-pitch" data-d="2027-01-24" data-k="pitch"><span class="rd">Sun 24 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-01-27" data-k="gym"><span class="rd">Wed 27 Jan</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-01-29" data-k="pitch"><span class="rd">Fri 29 Jan</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-01-30" data-k="game"><span class="rd">Sat 30 Jan</span>
-      <span class="rt"><b>Challenge game · v Tipperary</b></span>
-      <span class="chip c-game">Game</span></li><li class="r k-pitch" data-d="2027-01-31" data-k="pitch"><span class="rd">Sun 31 Jan</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-02-03" data-k="gym"><span class="rd">Wed 3 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-05" data-k="pitch"><span class="rd">Fri 5 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-06" data-k="game"><span class="rd">Sat 6 Feb</span>
-      <span class="rt"><b>Challenge game · v Waterford</b></span>
-      <span class="chip c-game">Game</span></li><li class="r k-pitch" data-d="2027-02-07" data-k="pitch"><span class="rd">Sun 7 Feb</span>
-      <span class="rt"><b>Squad training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-02-10" data-k="gym"><span class="rd">Wed 10 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-12" data-k="pitch"><span class="rd">Fri 12 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-pitch" data-d="2027-02-14" data-k="pitch"><span class="rd">Sun 14 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li></ol></section><p class="pnote"><b>Times and venues to be confirmed.</b> Knockout games are on the Saturday or Sunday of that weekend. Check CoachSmart for the latest details.<br>Dublin Minor Camogie · coachsmart.app/dublin-gaa/minor-camogie/schedule/</p></div><div class="col"><section class="phase" data-from="2027-02-15" data-to="2027-03-07">
-  <header><span class="pn">3</span><div><h2>Leinster</h2><p>15 Feb to 7 Mar · 9 sessions · 3 games</p></div></header>
-  <p class="aim">Three Leinster games in three weeks.</p>
-  <ol><li class="r k-gym" data-d="2027-02-17" data-k="gym"><span class="rd">Wed 17 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-19" data-k="pitch"><span class="rd">Fri 19 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-21" data-k="game"><span class="rd">Sun 21 Feb</span>
-      <span class="rt"><b>Leinster · Game 1</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-02-24" data-k="gym"><span class="rd">Wed 24 Feb</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-02-26" data-k="pitch"><span class="rd">Fri 26 Feb</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-02-28" data-k="game"><span class="rd">Sun 28 Feb</span>
-      <span class="rt"><b>Leinster · Game 2</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-03" data-k="gym"><span class="rd">Wed 3 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-05" data-k="pitch"><span class="rd">Fri 5 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-07" data-k="game"><span class="rd">Sun 7 Mar</span>
-      <span class="rt"><b>Leinster · Game 3</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li></ol></section><section class="phase" data-from="2027-03-08" data-to="2027-05-09">
-  <header><span class="pn">4</span><div><h2>All-Ireland</h2><p>8 Mar to 9 May · 24 sessions · 6 games</p></div></header>
-  <p class="aim">Group games, then the knockouts. Final on 9 May.</p>
-  <ol><li class="r k-gym" data-d="2027-03-10" data-k="gym"><span class="rd">Wed 10 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-12" data-k="pitch"><span class="rd">Fri 12 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-14" data-k="game"><span class="rd">Sun 14 Mar</span>
-      <span class="rt"><b>All-Ireland · v Antrim</b><i>Group game 1 · Home</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-17" data-k="gym"><span class="rd">Wed 17 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-19" data-k="pitch"><span class="rd">Fri 19 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-03-21" data-k="game"><span class="rd">Sun 21 Mar</span>
-      <span class="rt"><b>All-Ireland · v Offaly</b><i>Group game 2 · Away</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-03-24" data-k="gym"><span class="rd">Wed 24 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-03-26" data-k="pitch"><span class="rd">Fri 26 Mar</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-03-31" data-k="gym"><span class="rd">Wed 31 Mar</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-02" data-k="pitch"><span class="rd">Fri 2 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-04" data-k="game"><span class="rd">Sun 4 Apr</span>
-      <span class="rt"><b>All-Ireland · v Laois</b><i>Group game 3 · Home</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-07" data-k="gym"><span class="rd">Wed 7 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-09" data-k="pitch"><span class="rd">Fri 9 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-11" data-k="game"><span class="rd">Wknd 10–11 Apr</span>
-      <span class="rt"><b>All-Ireland · Quarter-final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-14" data-k="gym"><span class="rd">Wed 14 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-16" data-k="pitch"><span class="rd">Fri 16 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-04-21" data-k="gym"><span class="rd">Wed 21 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-23" data-k="pitch"><span class="rd">Fri 23 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-04-25" data-k="game"><span class="rd">Wknd 24–25 Apr</span>
-      <span class="rt"><b>All-Ireland · Semi-final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li><li class="r k-gym" data-d="2027-04-28" data-k="gym"><span class="rd">Wed 28 Apr</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-04-30" data-k="pitch"><span class="rd">Fri 30 Apr</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-gym" data-d="2027-05-05" data-k="gym"><span class="rd">Wed 5 May</span>
-      <span class="rt"><b>S&amp;C gym</b></span>
-      <span class="chip c-gym">Gym</span></li><li class="r k-pitch" data-d="2027-05-07" data-k="pitch"><span class="rd">Fri 7 May</span>
-      <span class="rt"><b>Camogie training</b></span>
-      <span class="chip c-pitch">Training</span></li><li class="r k-game" data-d="2027-05-09" data-k="game"><span class="rd">Wknd 8–9 May</span>
-      <span class="rt"><b>All-Ireland · Final</b><i>Opposition TBC</i></span>
-      <span class="chip c-game">Game</span></li></ol></section></div></div>
-
-  <p class="note"><b>Times and venues to be confirmed.</b> Knockout games are on the Saturday or Sunday of that weekend. Check CoachSmart for the latest details.</p>
-<p class="note dl">Download the A4 PDF: <a href="dublin-minor-camogie-2027-by-month.pdf" download>by month</a> · <a href="dublin-minor-camogie-2027-by-phase.pdf" download>by phase</a></p>
-  <p class="brand">Dublin Minor Camogie · Powered by <a href="https://coachsmart.app">CoachSmart</a></p>
+  <p class="note"><b>Times and venues can change.</b> This page always shows the coaches' latest plan.</p>
+  <button class="pdfbtn" id="pdf" type="button">Download PDF</button>
+  <p class="brand"><a href="../">Back to the diary</a> · Dublin Minor Camogie · Powered by <a href="https://coachsmart.app">CoachSmart</a></p>
 </main>
 
 <script>
-// Filter cards (All, Games, Training, Gym, Runs) and the By phase / By date chips.
-(function () {
+// Draws the schedule from the coaches' events sheet, then the filter cards (All, Games,
+// Training, Gym, Runs, Other) and the By date / By phase chips.
+(async function () {
+  const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
+  const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+  const KEY = 'camogie-diary:plan';
+  const $ = s => document.querySelector(s), $$ = s => document.querySelectorAll(s);
+  const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  let plan = null;
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/camogie_diary_public', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + ANON }, body: '{}' });
+    plan = await r.json();
+    if (!r.ok || !plan || !plan.blocks) throw new Error('No plan');
+    try { localStorage.setItem(KEY, JSON.stringify(plan)); } catch (e) {}
+  } catch (e) {
+    try { plan = JSON.parse(localStorage.getItem(KEY)); } catch (x) { plan = null; }
+  }
+  if (!plan) { $('#loading').textContent = 'Could not load the schedule. Check your signal and refresh.'; return; }
+  $('#loading').remove();
+
+  const DOW = 'Sun Mon Tue Wed Thu Fri Sat'.split(' '), MON = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ');
+  const MONTHS = 'January February March April May June July August September October November December'.split(' ');
+  const day = d => new Date(Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)));
+  const dstr = d => { const x = day(d); return `${DOW[x.getUTCDay()]} ${x.getUTCDate()} ${MON[x.getUTCMonth()]}`; };
+  const long = d => { const x = day(d); return `${x.getUTCDate()} ${MONTHS[x.getUTCMonth()]} ${x.getUTCFullYear()}`; };
+  const KIND = { match: 'game', pitch: 'pitch', gym: 'gym', run: 'runs', speed: 'runs' };
+  const LABEL = { game: 'Game', pitch: 'Training', gym: 'Gym', runs: 'Runs', other: 'Other' };
+  const ev = [];
+  Object.keys(plan.extras || {}).sort().forEach(d => (plan.extras[d] || []).forEach(x => {
+    const k = KIND[x.kind] || 'other';
+    const sub = [/^\d/.test(x.t || '') ? x.t : '', x.where, x.detail].filter(Boolean).join(' · ');
+    ev.push({ d, k, title: x.title, sub, t: /^\d/.test(x.t || '') ? x.t : '99' });
+  }));
+  ev.sort((a, b) => a.d.localeCompare(b.d) || a.t.localeCompare(b.t));
+  const cnt = { all: ev.length, game: 0, pitch: 0, gym: 0, runs: 0, other: 0 };
+  ev.forEach(x => cnt[x.k]++);
+  $$('[data-n]').forEach(b => { b.textContent = cnt[b.dataset.n]; });
+  if (cnt.other) { $('.stat.s-other').hidden = false; $('.stats').classList.add('six'); }
+  if (ev.length) $('#sub').textContent = `Schedule for the Dublin Minor Camogie team · ${long(ev[0].d)} to ${long(ev[ev.length - 1].d)}`;
+
+  const row = x => `<li class="r k-${x.k}" data-d="${x.d}" data-k="${x.k}"><span class="rd">${esc(dstr(x.d))}</span>
+      <span class="rt"><b>${esc(x.title)}</b>${x.sub ? `<i>${esc(x.sub)}</i>` : ''}</span>
+      <span class="chip c-${x.k}">${LABEL[x.k]}</span></li>`;
+  const PNOTE = '<p class="pnote"><b>Times and venues can change.</b> For the latest, open the diary: coachsmart.app/dublin-gaa/minor-camogie/</p>';
+  // Two columns on paper: split by row count so both halves are about even.
+  const split = (parts, sizes) => { const tot = sizes.reduce((a, b) => a + b, 0); let run = 0, i = 0; for (; i < sizes.length - 1 && run + sizes[i] / 2 <= tot / 2; i++) run += sizes[i]; return [parts.slice(0, i), parts.slice(i)]; };
+
+  const months = [...new Set(ev.map(x => x.d.slice(0, 7)))];
+  const mParts = months.map(m => { const rows = ev.filter(x => x.d.startsWith(m)); return [`<section class="phase month"><header><div><h2>${MONTHS[+m.slice(5) - 1]} ${m.slice(0, 4)}</h2><p class="cnt">${rows.length} sessions</p></div></header><ol>${rows.map(row).join('')}</ol></section>`, rows.length]; });
+  const [mc1, mc2] = split(mParts.map(p => p[0]), mParts.map(p => p[1] + 3));
+  $('.chrono').innerHTML = `<div class="col">${mc1.join('')}</div><div class="col">${mc2.join('')}${PNOTE}</div>`;
+
+  const blocks = (plan.blocks || []).slice().sort((a, b) => a.from.localeCompare(b.from));
+  const pParts = blocks.map((b, n) => {
+    const rows = ev.filter(x => x.d >= b.from && x.d <= b.to), ng = rows.filter(x => x.k === 'game').length;
+    const A = day(b.from), B = day(b.to);
+    return [`<section class="phase"><header><span class="pn">${n + 1}</span><div><h2>${esc(b.name)}</h2><p>${A.getUTCDate()} ${MON[A.getUTCMonth()]} to ${B.getUTCDate()} ${MON[B.getUTCMonth()]} · ${rows.length} sessions${ng ? ` · ${ng} game${ng !== 1 ? 's' : ''}` : ''}</p></div></header>
+      ${b.aim ? `<p class="aim">${esc(b.aim)}</p>` : ''}<ol>${rows.map(row).join('')}</ol></section>`, rows.length];
+  });
+  // Anything outside every block still shows, under "Other dates".
+  const loose = ev.filter(x => !blocks.some(b => x.d >= b.from && x.d <= b.to));
+  if (loose.length) pParts.push([`<section class="phase"><header><span class="pn">+</span><div><h2>Other dates</h2><p>${loose.length} sessions</p></div></header><ol>${loose.map(row).join('')}</ol></section>`, loose.length]);
+  const [pc1, pc2] = split(pParts.map(p => p[0]), pParts.map(p => p[1] + 4));
+  $('.phases').innerHTML = `<div class="col">${pc1.join('')}${PNOTE}</div><div class="col">${pc2.join('')}</div>`;
+
   let f = 'all', v = 'date';
-  const LABEL = { game: 'games', pitch: 'training sessions', gym: 'gym sessions', runs: 'runs sessions' };
-  const $$ = s => document.querySelectorAll(s);
+  const FL = { game: 'games', pitch: 'training sessions', gym: 'gym sessions', runs: 'runs sessions', other: 'other events' };
   function apply() {
     $$('.stat').forEach(b => { const on = b.dataset.f === f; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
     $$('.vchip').forEach(b => { const on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
-    document.querySelector('.phases').hidden = v !== 'phase';
-    document.querySelector('.chrono').hidden = v !== 'date';
+    $('.phases').hidden = v !== 'phase';
+    $('.chrono').hidden = v !== 'date';
     document.body.classList.toggle('pv-date', v === 'date');
     $$('.r').forEach(r => r.classList.toggle('hide', f !== 'all' && r.dataset.k !== f));
     $$('.phase').forEach(s => s.classList.toggle('hide', !s.querySelector('.r:not(.hide)')));
-    $$('.month .cnt').forEach(p => { const n = p.closest('.month').querySelectorAll('.r:not(.hide)').length; p.textContent = f === 'all' ? `${n} sessions` : `${n} ${LABEL[f]}`; });
-    document.getElementById('games').classList.toggle('hide', f !== 'all' && f !== 'game');
-    const n = document.querySelectorAll((v === 'phase' ? '.phases' : '.chrono') + ' .r:not(.hide)').length;
-    document.getElementById('showing').textContent = f === 'all' ? `All ${n} sessions` : `${n} ${LABEL[f]}`;
-    try { history.replaceState(null, '', location.pathname + (f !== 'all' || v !== 'date' ? `?show=${f}&view=${v}` : '')); } catch (e) {}
+    $$('.month .cnt').forEach(p => { const n = p.closest('.month').querySelectorAll('.r:not(.hide)').length; p.textContent = f === 'all' ? `${n} sessions` : `${n} ${FL[f]}`; });
+    const n = $$((v === 'phase' ? '.phases' : '.chrono') + ' .r:not(.hide)').length;
+    $('#showing').textContent = f === 'all' ? `All ${n} sessions` : `${n} ${FL[f]}`;
+    const q = [f !== 'all' ? `show=${f}` : '', v !== 'date' ? `view=${v}` : ''].filter(Boolean).join('&');
+    try { history.replaceState(null, '', location.pathname + (q ? '?' + q : '')); } catch (e) {}
   }
   const q = new URLSearchParams(location.search);
-  if (['all', 'game', 'pitch', 'gym', 'runs'].includes(q.get('show'))) f = q.get('show');
+  if (Object.keys(LABEL).includes(q.get('show'))) f = q.get('show');
   if (q.get('view') === 'phase') v = 'phase';
   document.addEventListener('click', e => {
     const s = e.target.closest('.stat[data-f]');
     if (s) { f = s.dataset.f === f ? 'all' : s.dataset.f; apply(); return; }
     const c = e.target.closest('.vchip[data-v]');
-    if (c) { v = c.dataset.v; apply(); }
+    if (c) { v = c.dataset.v; apply(); return; }
+    if (e.target.closest('#pdf')) window.print();
   });
   apply();
+  marks();
+  // From the diary's Download PDF button: straight to the print dialog (Save as PDF).
+  if (q.has('pdf')) setTimeout(() => window.print(), 400);
 })();
 
 // On a phone: fade what has passed and mark what's next.
-(function () {
+function marks() {
   const n = new Date(), today = new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())).toISOString().slice(0, 10);
   let nextRow = null, nextGame = null;
   document.querySelectorAll('.r[data-d]').forEach(r => { if (r.dataset.d < today) r.classList.add('past'); else if (!nextRow) nextRow = r; });
   document.querySelectorAll('.g[data-d]').forEach(g => { if (g.dataset.d < today) g.classList.add('past'); else if (!nextGame) nextGame = g; });
   if (nextRow) nextRow.classList.add('next');
   if (nextGame) nextGame.classList.add('next');
-})();
+}
 </script>
 </body>
 </html>
