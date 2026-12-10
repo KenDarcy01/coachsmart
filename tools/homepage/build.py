@@ -420,7 +420,8 @@ HTML = f'''<!DOCTYPE html>
 {HEADX}<meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="CoachSmart is the coaching app for attendance, session plans, team selection, score keeping and match reports. Built around GAA, ready for any team sport. Free on iPhone and Android.">
-{ICONS}<title>CoachSmart · Coaching Made Simple</title>
+{ICONS}<link rel="canonical" href="https://coachsmart.app/">
+<title>CoachSmart · Coaching Made Simple</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
 <style>{CSS}</style>
