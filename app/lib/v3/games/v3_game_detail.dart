@@ -89,7 +89,10 @@ class V3GameDetailView extends StatelessWidget {
       else if (g.image.trim().isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 22),
-          child: V3GameImage(
+          // Kept while scrolled out of view, so coming back up does not
+          // load it again (reloads were failing on iPhone home-screen web).
+          child: _KeepAlive(
+              child: V3GameImage(
             url: g.image.trim(),
             gameId: g.gameId,
             onTap: onOpenImage ??
@@ -97,7 +100,7 @@ class V3GameDetailView extends StatelessWidget {
                     settings: const RouteSettings(name: 'V3ImageViewerPage'),
                     builder: (_) => V3ImageViewerPage(
                         imageUrl: g.image.trim(), title: g.name))),
-          ),
+          )),
         ),
       if (g.howToPlay.trim().isNotEmpty)
         _Section('How to Play', [
@@ -139,9 +142,15 @@ class V3GamePictures extends StatefulWidget {
   State<V3GamePictures> createState() => _V3GamePicturesState();
 }
 
-class _V3GamePicturesState extends State<V3GamePictures> {
+class _V3GamePicturesState extends State<V3GamePictures>
+    with AutomaticKeepAliveClientMixin {
   final _pages = PageController();
   int _at = 0;
+
+  // Kept while scrolled out of view, so coming back up does not load the
+  // pictures again (reloads were failing on iPhone home-screen web).
+  @override
+  bool get wantKeepAlive => true;
 
   @override
   void dispose() {
@@ -154,6 +163,7 @@ class _V3GamePicturesState extends State<V3GamePictures> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final g = widget.game;
     final pics = g.phasePictures;
     final known = [
@@ -238,9 +248,30 @@ class _V3GamePicturesState extends State<V3GamePictures> {
   }
 }
 
+/// Keeps its child when a list scrolls it out of view.
+class _KeepAlive extends StatefulWidget {
+  const _KeepAlive({required this.child});
+  final Widget child;
+
+  @override
+  State<_KeepAlive> createState() => _KeepAliveState();
+}
+
+class _KeepAliveState extends State<_KeepAlive>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    return widget.child;
+  }
+}
+
 /// A game's diagram. If it fails to load it says so with a "Tap to try
 /// again" box (it used to vanish, which looked like the game had no
-/// picture), retries once by itself, and logs the failure to analytics.
+/// picture), retries twice by itself, and logs the failure to analytics.
 class V3GameImage extends StatefulWidget {
   const V3GameImage(
       {super.key,
@@ -273,9 +304,9 @@ class _V3GameImageState extends State<V3GameImage> {
       'attempt': _attempt,
       'error': '$error'.length > 90 ? '$error'.substring(0, 90) : '$error',
     });
-    // One quiet retry before asking the coach to tap.
-    if (_attempt == 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _retry());
+    // Two quiet retries, a moment apart, before asking the coach to tap.
+    if (_attempt < 2) {
+      Future.delayed(Duration(milliseconds: 600 * (_attempt + 1)), _retry);
     }
   }
 
