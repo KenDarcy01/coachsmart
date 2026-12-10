@@ -33,6 +33,12 @@
           ]
         },
         {
+          "regex": "^/(webviews|pwa|auth|web|scouting)/.*|^/(tech-overview|diagram-converter)\\.html.*",
+          "headers": [
+            { "key": "X-Robots-Tag", "value": "noindex" }
+          ]
+        },
+        {
           "source": "/crests/**",
           "headers": [
             { "key": "Access-Control-Allow-Origin", "value": "*" }
