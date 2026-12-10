@@ -72,20 +72,20 @@ GRANT EXECUTE ON FUNCTION public.cs_my_member_ids(), public.cs_my_club_ids(), pu
 -- Read rules (replace "any signed-in user can read").
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.users;
 CREATE POLICY users_read_club ON public.users FOR SELECT TO authenticated
-  USING (user_id = ANY ((SELECT public.cs_fence_user_ids())));
+  USING (user_id = ANY ((SELECT public.cs_fence_user_ids())::uuid[]));
 
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.members;
 CREATE POLICY members_read_club ON public.members FOR SELECT TO authenticated
-  USING (member_id = ANY ((SELECT public.cs_fence_member_ids())));
+  USING (member_id = ANY ((SELECT public.cs_fence_member_ids())::bigint[]));
 
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.user_member_link;
 CREATE POLICY uml_read_club ON public.user_member_link FOR SELECT TO authenticated
-  USING (user_id = (SELECT auth.uid()) OR member_id = ANY ((SELECT public.cs_fence_member_ids())));
+  USING (user_id = (SELECT auth.uid()) OR member_id = ANY ((SELECT public.cs_fence_member_ids())::bigint[]));
 
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.member_team_link;
 CREATE POLICY mtl_read_club ON public.member_team_link FOR SELECT TO authenticated
-  USING (team_id = ANY ((SELECT public.cs_fence_team_ids()))
-      OR member_id = ANY ((SELECT public.cs_my_member_ids())));
+  USING (team_id = ANY ((SELECT public.cs_fence_team_ids())::bigint[])
+      OR member_id = ANY ((SELECT public.cs_my_member_ids())::bigint[]));
 
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.member_team_role_link;
 CREATE POLICY mtrl_read_club ON public.member_team_role_link FOR SELECT TO authenticated
@@ -94,5 +94,5 @@ CREATE POLICY mtrl_read_club ON public.member_team_role_link FOR SELECT TO authe
 
 DROP POLICY IF EXISTS authenticated_users_can_read ON public.member_squad_link;
 CREATE POLICY msl_read_club ON public.member_squad_link FOR SELECT TO authenticated
-  USING (team_id = ANY ((SELECT public.cs_fence_team_ids()))
-      OR member_id = ANY ((SELECT public.cs_my_member_ids())));
+  USING (team_id = ANY ((SELECT public.cs_fence_team_ids())::bigint[])
+      OR member_id = ANY ((SELECT public.cs_my_member_ids())::bigint[]));
