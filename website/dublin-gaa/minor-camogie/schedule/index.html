@@ -88,6 +88,8 @@ body { margin: 0; font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-
 .stat.s-other.on { background: #5B6478; border-color: #5B6478; }
 .stat[hidden] { display: none !important; }
 .loading { text-align: center; color: var(--muted); padding: 40px 0; }
+.pdfbtn:disabled { opacity: .7; cursor: wait; }
+.pdfroot { position: absolute; left: -10000px; top: 0; width: 733px; background: #fff; }
 .pdfbtn { display: block; margin: 18px auto 0; padding: 12px 22px; background: var(--navy); color: #fff; border: 0; border-radius: 10px; font-family: var(--head); font-size: 15px; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
 @media print { .pdfbtn, .loading { display: none; } body.pv-date .stats.six, .stats.six { grid-template-columns: repeat(6, 1fr); } }
 .past { opacity: .45; }
@@ -221,7 +223,7 @@ button.stat:active { transform: scale(.96); }
 
   <p class="note"><b>Times and venues can change.</b> This page always shows the coaches' latest plan.</p>
   <button class="pdfbtn" id="pdf" type="button">Download PDF</button>
-  <p class="brand"><a href="../">Back to the diary</a> · Dublin Minor Camogie · Powered by <a href="https://coachsmart.app">CoachSmart</a></p>
+  <p class="brand">Dublin Minor Camogie · Powered by <a href="https://coachsmart.app">CoachSmart</a></p>
 </main>
 
 <script>
@@ -314,12 +316,81 @@ button.stat:active { transform: scale(.96); }
     if (s) { f = s.dataset.f === f ? 'all' : s.dataset.f; apply(); return; }
     const c = e.target.closest('.vchip[data-v]');
     if (c) { v = c.dataset.v; apply(); return; }
-    if (e.target.closest('#pdf')) window.print();
+    if (e.target.closest('#pdf')) pdfClick();
   });
   apply();
   marks();
-  // From the diary's Download PDF button: straight to the print dialog (Save as PDF).
-  if (q.has('pdf')) setTimeout(() => window.print(), 400);
+
+  // ---- PDF (Ken, 10 Dec): a real A4 file made in the browser, in the chosen layout.
+  // On a computer it downloads; on a phone it opens the share sheet. It is drawn from a
+  // hidden copy of the page with the print styles applied, so it matches the printout.
+  const LIBS = ['https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js',
+    'https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js'];
+  const phone = !!(navigator.canShare && matchMedia('(pointer: coarse)').matches);
+  const btn = $('#pdf');
+  btn.textContent = phone ? 'Share PDF' : 'Download PDF';
+  const loadLibs = () => Promise.all(LIBS.map(src => new Promise((ok, no) => {
+    if (document.querySelector(`script[src="${src}"]`)) return ok();
+    const t = document.createElement('script'); t.src = src; t.onload = ok; t.onerror = no; document.head.appendChild(t);
+  })));
+  // The print rules, rewritten to apply inside .pdfroot only.
+  let pdfStyle = null;
+  function pdfCss() {
+    if (pdfStyle) return;
+    let css = '.pdfroot { font-family: Inter, -apple-system, sans-serif; color: var(--ink); line-height: 1.4; }\n';
+    const scope = sel => sel.split(',').map(x => { x = x.trim(); return /^body(?![\w-])/.test(x) ? x.replace(/^body/, '.pdfroot') : '.pdfroot ' + x; }).join(', ');
+    [...document.styleSheets].forEach(sh => { let rules; try { rules = sh.cssRules; } catch (e) { return; }
+      [...rules].forEach(m => { if (!(m instanceof CSSMediaRule) || !/print/.test(m.media.mediaText)) return;
+        [...m.cssRules].forEach(r => { if (r instanceof CSSStyleRule) css += `${scope(r.selectorText)} { ${r.style.cssText} }\n`; }); }); });
+    // 1pt in print is 1.333px; the copy is laid out at A4 width (194mm at 96 dpi).
+    pdfStyle = document.createElement('style'); pdfStyle.textContent = css; document.head.appendChild(pdfStyle);
+  }
+  const cache = {};
+  async function makePdf(view) {
+    if (cache[view]) return cache[view];
+    await loadLibs(); pdfCss();
+    if (document.fonts && document.fonts.ready) await document.fonts.ready;
+    const root = document.createElement('div');
+    root.className = 'pdfroot' + (view === 'date' ? ' pv-date' : '');
+    root.append(document.querySelector('.hero').cloneNode(true), document.querySelector('main.wrap').cloneNode(true));
+    root.querySelectorAll('.chrono, .phases').forEach(x => x.removeAttribute('hidden'));
+    document.body.appendChild(root);
+    try {
+      const canvas = await html2canvas(root, { scale: 2.5, backgroundColor: '#ffffff', useCORS: true, windowWidth: 733, logging: false });
+      const pdf = new jspdf.jsPDF({ unit: 'mm', format: 'a4' });
+      const W = 194, H = 284, ratio = canvas.height / canvas.width;
+      let w = W, h = W * ratio; if (h > H) { h = H; w = H / ratio; }
+      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', 8 + (W - w) / 2, 7, w, h);
+      const name = `Dublin Minor Camogie 2027 - by ${view === 'date' ? 'date' : 'phase'}.pdf`;
+      return (cache[view] = new File([pdf.output('blob')], name, { type: 'application/pdf' }));
+    } finally { root.remove(); }
+  }
+  function download(file) {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  }
+  async function pdfClick() {
+    const ready = cache[v];
+    btn.disabled = true; if (!ready) btn.textContent = 'Making PDF…';
+    try {
+      const file = await makePdf(v);
+      if (phone && navigator.canShare({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: 'Dublin Minor Camogie 2027' }); }
+        catch (e) {
+          // Some phones only share straight after a tap: the file is ready now, so tap again.
+          if (e.name === 'NotAllowedError') { btn.textContent = 'PDF ready · tap to share'; btn.disabled = false; return; }
+          if (e.name !== 'AbortError') download(file);
+        }
+      } else download(file);
+    } catch (e) { console.warn('PDF failed', e); alert('Sorry, the PDF could not be made. Check your signal and try again.'); }
+    btn.disabled = false; btn.textContent = phone ? 'Share PDF' : 'Download PDF';
+  }
+  // On a phone, make the PDF ahead of the tap so sharing can open straight away.
+  const warm = () => { if (phone) setTimeout(() => makePdf(v).catch(() => {}), 600); };
+  document.addEventListener('click', e => { if (e.target.closest('.vchip[data-v]')) warm(); });
+  warm();
+  // From the diary's PDF button: download straight away on a computer.
+  if (q.has('pdf')) { if (!phone) pdfClick(); else btn.scrollIntoView({ block: 'center' }); }
 })();
 
 // On a phone: fade what has passed and mark what's next.
