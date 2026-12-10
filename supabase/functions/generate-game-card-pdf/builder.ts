@@ -2,10 +2,13 @@
 // Game card PDF: one page per game. Hero with the game name and tags, a big diagram,
 // numbered set-up / how-to-play steps, teaching points and variations, video QR.
 // Phone ("mobile") pages stack everything in one column and are sized to their content.
+// A game with two or more pictures in games.game_images (a drill with phases) shows them
+// all, each under its label: side by side on A4, stacked on the phone.
 import type { Fonts, Theme, ClubData } from "../_shared/pdf-kit.ts";
 import {
   PDFDocument, Canvas, makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine,
   drawCrest, drawStripes, drawFooters, drawContBand, label, sectionHead, videoRow, iconList, toPoints, splitIdeas, textW,
+  drawPill, pillW,
 } from "../_shared/pdf-kit.ts";
 
 export type { ClubData };
@@ -23,6 +26,24 @@ export interface GameData {
   game_age?: string[] | null;
   game_skill?: string[] | null;
   game_type?: string[] | null;
+  /** Extra pictures, one per phase: [{ url, label }] (games.game_images). */
+  game_images?: { url?: string | null; label?: string | null }[] | null;
+}
+
+/** The pictures of a game with phases (two to four), else none: the card then uses the one diagram. */
+export function phasePictures(g: GameData): { url: string; label: string }[] {
+  const list = Array.isArray(g.game_images) ? g.game_images : [];
+  const out = list
+    .filter((p) => p && typeof p.url === "string" && p.url.trim())
+    .map((p) => ({ url: String(p.url).trim(), label: String(p.label ?? "").trim() }))
+    .slice(0, 4);
+  return out.length >= 2 ? out : [];
+}
+
+/** "Phase 2: Add defenders" -> ["PHASE 2", "Add defenders"]; any other label gets its number. */
+export function phaseLabel(labelText: string, i: number): [string, string] {
+  const m = /^(phase\s*\d+)\s*[:,\-–]?\s*(.*)$/i.exec(labelText);
+  return m ? [m[1].replace(/\s+/g, " ").toUpperCase(), m[2]] : [String(i + 1), labelText];
 }
 
 export async function buildPdf(games: GameData[], club: ClubData, isMobile = false): Promise<Uint8Array> {
@@ -105,11 +126,30 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     return o.qr + 16;
   };
 
+  // "PHASE 1" pill with the picture's title beside it. Returns its height.
+  const phaseHead = (c: Canvas | null, text: string, i: number, x: number, top: number, w: number) => {
+    const ps = isMobile ? 8.5 : 7.5, ts = isMobile ? 13 : 10.5, ph = ps * 2;
+    const [tag, title] = phaseLabel(T(text), i);
+    const pw = pillW(tag, f, ps);
+    if (c) {
+      drawPill(c, tag, x, top, ps, th.p, th.onP, f);
+      if (title) {
+        const [t, sz] = fitLine(title, f.head, ts, ts - 2, w - pw - 8);
+        c.text(t, x + pw + 8, top + (ph - sz) / 2, sz, f.head, fixed.ink);
+      }
+    }
+    return ph;
+  };
+
   // Fetch every diagram at once rather than one game at a time.
-  const images = await Promise.all(games.map((g) => embedImage(doc, g.game_image || g.game_details_image)));
+  const phases = games.map(phasePictures);
+  const images = await Promise.all(games.map((g, i) => phases[i].length ? null : embedImage(doc, g.game_image || g.game_details_image)));
+  const phaseImages = await Promise.all(phases.map((ps) => Promise.all(ps.map((p) => embedImage(doc, p.url)))));
 
   for (const [gi, g] of games.entries()) {
     const img = images[gi];
+    // Pictures that loaded, with their labels (a drill with phases).
+    const pics = phases[gi].map((p, i) => ({ label: p.label, img: phaseImages[gi][i] })).filter((p) => p.img) as { label: string; img: NonNullable<typeof img> }[];
     const setup = toPoints(T(g.game_setup)), play = toPoints(T(g.game_how_to_play));
     const tps = toPoints(T(g.game_teaching_points)), vars = splitIdeas(T(g.game_variations));
     const vid = (g.game_video || "").trim();
@@ -124,6 +164,12 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
           c.clipped(M + (CW - w2) / 2, y, w2, ih, 12, () => c.image(img, M + (CW - w2) / 2, y, w2, ih));
           y += ih + 16;
         }
+        pics.forEach((p, i) => {
+          y += phaseHead(c, p.label, i, M, y, CW) + 8;
+          const ih = Math.min(CW * p.img.height / p.img.width, 430), w2 = ih * p.img.width / p.img.height;
+          c.clipped(M + (CW - w2) / 2, y, w2, ih, 12, () => c.image(p.img, M + (CW - w2) / 2, y, w2, ih));
+          y += ih + 16;
+        });
         const parts: [number, (cc: Canvas | null, t: number) => number][] = [
           [0, (cc, t) => section(cc, "How to set up", setup, M, t, CW)],
           [0, (cc, t) => section(cc, "How to play", play, M, t, CW)],
@@ -176,6 +222,22 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
       const a = section(cc, "How to set up", setup, sx2, t, sw2);
       return a + (a ? 12 : 0) + section(cc, "How to play", play, sx2, t + a + (a ? 12 : 0), sw2);
     };
+    // Phases side by side, as large as the page allows while the text still fits under them.
+    const gap = 14, colW = pics.length ? (CW - gap * (pics.length - 1)) / pics.length : 0;
+    const headH = phaseHead(null, "", 0, 0, 0, colW) + 8;
+    const tallest = Math.max(0, ...pics.map((p) => colW * p.img.height / p.img.width));
+    const picScale = tallest ? Math.min(1, Math.max(150, bottom - y - headH - colsH - 18) / tallest) : 1;
+    if (pics.length) {
+      pics.forEach((p, i) => {
+        const x = M + i * (colW + gap);
+        const iw = colW * picScale, ih = iw * p.img.height / p.img.width, ix = x + (colW - iw) / 2;
+        phaseHead(c, p.label, i, ix, y, iw);
+        c.clipped(ix, y + headH, iw, ih, 10, () => c.image(p.img, ix, y + headH, iw, ih));
+        c.rrect(ix, y + headH, iw, ih, 10, null, fixed.line, 1);
+      });
+      y += headH + tallest * picScale + 18;
+    }
+
     const normalImgH = img ? Math.min(CW / img.width, Math.max(190, Math.min(img.width >= img.height ? 330 : 400, bottom - y - colsH - 18)) / img.height) * img.height : 0;
     const normalFits = y + (img ? normalImgH + 18 : 0) + colsH <= bottom;
     const squeezed = !!img && normalImgH * img.width / img.height < sw; // side layout shows it bigger

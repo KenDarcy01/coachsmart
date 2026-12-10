@@ -61,7 +61,7 @@ serve(async (req) => {
     // Fetch all games + user's club in parallel
     const [gamesRes, userRes] = await Promise.all([
       supabase.from("games")
-        .select("game_id,game_name,game_setup,game_how_to_play,game_variations,game_teaching_points,game_image,game_details_image,game_video,game_code,game_age,game_skill,game_type")
+        .select("game_id,game_name,game_setup,game_how_to_play,game_variations,game_teaching_points,game_image,game_details_image,game_images,game_video,game_code,game_age,game_skill,game_type")
         .in("game_id", gameIds),
       supabase.from("users")
         .select("default_club")
