@@ -27,6 +27,7 @@ class CoachingGamesController extends ChangeNotifier {
         favourites: parseFavouriteIds(t['favourites']),
         clubId: t['club_id'] as int?,
         club: '${t['club_name'] ?? ''}',
+        coaching: parseClubNames(t['coach_clubs']),
         uid: '${t['user_id'] ?? 'test-user'}',
         email: '${t['email'] ?? 'coach@example.com'}',
       );
@@ -52,6 +53,16 @@ class CoachingGamesController extends ChangeNotifier {
   List<V3Game> games = [];
   int? myClubId;
   String clubName = '';
+
+  /// Other clubs I coach in (id to name): their games are listed too.
+  Map<int, String> coachClubs = const {};
+
+  /// The name on a club game's tag: my club's, or the coaching club's.
+  String clubNameOf(int? id) => id == null
+      ? ''
+      : id == myClubId
+          ? clubName
+          : coachClubs[id] ?? '';
 
   /// The club's pathways with their stages (empty: no pathway).
   List<(Pathway, List<CoachingStage>)> pathways = [];
@@ -92,10 +103,16 @@ class CoachingGamesController extends ChangeNotifier {
       notifyListeners();
     }
     try {
-      final club = await api.myClubId();
+      final mine =
+          await Future.wait<Object?>([api.myClubId(), api.coachClubs()]);
+      final club = mine[0] as int?;
       myClubId = club;
+      coachClubs = {
+        for (final e in (mine[1] as Map<int, String>).entries)
+          if (e.key != club) e.key: e.value
+      };
       final results = await Future.wait<Object?>([
-        api.games(club),
+        api.games(club, moreClubs: coachClubs.keys),
         favs.load(),
         if (club != null) api.clubName(club),
         if (club != null) rapi.pathways(club),
@@ -125,7 +142,7 @@ class CoachingGamesController extends ChangeNotifier {
   /// Reloads the games (pull down, app resumed, after a game is added).
   Future<void> refresh() async {
     try {
-      games = await api.games(myClubId);
+      games = await api.games(myClubId, moreClubs: coachClubs.keys);
       notifyListeners();
     } catch (_) {}
   }

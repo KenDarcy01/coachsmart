@@ -2,7 +2,9 @@
 // webviews/games-resource-v2.html makes:
 //   users.default_club             -> my club (club games + edit gate)
 //   clubs.club_name                -> the "club" tag on club games
-//   games (kGameColumns)           -> public games + my club's games
+//   games (kGameColumns)           -> public games + my club's games + the
+//                                     games of every club I coach in
+//   rpc my_coach_clubs             -> clubs where I'm a coach or admin
 //   rpc get_user_game_links        -> my favourite game ids
 //   rpc toggle_user_game_link      -> add / remove a favourite
 //   game_coach_notes               -> my private notes per game
@@ -91,18 +93,32 @@ class V3GamesApi {
     }
   }
 
-  /// Public games plus [clubId]'s games (never another club's), for the
-  /// club's sport only (multi-sport, Ken 2026-11-14).
-  Future<List<V3Game>> games(int? clubId) async {
+  /// Clubs where I'm a coach or admin on a team (role level 30 and up), by
+  /// id with their names. Ken 2026-12-10: a coach sees the games of every
+  /// club they coach in, not only the club on their Profile.
+  Future<Map<int, String>> coachClubs() async {
+    try {
+      final rows = await SupaFlow.client.rpc('my_coach_clubs');
+      return parseClubNames(rows);
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// Public games plus the games of [clubId] and of [moreClubs] (never any
+  /// other club's), for [clubId]'s sport only (multi-sport, Ken 2026-11-14).
+  Future<List<V3Game>> games(int? clubId,
+      {Iterable<int> moreClubs = const []}) async {
     final sport = await V3Sport.forClub(clubId);
+    final ids = {if (clubId != null) clubId, ...moreClubs}.toList()..sort();
     // Hidden (low quality) games have is_active = false (Ken, 2026-11-11).
     final q = SupaFlow.client
         .from('games')
         .select(kGameColumns)
         .eq('is_active', true)
         .eq('sport_id', sport.id);
-    final rows = clubId != null
-        ? await q.or('club_id.is.null,club_id.eq.$clubId')
+    final rows = ids.isNotEmpty
+        ? await q.or('club_id.is.null,club_id.in.(${ids.join(',')})')
         : await q.isFilter('club_id', null);
     return parseGames(rows);
   }
@@ -230,6 +246,7 @@ class V3OfflineGamesApi extends V3GamesApi {
     Map<int, String>? notes,
     this.clubId,
     this.club = '',
+    this.coaching = const {},
     this.uid = 'test-user',
     this.email = 'coach@example.com',
   })  : allGames = [...games],
@@ -241,6 +258,9 @@ class V3OfflineGamesApi extends V3GamesApi {
   final Map<int, String> notes;
   final int? clubId;
   final String club;
+
+  /// [coachClubs]: other clubs I coach in, id to name.
+  final Map<int, String> coaching;
   final String uid, email;
 
   /// Calls made, in order (for test assertions).
@@ -255,9 +275,16 @@ class V3OfflineGamesApi extends V3GamesApi {
   @override
   Future<String> clubName(int clubId) async => club;
   @override
-  Future<List<V3Game>> games(int? clubId) async => [
+  Future<Map<int, String>> coachClubs() async => {...coaching};
+  @override
+  Future<List<V3Game>> games(int? clubId,
+          {Iterable<int> moreClubs = const []}) async =>
+      [
         for (final g in allGames)
-          if (g.clubId == null || g.clubId == clubId) g
+          if (g.clubId == null ||
+              g.clubId == clubId ||
+              moreClubs.contains(g.clubId))
+            g
       ];
   @override
   Future<Set<int>> favouriteIds() async => {...favourites};

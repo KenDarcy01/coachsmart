@@ -81,7 +81,12 @@ class V3GameDetailView extends StatelessWidget {
         _Section('Setup', [
           for (final l in textLines(g.setup)) _Para(l),
         ]),
-      if (g.image.trim().isNotEmpty)
+      if (g.phasePictures.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 22),
+          child: V3GamePictures(game: g),
+        )
+      else if (g.image.trim().isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(bottom: 22),
           child: V3GameImage(
@@ -119,6 +124,117 @@ class V3GameDetailView extends StatelessWidget {
       physics: shrinkWrap ? const NeverScrollableScrollPhysics() : null,
       children: children,
     );
+  }
+}
+
+/// A game's phase pictures (games.game_images, two or more): one at a time
+/// under its label ("PHASE 2  Add defenders"), swipe or tap the dots to move
+/// between them, tap the picture to open it full screen. The frame takes the
+/// tallest picture's shape so the page does not jump while swiping.
+class V3GamePictures extends StatefulWidget {
+  const V3GamePictures({super.key, required this.game});
+  final V3Game game;
+
+  @override
+  State<V3GamePictures> createState() => _V3GamePicturesState();
+}
+
+class _V3GamePicturesState extends State<V3GamePictures> {
+  final _pages = PageController();
+  int _at = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) => _pages.animateToPage(i,
+      duration: const Duration(milliseconds: 260), curve: Curves.easeOut);
+
+  @override
+  Widget build(BuildContext context) {
+    final g = widget.game;
+    final pics = g.phasePictures;
+    final known = [
+      for (final p in pics)
+        if (p.ratio > 0) p.ratio
+    ];
+    // Unknown sizes: the shape of a pitch diagram (portrait, about 4 x 5).
+    final ratio = (known.isEmpty ? 1.25 : known.reduce((a, b) => a > b ? a : b))
+        .clamp(0.5, 1.6);
+    final p = pics[_at.clamp(0, pics.length - 1)];
+    final (tag, title) = p.tagAndTitle;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+              color: V3.green, borderRadius: BorderRadius.circular(20)),
+          child: Text(
+              (tag.isNotEmpty ? tag : '${_at + 1} of ${pics.length}')
+                  .toUpperCase(),
+              style: V3.inter(12,
+                  weight: FontWeight.w700, color: V3.bg, letterSpacing: 0.6)),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: V3.inter(16, weight: FontWeight.w600)),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      LayoutBuilder(builder: (context, box) {
+        final w = box.maxWidth.isFinite ? box.maxWidth : 400.0;
+        return SizedBox(
+          height: w * ratio,
+          child: PageView.builder(
+            controller: _pages,
+            itemCount: pics.length,
+            onPageChanged: (i) => setState(() => _at = i),
+            itemBuilder: (context, i) => Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: V3GameImage(
+                  key: ValueKey(pics[i].url),
+                  url: pics[i].url,
+                  gameId: g.gameId,
+                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                      settings: const RouteSettings(name: 'V3ImageViewerPage'),
+                      builder: (_) => V3ImageViewerPage(
+                          imageUrl: pics[i].url,
+                          title: g.name,
+                          subtitle: pics[i].label))),
+                ),
+              ),
+            ),
+          ),
+        );
+      }),
+      const SizedBox(height: 10),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var i = 0; i < pics.length; i++)
+          GestureDetector(
+            key: ValueKey('game-picture-dot-$i'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _go(i),
+            child: Padding(
+              padding: const EdgeInsets.all(6),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: i == _at ? 22 : 9,
+                height: 9,
+                decoration: BoxDecoration(
+                    color: i == _at ? V3.green : V3.barGrey,
+                    borderRadius: BorderRadius.circular(5)),
+              ),
+            ),
+          ),
+      ]),
+    ]);
   }
 }
 

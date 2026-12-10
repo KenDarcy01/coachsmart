@@ -169,7 +169,8 @@ class CoachingGameCard extends StatelessWidget {
       for (final t in g.types) V3GameTag(t, color: typeColor),
       for (final s in g.skills.take(2)) V3GameTag(s),
       if (g.clubId != null)
-        V3GameTag(c.clubName.isNotEmpty ? c.clubName : 'Club',
+        V3GameTag(
+            c.clubNameOf(g.clubId).isNotEmpty ? c.clubNameOf(g.clubId) : 'Club',
             color: kVideoBlue),
     ];
     return Padding(

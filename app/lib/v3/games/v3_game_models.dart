@@ -11,8 +11,8 @@
 /// The columns every games query selects (same list as the web page).
 const String kGameColumns = 'game_id,game_name,game_age,game_code,game_type,'
     'game_skill,game_setup,game_how_to_play,game_variations,'
-    'game_teaching_points,game_pdf,game_video,game_image,club_id,created_by,'
-    'sport_id';
+    'game_teaching_points,game_pdf,game_video,game_image,game_images,club_id,'
+    'created_by,sport_id';
 
 /// Accounts that may delete any game (mirrors GAME_ADMINS in the web page
 /// and in the ai-process-game edge function, which enforces it).
@@ -43,6 +43,63 @@ List<String> _list(dynamic v) {
   ];
 }
 
+/// One of a game's extra pictures (games.game_images): a drill's phase.
+class V3GamePicture {
+  const V3GamePicture(this.url,
+      {this.label = '', this.width = 0, this.height = 0});
+
+  /// From one entry of games.game_images, or null when it has no url.
+  static V3GamePicture? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final url = _s(j['url']).trim();
+    if (url.isEmpty) return null;
+    return V3GamePicture(url,
+        label: _s(j['label']).trim(), width: _i(j['w']), height: _i(j['h']));
+  }
+
+  final String url;
+
+  /// "Phase 2: Add defenders"; may be empty.
+  final String label;
+
+  /// Pixel size when known (0 when not), so the page can size the frame.
+  final int width, height;
+
+  /// Height over width; 0 when unknown.
+  double get ratio => width > 0 && height > 0 ? height / width : 0;
+
+  Map<String, dynamic> toJson() => {
+        'url': url,
+        if (label.isNotEmpty) 'label': label,
+        if (width > 0) 'w': width,
+        if (height > 0) 'h': height,
+      };
+
+  /// "Phase 2: Add defenders" -> ("Phase 2", "Add defenders"); a label
+  /// without "Phase N" gives ("", label).
+  (String, String) get tagAndTitle {
+    final m = RegExp(r'^(phase\s*\d+)\s*[:,\-–]?\s*(.*)$', caseSensitive: false)
+        .firstMatch(label);
+    if (m == null) return ('', label);
+    return (m.group(1)!.replaceAll(RegExp(r'\s+'), ' '), m.group(2)!.trim());
+  }
+}
+
+/// games.game_images: the pictures in order, skipping entries with no url.
+List<V3GamePicture> parsePictures(dynamic v) => [
+      if (v is List)
+        for (final e in v)
+          if (V3GamePicture.fromJson(e) case final p?) p
+    ];
+
+/// Club ids to names from my_coach_clubs ([{club_id, club_name}]).
+Map<int, String> parseClubNames(dynamic rows) => {
+      if (rows is List)
+        for (final r in rows)
+          if (r is Map && _i(r['club_id']) != 0)
+            _i(r['club_id']): _s(r['club_name'])
+    };
+
 /// One game, drill, warmup, skill or video from public.games.
 class V3Game {
   const V3Game({
@@ -59,6 +116,7 @@ class V3Game {
     this.pdf = '',
     this.video = '',
     this.image = '',
+    this.pictures = const [],
     this.clubId,
     this.createdBy = '',
     this.sportId = 1,
@@ -78,6 +136,7 @@ class V3Game {
         pdf: _s(j['game_pdf']),
         video: _s(j['game_video']),
         image: _s(j['game_image']),
+        pictures: parsePictures(j['game_images']),
         clubId: _iN(j['club_id']),
         createdBy: _s(j['created_by']),
         sportId: _iN(j['sport_id']) ?? 1,
@@ -97,6 +156,14 @@ class V3Game {
   final List<String> skills;
   final String setup, howToPlay, variations, teachingPoints;
   final String pdf, video, image;
+
+  /// Extra pictures (a drill's phases). With two or more, the game page
+  /// shows them in place of [image], which stays the cover in lists.
+  final List<V3GamePicture> pictures;
+
+  /// The phase pictures to show, or empty when the game has fewer than two.
+  List<V3GamePicture> get phasePictures =>
+      pictures.length >= 2 ? pictures : const [];
 
   /// Null for a public game; the owning club otherwise.
   final int? clubId;
@@ -121,6 +188,7 @@ class V3Game {
         'game_pdf': pdf,
         'game_video': video,
         'game_image': image,
+        'game_images': [for (final p in pictures) p.toJson()],
         'club_id': clubId,
         'created_by': createdBy,
         'sport_id': sportId,
@@ -151,6 +219,7 @@ class V3Game {
         pdf: pdf,
         video: video ?? this.video,
         image: image ?? this.image,
+        pictures: pictures,
         clubId: clubId,
         createdBy: createdBy,
         sportId: sportId,
@@ -181,6 +250,7 @@ class V3Game {
   /// Rows without content are hidden from lists (web hasContent()).
   bool get hasContent =>
       image.trim().isNotEmpty ||
+      pictures.isNotEmpty ||
       setup.trim().isNotEmpty ||
       howToPlay.trim().isNotEmpty ||
       variations.trim().isNotEmpty ||
