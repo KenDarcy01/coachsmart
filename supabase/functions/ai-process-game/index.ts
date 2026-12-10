@@ -298,7 +298,7 @@ serve(async (req) => {
         game_name, game_age, game_code, game_skill, game_type,
         game_setup, game_how_to_play, game_variations, game_teaching_points,
         image_base64, image_mime_type, game_video,
-        details_image_base64, details_image_mime_type,
+        details_image_base64, details_image_mime_type, phase_images,
       } = body;
 
       if (!game_name?.trim()) {
@@ -340,6 +340,31 @@ serve(async (req) => {
         } else console.error("Original picture upload failed:", upErr);
       }
 
+      // A drill with phases (Ken 2026-12-10): one picture per phase, in order, each with
+      // its label ("Phase 2: Add defenders"), into games.game_images. game_image stays the cover.
+      const gameImages: Array<Record<string, unknown>> = [];
+      if (Array.isArray(phase_images)) {
+        const stamp = Date.now();
+        for (const [i, p] of phase_images.slice(0, 4).entries()) {
+          const mime = String(p?.mimeType || p?.mime_type || "");
+          if (!p?.base64 || !/^image\/(png|jpeg)$/.test(mime)) continue;
+          const bytes = Uint8Array.from(atob(p.base64), (c) => c.charCodeAt(0));
+          const path = `games/${user.id}-${stamp}-p${i + 1}.${mime === "image/png" ? "png" : "jpg"}`;
+          const { error: upErr } = await sb.storage.from("coachsmartimages").upload(path, bytes, { contentType: mime });
+          if (upErr) { console.error("Phase picture upload failed:", upErr); continue; }
+          const { data: signed } = await sb.storage.from("coachsmartimages").createSignedUrl(path, 60 * 60 * 24 * 365 * 10);
+          if (!signed?.signedUrl) continue;
+          const entry: Record<string, unknown> = { url: signed.signedUrl };
+          const label = String(p?.label ?? "").trim().slice(0, 80);
+          if (label) entry.label = label;
+          if (mime === "image/png" && bytes.length > 24) {
+            const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+            entry.w = dv.getUint32(16); entry.h = dv.getUint32(20);
+          }
+          gameImages.push(entry);
+        }
+      }
+
       const toArr = (v: any) => Array.isArray(v) ? v : (v ? [v] : null);
 
       const { data: game, error: insertErr } = await sb
@@ -357,6 +382,7 @@ serve(async (req) => {
           game_image:           imageUrl,
           game_video:           game_video?.trim() || null,
           game_details_image:   detailsUrl,
+          ...(gameImages.length >= 2 ? { game_images: gameImages } : {}),
           club_id:              defaultClub,
           created_by:           user.id,
         })
@@ -387,7 +413,7 @@ serve(async (req) => {
 
       const gameId = Number(body.game_id);
       if (!gameId) return json({ error: "game_id is required" }, 400);
-      const { data: game } = await sb.from("games").select("game_id, created_by, game_image, game_details_image").eq("game_id", gameId).maybeSingle();
+      const { data: game } = await sb.from("games").select("game_id, created_by, game_image, game_details_image, game_images").eq("game_id", gameId).maybeSingle();
       if (!game) return json({ error: "Game not found" }, 404);
       const isAdmin = GAME_ADMINS.includes((user.email || "").toLowerCase());
       if (!isAdmin && game.created_by !== user.id) return json({ error: "Only the coach who added this game can delete it" }, 403);
@@ -400,7 +426,8 @@ serve(async (req) => {
       if (delErr) return json({ error: "Could not delete game: " + delErr.message }, 500);
 
       // The picture, if it is one of ours (signed or public URL into coachsmartimages).
-      const paths = [game.game_image, game.game_details_image]
+      const phaseUrls = Array.isArray(game.game_images) ? game.game_images.map((p: any) => String(p?.url || "")) : [];
+      const paths = [game.game_image, game.game_details_image, ...phaseUrls]
         .map((u) => /\/object\/(?:sign|public)\/coachsmartimages\/([^?]+)/.exec(u || ""))
         .filter(Boolean).map((m) => decodeURIComponent(m![1]));
       if (paths.length) {
@@ -522,6 +549,8 @@ serve(async (req) => {
     // ── split_voice: voice transcript (+ optional images) → structured drill fields ──
     if (action === "split_voice") {
       const { voice_transcript, game_code, image_base64, image_mime_type, images } = body;
+      // The images are the phases of one drill, in order (2 to 4), when set.
+      const phases = Number.isInteger(body.phases) && body.phases >= 2 && body.phases <= 4 ? body.phases as number : 0;
 
       // Accept either new `images` array or legacy single image fields
       const imageList: Array<{base64: string; mimeType: string}> = [];
@@ -561,7 +590,14 @@ serve(async (req) => {
         ? `Coach's spoken description:\n${voice_transcript.trim()}`
         : "Analyse the image(s) to determine the drill structure and coaching content.";
 
-      const inputText = [sportLine || null, descLine].filter(Boolean).join("\n\n");
+      const phaseLine = phases && imageList.length === phases
+        ? `The ${phases} images are the phases of ONE drill, in order: image 1 is Phase 1, image 2 is Phase 2, and so on. ` +
+          `Write one drill. In game_how_to_play number the steps straight through, and begin the first step of each phase with "Phase N: " ` +
+          `(for example "4. Phase 2: add a defender in each area"). Also return phase_titles: a JSON array of exactly ${phases} short titles, ` +
+          `one per phase in order, 2 to 4 words each and without the word "Phase" (for example ["The pattern", "Add defenders", "2 v 1 game"]).`
+        : null;
+
+      const inputText = [sportLine || null, descLine, phaseLine].filter(Boolean).join("\n\n");
 
       // Build multimodal parts: all images first, then the text prompt
       const parts: any[] = [];
@@ -593,6 +629,11 @@ serve(async (req) => {
           suggested_sport:      typeof result.suggested_sport === "string" ? result.suggested_sport : null,
           suggested_skills:     Array.isArray(result.suggested_skills) ? result.suggested_skills : [],
           suggested_type:       typeof result.suggested_type  === "string" ? result.suggested_type  : null,
+          ...(phaseLine ? {
+            phase_titles: Array.from({ length: phases }, (_, i) =>
+              Array.isArray(result.phase_titles) && typeof result.phase_titles[i] === "string"
+                ? result.phase_titles[i].replace(/^\s*phase\s*\d+\s*[:\-–]?\s*/i, "").trim().slice(0, 40) : ""),
+          } : {}),
         },
       }), { headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
