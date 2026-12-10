@@ -61,7 +61,7 @@ serve(async (req) => {
     // Fetch all games + user's club in parallel
     const [gamesRes, userRes] = await Promise.all([
       supabase.from("games")
-        .select("game_id,game_name,game_setup,game_how_to_play,game_variations,game_teaching_points,game_image,game_details_image,game_images,game_video,game_code,game_age,game_skill,game_type")
+        .select("game_id,game_name,game_setup,game_how_to_play,game_variations,game_teaching_points,game_image,game_details_image,game_images,game_video,game_code,game_age,game_skill,game_type,club_id")
         .in("game_id", gameIds),
       supabase.from("users")
         .select("default_club")
@@ -83,10 +83,15 @@ serve(async (req) => {
       third_colour: null,
     };
 
-    if (userRes.data?.default_club) {
+    // A club's own drills carry that club's branding (Ken 2026-12-10: Dublin GAA's drill came
+    // out as a Clontarf card). Everything else, or a mix of clubs, uses the coach's own club.
+    const gameClubs = new Set((gamesRes.data as any[]).map((g) => g.club_id ?? null));
+    const ownerClub = gameClubs.size === 1 ? [...gameClubs][0] : null;
+    const brandClub = ownerClub ?? userRes.data?.default_club;
+    if (brandClub) {
       const clubRes = await supabase.from("clubs")
         .select("club_name,crest,primary_colour,secondary_colour,third_colour")
-        .eq("club_id", userRes.data.default_club)
+        .eq("club_id", brandClub)
         .maybeSingle();
       if (clubRes.data) {
         clubData = {
