@@ -39,8 +39,11 @@ class FakeDictation extends V3Dictation {
 }
 
 class FakeServices extends V3GameUploadServices {
-  FakeServices({this.saveOk = true});
+  FakeServices({this.saveOk = true, this.photos = 0});
   final bool saveOk;
+
+  /// Photos the fake picker hands back.
+  final int photos;
   final ai = <Map<String, dynamic>>[];
   final diagrams = <Map<String, dynamic>>[];
 
@@ -64,6 +67,11 @@ class FakeServices extends V3GameUploadServices {
             'suggested_sport': 'Football',
             'suggested_skills': ['Handpass'],
             'suggested_type': 'drill',
+            if (body['phases'] is int)
+              'phase_titles': [
+                for (var i = 0; i < (body['phases'] as int); i++)
+                  ['The pattern', 'Add defenders', 'Game'][i % 3]
+              ],
           }
         };
       case 'revise_with_feedback':
@@ -100,6 +108,14 @@ class FakeServices extends V3GameUploadServices {
       },
     };
   }
+
+  @override
+  Future<List<GuPhoto>> pickPhotos(
+          {required bool camera, required int max}) async =>
+      [
+        for (var i = 0; i < math.min(photos, max); i++)
+          GuPhoto(GuImage(onePx, 'image/jpeg'), GuImage(onePx, 'image/jpeg'))
+      ];
 
   @override
   Future<Uint8List> sketchPng(DrillSketch s) async => onePx;
@@ -347,6 +363,64 @@ void main() {
     });
   });
 
+  group('phases', () {
+    test('labels, when photos can be phases, and the bodies', () {
+      expect(guPhaseLabel(0, ''), 'Phase 1');
+      expect(guPhaseLabel(1, ' Add defenders '), 'Phase 2: Add defenders');
+      expect(guPhaseLabel(2, 'Phase 3: Game'), 'Phase 3: Game');
+      expect(guCanPhase(tab: GuMedia.photo, photos: 1), isFalse);
+      expect(guCanPhase(tab: GuMedia.photo, photos: 2), isTrue);
+      expect(guCanPhase(tab: GuMedia.sketch, photos: 3), isFalse);
+
+      final img = GuImage(onePx, 'image/png');
+      expect(guSplitVoiceBody('x', [img, img]).containsKey('phases'), isFalse);
+      expect(guSplitVoiceBody('x', [img, img], phases: 2)['phases'], 2);
+      // Only when every image is a phase.
+      expect(guSplitVoiceBody('x', [img], phases: 2).containsKey('phases'),
+          isFalse);
+
+      Map<String, dynamic> save(List<({GuImage image, String label})> p) =>
+          guSaveBody(
+              name: 'n',
+              type: 'Drill',
+              ages: const [],
+              codes: const ['Hurling'],
+              skills: const [],
+              setup: '',
+              howTo: '',
+              variations: '',
+              teaching: '',
+              video: '',
+              image: img,
+              phases: p);
+      expect(save(const []).containsKey('phase_images'), isFalse);
+      expect(save([(image: img, label: 'Phase 1')]).containsKey('phase_images'),
+          isFalse);
+      final b = save([
+        (image: img, label: 'Phase 1: The pattern'),
+        (image: GuImage(onePx, 'image/jpeg'), label: 'Phase 2')
+      ]);
+      expect(b['phase_images'], [
+        {
+          'base64': base64Encode(onePx),
+          'mimeType': 'image/png',
+          'label': 'Phase 1: The pattern'
+        },
+        {
+          'base64': base64Encode(onePx),
+          'mimeType': 'image/jpeg',
+          'label': 'Phase 2'
+        },
+      ]);
+      expect(
+          GuDraft.fromJson({
+            'phase_titles': ['A', 'B']
+          }).phaseTitles,
+          ['A', 'B']);
+      expect(GuDraft.fromJson({}).phaseTitles, isEmpty);
+    });
+  });
+
   group('page', () {
     testWidgets('without AI: sketch, form and save checks', (tester) async {
       final svc = FakeServices();
@@ -456,6 +530,131 @@ void main() {
       expect(save['image_mime_type'], 'image/png');
       await tester.pump(const Duration(milliseconds: 1300));
       await tester.pumpAndSettle();
+    });
+
+    Future<void> addPhotos(WidgetTester tester) async {
+      await tester.tap(find.text('Tap to add photo'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Choose from library'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('with AI: three photos as phases, fix one, save all three',
+        (tester) async {
+      final svc = FakeServices(photos: 3);
+      await pump(
+          tester,
+          V3GameUploadPage(
+              services: svc,
+              testAiEnabled: true,
+              testDictation: FakeDictation()));
+      expect(find.text('These photos are phases'), findsNothing);
+      await addPhotos(tester);
+      expect(find.text('These photos are phases'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('v3-phases-switch')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Create Draft'));
+      await tester.pump();
+      // The text AI answers at once here, so the drawings are next.
+      expect(find.text('Drawing each phase…'), findsOneWidget);
+      await settle(tester);
+
+      expect(find.text('Review & Edit'), findsOneWidget);
+      // One drawing per photo, from the sharp copies; the text AI knows
+      // they are phases.
+      expect(svc.diagrams, hasLength(3));
+      for (final d in svc.diagrams) {
+        expect(d['image_base64'], base64Encode(onePx));
+      }
+      expect(svc.ai.first['phases'], 3);
+      expect(svc.ai.first['images'], hasLength(3));
+      expect(find.text('PHASE 1'), findsOneWidget);
+      expect(find.text('1 of 3'), findsOneWidget);
+      expect(find.text('The pattern'), findsOneWidget);
+
+      await tester.drag(
+          find.byKey(const ValueKey('v3-phase-pages')), const Offset(-250, 0));
+      await tester.pumpAndSettle();
+      expect(find.text('PHASE 2'), findsOneWidget);
+      expect(find.text('Add defenders'), findsOneWidget);
+      await tester.enterText(
+          find.byKey(const ValueKey('v3-phase-title-field-1')),
+          'Add two defenders');
+
+      await tester.tap(find.text('Fix phase 2 drawing'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+          find.descendant(
+              of: find.byType(V3VoiceSheet), matching: find.byType(TextField)),
+          'move the cone');
+      await tester.pump();
+      await tester.tap(find.text('Update'));
+      await settle(tester);
+      expect(svc.diagrams, hasLength(4));
+      expect(svc.diagrams.last['instruction'], 'move the cone');
+      expect(find.text('Tidied: Moved it'), findsOneWidget);
+      final list = find.byType(Scrollable).first;
+      await tester.scrollUntilVisible(find.text('Undo last fix'), 100,
+          scrollable: list);
+      // The fix belongs to phase 2 only.
+      await tester.scrollUntilVisible(
+          find.byKey(const ValueKey('v3-phase-dot-0')), -100,
+          scrollable: list);
+      await tester.tap(find.byKey(const ValueKey('v3-phase-dot-0')));
+      await tester.pumpAndSettle();
+      expect(find.text('PHASE 1'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Fix phase 1 drawing'), 100,
+          scrollable: list);
+      expect(find.text('Undo last fix'), findsNothing);
+      expect(find.text('Tidied: Spaced the cones evenly.'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pump();
+      final save = svc.ai.last;
+      expect(save['action'], 'save_game');
+      expect(save['image_base64'], base64Encode(onePx));
+      expect([
+        for (final p in save['phase_images'] as List) p['label']
+      ], [
+        'Phase 1: The pattern',
+        'Phase 2: Add two defenders',
+        'Phase 3: Game'
+      ]);
+      await tester.pump(const Duration(milliseconds: 1300));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('without AI: two photos as phases keep both photos',
+        (tester) async {
+      final svc = FakeServices(photos: 2);
+      await pump(tester, V3GameUploadPage(services: svc, testAiEnabled: false));
+      await addPhotos(tester);
+      await tester.tap(find.text('These photos are phases'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Continue'));
+      await tester.pumpAndSettle();
+      expect(find.text('PHASE 1'), findsOneWidget);
+      expect(find.text('1 of 2'), findsOneWidget);
+      expect(find.textContaining('Fix '), findsNothing);
+      expect(svc.diagrams, isEmpty);
+    });
+
+    testWidgets('photos not marked as phases stay one picture', (tester) async {
+      final svc = FakeServices(photos: 2);
+      await pump(
+          tester,
+          V3GameUploadPage(
+              services: svc,
+              testAiEnabled: true,
+              testDictation: FakeDictation()));
+      await addPhotos(tester);
+      await tester.tap(find.widgetWithText(FilledButton, 'Create Draft'));
+      await settle(tester);
+      expect(svc.diagrams, hasLength(1));
+      expect(svc.ai.first.containsKey('phases'), isFalse);
+      expect(svc.ai.first['images'], hasLength(2));
+      expect(find.text('PHASE 1'), findsNothing);
+      expect(find.text('Fix the drawing'), findsOneWidget);
     });
   });
 }

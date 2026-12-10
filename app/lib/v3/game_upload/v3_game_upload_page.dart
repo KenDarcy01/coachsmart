@@ -35,6 +35,19 @@ class _Diag {
   final String? drawing;
 }
 
+/// A picture on the review screen: the one diagram, or one phase of a drill
+/// with phases (2 to 4 photos, Ken 2026-12-10), each fixable on its own.
+class _Phase {
+  _Phase({this.image, this.diag, String title = ''})
+      : title = TextEditingController(text: title),
+        tidied = diag != null ? guTidied(diag.scene) : '';
+  GuImage? image;
+  final _Diag? diag;
+  final List<({Map<String, dynamic> scene, GuImage? image})> undo = [];
+  String tidied;
+  final TextEditingController title;
+}
+
 /// One diagram-to-drawio round (the page's standardiseDiagram).
 class _Std {
   const _Std(
@@ -84,6 +97,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   final TextEditingController _desc = TextEditingController();
   bool _picking = false;
 
+  /// The photos are the phases of one drill, one picture each.
+  bool _asPhases = false;
+
   // Processing.
   String _procTitle = 'Creating your draft…';
   String _procStatus = 'Reading your diagram…';
@@ -91,10 +107,10 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   Timer? _timer;
 
   // Review.
-  GuImage? _reviewImage;
-  _Diag? _diag;
-  final List<({Map<String, dynamic> scene, GuImage? image})> _diagUndo = [];
-  String _tidied = '';
+  final List<_Phase> _phases = [];
+  int _phase = 0;
+  _Phase? get _cur =>
+      _phases.isEmpty ? null : _phases[_phase.clamp(0, _phases.length - 1)];
   String? _type;
   List<String> _ages = [], _codes = [], _skills = [];
 
@@ -155,6 +171,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       c.dispose();
     }
     _nameFocus.dispose();
+    for (final p in _phases) {
+      p.title.dispose();
+    }
     super.dispose();
   }
 
@@ -200,6 +219,22 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       });
 
   bool get _drawn => _sketch.hasContent;
+
+  /// The draft will have one picture per photo.
+  bool get _phased =>
+      _asPhases && guCanPhase(tab: _tab, photos: _photos.length);
+
+  void _setPhases(List<_Phase> next) {
+    for (final p in _phases) {
+      final c = p.title;
+      // Disposed after the old fields have gone.
+      WidgetsBinding.instance.addPostFrameCallback((_) => c.dispose());
+    }
+    _phases
+      ..clear()
+      ..addAll(next);
+    _phase = 0;
+  }
 
   bool get _canCreate => guCanCreate(
       tab: _tab,
@@ -302,7 +337,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       );
 
   void _openDiagramFix() {
-    if (_diag == null) return;
+    if (_cur?.diag == null) return;
     _voice(
       title: 'Fix the drawing',
       subtitle: 'Say or type what is wrong. Only that changes.',
@@ -372,8 +407,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   }
 
   Future<bool> _fixDrawing(String text) async {
-    final d = _diag;
-    if (d == null || text.trim().isEmpty) return false;
+    final p = _cur;
+    final d = p?.diag;
+    if (p == null || d == null || text.trim().isEmpty) return false;
     final r = await _standardise(d.img,
         fix: GuFix(
             scene: d.scene,
@@ -386,23 +422,24 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       return false;
     }
     setState(() {
-      _diagUndo.add((scene: d.scene, image: _reviewImage));
+      p.undo.add((scene: d.scene, image: p.image));
       d.scene = r.scene!;
-      _reviewImage = r.image;
-      _tidied = guTidied(r.scene);
+      p.image = r.image;
+      p.tidied = guTidied(r.scene);
     });
     _say('Drawing updated');
     return true;
   }
 
   void _undoFix() {
-    final d = _diag;
-    if (_diagUndo.isEmpty || d == null) return;
-    final prev = _diagUndo.removeLast();
+    final p = _cur;
+    final d = p?.diag;
+    if (p == null || p.undo.isEmpty || d == null) return;
+    final prev = p.undo.removeLast();
     setState(() {
       d.scene = prev.scene;
-      _reviewImage = prev.image;
-      _tidied = guTidied(prev.scene);
+      p.image = prev.image;
+      p.tidied = guTidied(prev.scene);
     });
   }
 
@@ -417,6 +454,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         drawn: _drawn,
         ai: _ai,
         words: words);
+    final phased = !fromWords && _phased;
+    final photos = [..._photos];
     GuImage? source, diagramImg;
     if (!fromWords) {
       final missing = guMissingSource(
@@ -436,9 +475,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
 
     // Without AI: straight to the form with what was typed.
     if (!_ai) {
-      _reviewImage = source;
-      _diag = null;
-      _tidied = '';
+      _setPhases(phased
+          ? [for (final p in photos) _Phase(image: p.form)]
+          : [_Phase(image: source)]);
       _showReview(GuDraft(howTo: words));
       return;
     }
@@ -447,7 +486,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         'Creating your draft…',
         fromWords
             ? 'Drawing it from your description…'
-            : 'Reading your diagram…');
+            : phased
+                ? 'Reading your ${photos.length} phases…'
+                : 'Reading your diagram…');
     _toStage(_Stage.processing);
     _wake(true);
 
@@ -458,29 +499,41 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
     ];
     Map<String, dynamic>? ai;
     _Std? std;
+    List<_Std>? stds;
     Object? aiErr;
     final aiF = _svc
-        .aiProcessGame(guSplitVoiceBody(words, images, sport: _sport))
+        .aiProcessGame(guSplitVoiceBody(words, images,
+            sport: _sport, phases: phased ? photos.length : 0))
         .then((r) {
       ai = guUnwrapAi(r);
       if (mounted) {
         _status('Creating your draft…',
-            std == null ? 'Standardising diagram…' : 'Almost done…');
+            std == null
+                ? (phased ? 'Drawing each phase…' : 'Standardising diagram…')
+                : 'Almost done…');
       }
     }).catchError((Object e) {
       aiErr = e;
     });
-    final stdF = (fromWords
+    // A drill with phases: one drawing per photo, all at once.
+    final stdF = phased
+        ? Future.wait([
+            for (final p in photos) _standardise(p.hires, notes: words)
+          ]).then((r) {
+            stds = r;
+            return r.first;
+          })
+        : fromWords
             ? _standardise(null, drawing: words)
-            : _standardise(diagramImg ?? source, notes: words))
-        .then((r) {
+            : _standardise(diagramImg ?? source, notes: words);
+    final drawnF = stdF.then((r) {
       std = r;
       if (mounted) {
         _status('Creating your draft…',
             ai == null ? 'Reading your diagram…' : 'Almost done…');
       }
     });
-    await Future.wait([aiF, stdF]);
+    await Future.wait([aiF, drawnF]);
     _wake(false);
     if (!mounted) return;
     if (aiErr != null || ai == null) {
@@ -489,23 +542,50 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       return;
     }
     final s = std;
-    final drewIt = s != null && s.error == null && s.image != null;
-    _reviewImage = drewIt ? s.image : source;
-    _diag = drewIt && s.scene != null
-        ? (fromWords
-            ? _Diag(scene: s.scene!, drawing: words)
-            : _Diag(scene: s.scene!, img: diagramImg ?? source, notes: words))
-        : null;
-    if (fromWords && _reviewImage == null) {
+    bool drew(_Std? x) => x != null && x.error == null && x.image != null;
+    final draft = GuDraft.fromJson(ai!);
+    String title(int i) =>
+        i < draft.phaseTitles.length ? draft.phaseTitles[i] : '';
+    if (phased) {
+      // A phase that could not be drawn keeps its photo.
+      final all = stds ?? const <_Std>[];
+      _setPhases([
+        for (var i = 0; i < photos.length; i++)
+          if (i < all.length && drew(all[i]))
+            _Phase(
+                image: all[i].image,
+                diag: all[i].scene == null
+                    ? null
+                    : _Diag(
+                        scene: all[i].scene!,
+                        img: photos[i].hires,
+                        notes: words),
+                title: title(i))
+          else
+            _Phase(image: photos[i].form, title: title(i))
+      ]);
+    } else {
+      final drewIt = drew(s);
+      _setPhases([
+        _Phase(
+            image: drewIt ? s!.image : source,
+            diag: drewIt && s!.scene != null
+                ? (fromWords
+                    ? _Diag(scene: s.scene!, drawing: words)
+                    : _Diag(
+                        scene: s.scene!,
+                        img: diagramImg ?? source,
+                        notes: words))
+                : null)
+      ]);
+    }
+    if (fromWords && _phases.first.image == null) {
       _say(
           "Couldn't draw it this time. Go back and try again, or save it without a picture.",
           error: true,
           ms: 4000);
     }
-    _tidied = _diag != null ? guTidied(_diag!.scene) : '';
-    _diagUndo.clear();
 
-    final draft = GuDraft.fromJson(ai!);
     _type = guMatchType(draft.type) ?? _type;
     _ages = guPreselect(kGuAges, _ages, draft.ages);
     _codes = _sport.pickCode
@@ -520,6 +600,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
 
   void _showReview(GuDraft d) {
     _reviewRound++;
+    _phase = 0;
     _saved = false;
     _name.text = d.name;
     _setup.text = d.setup;
@@ -593,7 +674,14 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           variations: _variations.text,
           teaching: _teaching.text,
           video: _video.text,
-          image: _reviewImage));
+          image: _phases.firstOrNull?.image,
+          phases: _phases.length < kGuMinPhases
+              ? const []
+              : [
+                  for (final (i, p) in _phases.indexed)
+                    if (p.image != null)
+                      (image: p.image!, label: guPhaseLabel(i, p.title.text))
+                ]));
       if (r['success'] != true) throw GuError('${r['error'] ?? 'Save failed'}');
       if (!mounted) return;
       setState(() => _saved = true);
@@ -699,9 +787,15 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
               setState(() => _tab = t);
             }),
         const SizedBox(height: 12),
-        if (_tab == GuMedia.photo)
-          _photoPanel()
-        else
+        if (_tab == GuMedia.photo) ...[
+          _photoPanel(),
+          if (guCanPhase(tab: _tab, photos: _photos.length)) ...[
+            const SizedBox(height: 12),
+            _PhasesSwitch(
+                value: _asPhases,
+                onChanged: (v) => setState(() => _asPhases = v)),
+          ],
+        ] else
           DrillSketchPad(controller: _sketch),
         const SizedBox(height: 22),
         _Label('Description',
@@ -879,15 +973,22 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   }
 
   Widget _buildReview() {
-    final img = _reviewImage;
-    final showFix = _ai && _diag != null;
+    final cur = _cur;
+    final img = cur?.image;
+    final showFix = _ai && cur?.diag != null;
+    final phased = _phases.length >= kGuMinPhases;
     final skills = guVisibleSkills(_codes, sport: _sport);
     return ListView(
       // A new list, so each draft opens at the top.
       key: ValueKey('v3-game-review-$_reviewRound'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        if (img != null)
+        if (phased)
+          _PhaseViewer(
+              phases: [for (final p in _phases) p.image],
+              index: _phase,
+              onChanged: (i) => setState(() => _phase = i))
+        else if (img != null)
           ClipRRect(
             borderRadius: BorderRadius.circular(14),
             child: Container(
@@ -898,19 +999,30 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                   gaplessPlayback: true),
             ),
           ),
+        if (phased && cur != null) ...[
+          const SizedBox(height: 12),
+          _Label('Phase ${_phase + 1} title', optional: '(optional)'),
+          const SizedBox(height: 10),
+          _Field(
+              key: ValueKey('v3-phase-title-$_phase'),
+              controller: cur.title,
+              hint: _phase == 0 ? 'e.g. The pattern' : 'e.g. Add defenders',
+              fieldKey: ValueKey('v3-phase-title-field-$_phase')),
+        ],
         if (showFix) ...[
           const SizedBox(height: 10),
-          if (_tidied.isNotEmpty)
+          if (cur!.tidied.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8, left: 2),
-              child: Text(_tidied,
+              child: Text(cur.tidied,
                   style: V3.inter(15, color: V3.muted, height: 1.4)),
             ),
           _VoiceRest(
-              label: 'Fix the drawing',
+              label:
+                  phased ? 'Fix phase ${_phase + 1} drawing' : 'Fix the drawing',
               placeholder: 'e.g. that line is a shadow, remove it…',
               onTap: _openDiagramFix),
-          if (_diagUndo.isNotEmpty)
+          if (cur.undo.isNotEmpty)
             Align(
               alignment: Alignment.centerLeft,
               child: TextButton(
@@ -1006,6 +1118,151 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
 
 // ------------------------------------------------------------------ parts
 
+/// "These photos are phases": each photo becomes its own picture, in order.
+class _PhasesSwitch extends StatelessWidget {
+  const _PhasesSwitch({required this.value, required this.onChanged});
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: value ? V3.greenTint : V3.card,
+        shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(color: value ? V3.green : V3.line, width: 1.5)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Row(children: [
+              const Icon(Icons.view_carousel_outlined,
+                  color: V3.green, size: 26),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('These photos are phases',
+                          style: V3.inter(16, weight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text(
+                          'Each photo gets its own picture, in order. Coaches swipe through them.',
+                          style: V3.inter(14, color: V3.muted, height: 1.35)),
+                    ]),
+              ),
+              Switch(
+                  key: const ValueKey('v3-phases-switch'),
+                  value: value,
+                  activeThumbColor: V3.bg,
+                  activeTrackColor: V3.green,
+                  onChanged: onChanged),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// The phase pictures on the review screen: swipe, with a "PHASE N" pill
+/// and dots.
+class _PhaseViewer extends StatefulWidget {
+  const _PhaseViewer(
+      {required this.phases, required this.index, required this.onChanged});
+  final List<GuImage?> phases;
+  final int index;
+  final ValueChanged<int> onChanged;
+
+  @override
+  State<_PhaseViewer> createState() => _PhaseViewerState();
+}
+
+class _PhaseViewerState extends State<_PhaseViewer> {
+  late final PageController _ctl = PageController(initialPage: widget.index);
+
+  @override
+  void dispose() {
+    _ctl.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) => _ctl.animateToPage(i,
+      duration: const Duration(milliseconds: 280), curve: Curves.easeOut);
+
+  @override
+  Widget build(BuildContext context) {
+    final n = widget.phases.length;
+    final i = widget.index;
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Row(children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+              color: V3.green, borderRadius: BorderRadius.circular(999)),
+          child: Text('PHASE ${i + 1}',
+              style: V3.inter(13, weight: FontWeight.w700, color: V3.bg)),
+        ),
+        const SizedBox(width: 10),
+        Text('${i + 1} of $n', style: V3.inter(15, color: V3.muted)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(i + 1 < n ? 'Swipe for the next' : '',
+              textAlign: TextAlign.right,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: V3.inter(14, color: V3.muted)),
+        ),
+      ]),
+      const SizedBox(height: 10),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(14),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Container(
+            color: V3.card,
+            child: PageView.builder(
+              key: const ValueKey('v3-phase-pages'),
+              controller: _ctl,
+              itemCount: n,
+              onPageChanged: widget.onChanged,
+              itemBuilder: (_, p) {
+                final img = widget.phases[p];
+                return img == null
+                    ? const Center(
+                        child: Icon(Icons.image_not_supported_outlined,
+                            color: V3.muted, size: 40))
+                    : Image.memory(img.bytes,
+                        key: ValueKey('v3-phase-diagram-$p'),
+                        fit: BoxFit.contain,
+                        gaplessPlayback: true);
+              },
+            ),
+          ),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        for (var d = 0; d < n; d++)
+          GestureDetector(
+            key: ValueKey('v3-phase-dot-$d'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _go(d),
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: d == i ? 22 : 8,
+                height: 8,
+                decoration: BoxDecoration(
+                    color: d == i ? V3.green : V3.line,
+                    borderRadius: BorderRadius.circular(4)),
+              ),
+            ),
+          ),
+      ]),
+    ]);
+  }
+}
+
 class _Label extends StatelessWidget {
   const _Label(this.text, {this.required = false, this.optional});
   final String text;
@@ -1024,7 +1281,8 @@ class _Label extends StatelessWidget {
 
 class _Field extends StatelessWidget {
   const _Field(
-      {required this.controller,
+      {super.key,
+      required this.controller,
       required this.hint,
       this.minLines = 1,
       this.rightPad = 14,
@@ -1291,7 +1549,10 @@ class _SheetRow extends StatelessWidget {
           child: Row(children: [
             Icon(icon, color: V3.green, size: 26),
             const SizedBox(width: 14),
-            Text(label, style: V3.inter(17, weight: FontWeight.w600)),
+            Flexible(
+                child: Text(label,
+                    overflow: TextOverflow.ellipsis,
+                    style: V3.inter(17, weight: FontWeight.w600))),
           ]),
         ),
       );

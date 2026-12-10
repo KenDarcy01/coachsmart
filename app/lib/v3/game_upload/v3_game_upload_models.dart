@@ -25,6 +25,20 @@ const kGuSkills = [
 /// Up to four photos per game (the web page's limit).
 const kGuMaxPhotos = 4;
 
+/// Two to four photos can be the phases of one drill (Ken 2026-12-10).
+const kGuMinPhases = 2;
+
+/// The photos can be phases: the photo tab with two or more photos.
+bool guCanPhase({required GuMedia tab, required int photos}) =>
+    tab == GuMedia.photo && photos >= kGuMinPhases;
+
+/// A phase picture's label: "Phase 2: Add defenders", or "Phase 2".
+String guPhaseLabel(int i, String title) {
+  final t = title.trim().replaceFirst(
+      RegExp(r'^phase\s*\d+\s*[:\-–]?\s*', caseSensitive: false), '');
+  return t.isEmpty ? 'Phase ${i + 1}' : 'Phase ${i + 1}: $t';
+}
+
 /// A description this long is enough for the AI to draw from.
 const kGuMinWords = 20;
 
@@ -153,7 +167,8 @@ class GuDraft {
       this.type,
       this.ages = const [],
       this.sport,
-      this.skills = const []});
+      this.skills = const [],
+      this.phaseTitles = const []});
 
   factory GuDraft.fromJson(Map m) {
     String s(String k) => m[k] is String ? m[k] as String : '';
@@ -172,12 +187,16 @@ class GuDraft {
         sport: m['suggested_sport'] is String
             ? m['suggested_sport'] as String
             : null,
-        skills: l('suggested_skills'));
+        skills: l('suggested_skills'),
+        phaseTitles: l('phase_titles'));
   }
 
   final String name, setup, howTo, variations, teaching;
   final String? type, sport;
   final List<String> ages, skills;
+
+  /// One short title per phase, when the photos were sent as phases.
+  final List<String> phaseTitles;
 }
 
 /// An edge-function failure, worded for the coach.
@@ -202,13 +221,15 @@ Map<String, dynamic> guUnwrapAi(Map r) {
 
 /// Fields and pictures to a draft (action split_voice).
 /// Soccer and rugby send their code so the AI writes in that sport's words.
+/// [phases] says the images are the phases of one drill, in order.
 Map<String, dynamic> guSplitVoiceBody(String description, List<GuImage> images,
-        {V3Sport sport = V3Sport.gaa}) =>
+        {V3Sport sport = V3Sport.gaa, int phases = 0}) =>
     {
       'action': 'split_voice',
       'voice_transcript': description,
       'game_code': sport.isGaa ? <String>[] : sport.gameCodes,
       'images': [for (final i in images) i.toJson()],
+      if (phases >= kGuMinPhases && phases == images.length) 'phases': phases,
     };
 
 /// Revise the draft from what the coach said.
@@ -257,7 +278,8 @@ Map<String, dynamic> guSaveBody(
         required String variations,
         required String teaching,
         required String video,
-        GuImage? image}) =>
+        GuImage? image,
+        List<({GuImage image, String label})> phases = const []}) =>
     {
       'action': 'save_game',
       'game_name': name.trim(),
@@ -272,6 +294,11 @@ Map<String, dynamic> guSaveBody(
       'image_base64': image?.base64,
       'image_mime_type': image?.mimeType,
       'game_video': video.trim().isEmpty ? null : video.trim(),
+      if (phases.length >= kGuMinPhases)
+        'phase_images': [
+          for (final p in phases.take(kGuMaxPhotos))
+            {...p.image.toJson(), 'label': p.label}
+        ],
     };
 
 /// A change asked for on an AI drawing.
