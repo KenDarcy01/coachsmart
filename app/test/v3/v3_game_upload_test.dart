@@ -563,8 +563,15 @@ void main() {
       // One drawing per photo, from the sharp copies; the text AI knows
       // they are phases.
       expect(svc.diagrams, hasLength(3));
-      for (final d in svc.diagrams) {
+      // Drawn after the text, each seeing the other two phases and the
+      // written-up drill.
+      expect(svc.ai.first['action'], 'split_voice');
+      for (final (i, d) in svc.diagrams.indexed) {
         expect(d['image_base64'], base64Encode(onePx));
+        expect(d['context_images'], hasLength(2));
+        expect(d['phase'], {'n': i + 1, 'of': 3});
+        expect(
+            d['drill_text'], contains('How to play:\nPass round the square'));
       }
       expect(svc.ai.first['phases'], 3);
       expect(svc.ai.first['images'], hasLength(3));
@@ -592,6 +599,9 @@ void main() {
       await settle(tester);
       expect(svc.diagrams, hasLength(4));
       expect(svc.diagrams.last['instruction'], 'move the cone');
+      // A fix sends the same photos, as phase 2.
+      expect(svc.diagrams.last['phase'], {'n': 2, 'of': 3});
+      expect(svc.diagrams.last['context_images'], hasLength(2));
       expect(find.text('Tidied: Moved it'), findsOneWidget);
       final list = find.byType(Scrollable).first;
       await tester.scrollUntilVisible(find.text('Undo last fix'), 100,
@@ -651,6 +661,10 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Create Draft'));
       await settle(tester);
       expect(svc.diagrams, hasLength(1));
+      expect(svc.diagrams.first['context_images'], hasLength(1));
+      expect(svc.diagrams.first.containsKey('phase'), isFalse);
+      expect(
+          svc.diagrams.first['drill_text'], startsWith('Name: Four corners'));
       expect(svc.ai.first.containsKey('phases'), isFalse);
       expect(svc.ai.first['images'], hasLength(2));
       expect(find.text('PHASE 1'), findsNothing);

@@ -28,11 +28,17 @@ enum _Stage { create, processing, review }
 
 /// A drawing the AI made, kept so "Fix the drawing" can send it back.
 class _Diag {
-  _Diag({required this.scene, this.img, this.notes = '', this.drawing});
+  _Diag(
+      {required this.scene,
+      this.img,
+      this.notes = '',
+      this.drawing,
+      this.context});
   Map<String, dynamic> scene;
   final GuImage? img;
   final String notes;
   final String? drawing;
+  final GuDrawContext? context;
 }
 
 /// A picture on the review screen: the one diagram, or one phase of a drill
@@ -365,7 +371,10 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   /// The page's standardiseDiagram: [img] is the picture (null when drawn
   /// from words), [fix] a change to an earlier drawing.
   Future<_Std> _standardise(GuImage? img,
-      {GuFix? fix, String notes = '', String? drawing}) async {
+      {GuFix? fix,
+      String notes = '',
+      String? drawing,
+      GuDrawContext? drawCtx}) async {
     final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
     try {
       final a = GuDiagramAnswer.fromJson(await _svc.diagram(guDiagramBody(
@@ -373,7 +382,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           fix: fix,
           notes: notes,
           drawing: drawing,
-          sport: _sport)));
+          sport: _sport,
+          context: drawCtx)));
       if (!a.ok) return _Std(error: a.error);
       var png = await _draw(a, img, dpr);
       var scene = a.scene;
@@ -415,7 +425,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
             scene: d.scene,
             instruction: text,
             notes: d.notes,
-            drawing: d.drawing));
+            drawing: d.drawing),
+        drawCtx: d.context);
     if (!mounted) return false;
     if (r.error != null || r.scene == null || r.image == null) {
       _say('Could not redraw it — please try again', error: true);
@@ -506,26 +517,52 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
             sport: _sport, phases: phased ? photos.length : 0))
         .then((r) {
       ai = guUnwrapAi(r);
-      if (mounted) {
+      if (mounted && fromWords) {
         _status('Creating your draft…',
-            std == null
-                ? (phased ? 'Drawing each phase…' : 'Standardising diagram…')
-                : 'Almost done…');
+            std == null ? 'Standardising diagram…' : 'Almost done…');
       }
     }).catchError((Object e) {
       aiErr = e;
     });
+    // From a photo or sketch the text comes first, so the drawing AI knows
+    // the drill: who the players are and what each line means (Ken
+    // 2026-12-10). It also sees the upload's other photos.
+    var drillText = '';
+    if (!fromWords) {
+      await aiF;
+      if (!mounted) return;
+      if (aiErr != null || ai == null) {
+        _wake(false);
+        _toStage(_Stage.create);
+        _say('Error: ${aiErr ?? 'AI failed'}', error: true);
+        return;
+      }
+      drillText = guDrillText(GuDraft.fromJson(ai!));
+      _status('Creating your draft…',
+          phased ? 'Drawing each phase…' : 'Standardising diagram…');
+    }
+    GuDrawContext ctxFor(int i) => GuDrawContext(
+        others: _tab == GuMedia.photo
+            ? [
+                for (var j = 0; j < photos.length; j++)
+                  if (j != i) photos[j].form
+              ]
+            : const [],
+        phase: phased ? (n: i + 1, of: photos.length) : null,
+        drillText: drillText);
     // A drill with phases: one drawing per photo, all at once.
     final stdF = phased
         ? Future.wait([
-            for (final p in photos) _standardise(p.hires, notes: words)
+            for (final (i, p) in photos.indexed)
+              _standardise(p.hires, notes: words, drawCtx: ctxFor(i))
           ]).then((r) {
             stds = r;
             return r.first;
           })
         : fromWords
             ? _standardise(null, drawing: words)
-            : _standardise(diagramImg ?? source, notes: words);
+            : _standardise(diagramImg ?? source,
+                notes: words, drawCtx: ctxFor(0));
     final drawnF = stdF.then((r) {
       std = r;
       if (mounted) {
@@ -559,7 +596,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                     : _Diag(
                         scene: all[i].scene!,
                         img: photos[i].hires,
-                        notes: words),
+                        notes: words,
+                        context: ctxFor(i)),
                 title: title(i))
           else
             _Phase(image: photos[i].form, title: title(i))
@@ -575,7 +613,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                     : _Diag(
                         scene: s.scene!,
                         img: diagramImg ?? source,
-                        notes: words))
+                        notes: words,
+                        context: ctxFor(0)))
                 : null)
       ]);
     }

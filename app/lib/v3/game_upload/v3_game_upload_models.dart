@@ -301,6 +301,33 @@ Map<String, dynamic> guSaveBody(
         ],
     };
 
+/// What else the drawing AI is shown (Ken 2026-12-10): the upload's other
+/// photos (for a drill with phases, the other phases and which one this is)
+/// and the drill as the text AI wrote it up, so every photo is read alike.
+class GuDrawContext {
+  const GuDrawContext({this.others = const [], this.phase, this.drillText = ''});
+  final List<GuImage> others;
+
+  /// This photo is phase n of [of].
+  final ({int n, int of})? phase;
+  final String drillText;
+
+  Map<String, dynamic> toJson() => {
+        if (others.isNotEmpty)
+          'context_images': [for (final o in others.take(3)) o.toJson()],
+        if (phase != null && others.length == phase!.of - 1)
+          'phase': {'n': phase!.n, 'of': phase!.of},
+        if (drillText.trim().isNotEmpty) 'drill_text': drillText.trim(),
+      };
+}
+
+/// The draft's text for the drawing AI: name, setup and how to play.
+String guDrillText(GuDraft d) => [
+      if (d.name.trim().isNotEmpty) 'Name: ${d.name.trim()}',
+      if (d.setup.trim().isNotEmpty) 'Setup:\n${d.setup.trim()}',
+      if (d.howTo.trim().isNotEmpty) 'How to play:\n${d.howTo.trim()}',
+    ].join('\n\n');
+
 /// A change asked for on an AI drawing.
 class GuFix {
   const GuFix(
@@ -321,7 +348,8 @@ Map<String, dynamic> guDiagramBody(
     GuFix? fix,
     String notes = '',
     String? drawing,
-    V3Sport sport = V3Sport.gaa}) {
+    V3Sport sport = V3Sport.gaa,
+    GuDrawContext? context}) {
   final words = (fix?.drawing?.isNotEmpty == true ? fix!.drawing : null) ??
       (drawing?.isNotEmpty == true ? drawing : null) ??
       '';
@@ -336,6 +364,7 @@ Map<String, dynamic> guDiagramBody(
       'notes': fix.notes,
     } else
       'notes': notes,
+    if (image != null && context != null) ...context.toJson(),
   };
 }
 
