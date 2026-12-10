@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Training Diary · Clontarf GAA</title>
+<meta name="description" content="Clontarf GAA training diary: your gym, speed and running for today.">
+<meta property="og:title" content="Training Diary · Clontarf GAA">
+<meta property="og:description" content="Your plan for today. Sign in with CoachSmart.">
+<meta property="og:image" content="https://coachsmart.app/clontarf-gaa/images/clontarf-crest.png">
+<meta property="og:type" content="website">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1B3A6B">
+<link rel="icon" href="../images/clontarf-crest.png">
+<link rel="apple-touch-icon" href="../images/clontarf-crest.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="diary.css?v=20261210a">
+</head>
+<body>
+<header class="hero">
+  <div class="hero-in">
+    <img src="../images/clontarf-crest.png" alt="Clontarf GAA crest">
+    <div class="ht">
+      <div class="club" id="club">Clontarf GAA</div>
+      <h1 id="prog">Training Diary</h1>
+      <div class="codes"><span id="phase"></span></div>
+    </div>
+    <div class="side"><button id="who" class="who" hidden>Account</button><button id="switch" class="who" hidden>Team ▾</button><div class="count"><b id="count"></b><span id="count-label"></span></div></div>
+  </div>
+</header>
+
+<nav class="strip" aria-label="Choose a day">
+  <div class="strip-in">
+    <div class="sh">
+      <button id="prev" aria-label="Previous week">‹</button>
+      <span id="week-label"></span>
+      <button id="next" aria-label="Next week">›</button>
+      <button id="today">Today</button>
+    </div>
+    <div id="days" class="days"></div>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div id="day"></div>
+  <section class="card plan-only">
+    <h2>This week</h2>
+    <div id="week" class="weeklist"></div>
+  </section>
+  <section class="card key plan-only">
+    <span class="k-snc">◆ Gym</span><span class="k-match">⚡ Speed</span><span class="k-run">➜ Run</span><span class="k-rest">☾ Off</span><span class="k-home">✚ Extra</span><span class="k-event">● Event</span>
+  </section>
+  <p class="foot"><span id="by"></span>Ticks and numbers are saved to your CoachSmart account.<br>Injury or rehab: follow your agreed plan and contact your coach or the physio.</p>
+</main>
+
+<script src="account.js?v=20261210a"></script>
+<script src="diary.js?v=20261210a"></script>
+</body>
+</html>

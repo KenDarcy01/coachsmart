@@ -1,14 +1,27 @@
-// Clontarf Senior Football · off-season diary: works out each day from the
-// plan the coaches published from their Google Sheet (or plan.js until the
-// first publish), then draws it. Ticks and numbers are saved to the
-// player's account (account.js). Layout follows the Féile 2027 kids diary.
+// Clontarf club training diary: works out each day from the plan published
+// for the player's team from the club sheet, adds the team's CoachSmart
+// events, then draws it. Ticks and numbers are saved to the player's account
+// per team (account.js). Layout follows the Féile 2027 kids diary.
 (function () {
-  let P = window.PLAN;
+  let P = null;
+  // "Clontarf Senior Footballers" under "Clontarf GAA" reads as "Senior Footballers".
+  const teamName = t => String(t.team_name || '').replace(/^clontarf\s+/i, '');
   const { ticked, toggle, value, setValue, saved } = window.ACCOUNT;
+
+  // A CoachSmart event as a timeline item: information only, no tick box.
+  function csEvent(e) {
+    const what = e.title || e.type || 'Event';
+    return {
+      kind: 'event', id: 'cs:' + e.event_id, t: e.start || 'Any time', type: e.type,
+      title: (e.cancelled ? 'Cancelled: ' : '') + what,
+      where: e.location || '',
+      detail: [e.type && e.type !== what ? e.type : '', e.opposition ? 'v ' + e.opposition : '', e.meet ? 'Meet ' + e.meet : '', e.squad || ''].filter(Boolean).join(' · ')
+    };
+  }
 
   // The published sheet plan, in the shape the rest of this file uses.
   // A player's own rows for a day replace the team's slots for that day.
-  function fromSheet(pub) {
+  function fromSheet(pub, events) {
     const blocks = pub.blocks.slice().sort((a, b) => a.from.localeCompare(b.from));
     const own = pub.own || {};
     // The diary runs from the first block to the last block, or further if an
@@ -20,17 +33,22 @@
     const slot = x => {
       if (x.kind === 'rest' || !x.code) return { t: x.t, kind: 'rest', title: x.title || 'Off', detail: x.detail || '' };
       const s = pub.sessions[x.code];
-      return s ? { t: x.t, kind: s.kind, s } : null;
+      return s ? { t: x.t, kind: s.kind, s, note: x.note || '' } : null;
     };
+    const cs = {};
+    (events || []).filter(e => e.day >= first && e.day <= last).forEach(e => (cs[e.day] = cs[e.day] || []).push(csEvent(e)));
     return {
-      FORM: pub.form || window.PLAN.FORM,
+      PROGRAMME: pub.programme || 'Training Diary',
+      PLAN_BY: pub.plan_by || '',
+      BODYWEIGHT: !!pub.bodyweight,
+      FORM: pub.form || '',
       WEIGHTS: pub.weights || '',
       BLOCKS: blocks,
       VIEW_START: first,
       VIEW_END: last,
       slots: d => ((own[d] && own[d].slots) || pub.days[d] || []).map(slot).filter(Boolean),
-      // Events and activities from the sheet: the squad's, then this player's own.
-      extras: d => [...((pub.extras || {})[d] || []), ...((own[d] && own[d].extras) || [])],
+      // CoachSmart events, then the sheet's events and activities: the squad's, then this player's own.
+      extras: d => [...(cs[d] || []), ...((pub.extras || {})[d] || []), ...((own[d] && own[d].extras) || [])],
       notes: d => [...((pub.notes || {})[d] || []), ...((own[d] && own[d].notes) || [])]
     };
   }
@@ -64,7 +82,7 @@
     const wk = b ? weekOf(d, b) : null;
     const plan = b ? (P.slots ? P.slots(d) : P.day(dow(d), wk)) : [];
     const items = [
-      ...plan.map((x, i) => ({ ...x, id: 'i:' + i, title: x.s ? x.s.name : x.title, detail: x.s ? x.s.sub : x.detail })),
+      ...plan.map((x, i) => ({ ...x, id: 'i:' + i, title: x.s ? x.s.name : x.title, detail: x.s ? (x.note || x.s.sub) : x.detail })),
       ...(P.extras ? P.extras(d) : []).map(x => ({ ...x, id: x.id || 'e:' + x.title }))
     ];
     return { d, b, wk, items };
@@ -79,10 +97,17 @@
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   // Always open on today. (An old ?d= in a saved link or home-screen icon is ignored.)
-  let current = clamp(todayIso());
+  let current = todayIso();
   const openSessions = new Set();
 
+  const logsBodyweight = b => !!b && (b.bodyweight || P.BODYWEIGHT);
+
   function hero() {
+    const team = window.ACCOUNT.team();
+    $('#club').textContent = 'Clontarf GAA · ' + teamName(team);
+    $('#prog').textContent = P.PROGRAMME;
+    document.title = `${P.PROGRAMME} · ${teamName(team)}`;
+    $('#by').textContent = P.PLAN_BY ? `Plan by ${P.PLAN_BY}. ` : '';
     const today = todayIso(), b = blockOf(today);
     if (b) {
       $('#count').textContent = weekOf(today, b);
@@ -147,9 +172,10 @@
     }
     const bw = value(mon, 'bodyweight');
     const row = (l, v) => `<li><span>${l}</span><b>${v ? esc(v) : '<i>not logged</i>'}</b></li>`;
+    const coach = P.PLAN_BY ? P.PLAN_BY.split(',')[0].split(' ')[0] : 'your coach';
     return `<section class="card ci"><h2>Sunday check-in · Week ${plan.wk}</h2>
-      <p>Count only sessions you fully completed. If one was partly done, tell David what changed.</p>
-      <ul class="sum">${row('Sessions done', `${done} of ${total}`)}${row('Monday bodyweight', bw && bw + ' kg')}${lifts.map(l => row(esc(l.n), best[l.id])).join('')}</ul>
+      <p>Count only sessions you fully completed. If one was partly done, tell ${esc(coach)} what changed.</p>
+      <ul class="sum">${row('Sessions done', `${done} of ${total}`)}${logsBodyweight(plan.b) ? row('Monday bodyweight', bw && bw + ' kg') : ''}${lifts.map(l => row(esc(l.n), best[l.id])).join('')}</ul>
       ${P.FORM ? `<a class="gbtn" href="${esc(P.FORM)}" target="_blank" rel="noopener">Log your week</a>` : ''}</section>`;
   }
 
@@ -178,7 +204,7 @@
     }).join('');
 
     const t = dayTicks(plan);
-    const log = [plan.b && dow(d) === 1 ? numField(d, 'bodyweight', 'Morning bodyweight (kg)', 'After the toilet, before breakfast, same scales') : '', tracked].join('');
+    const log = [logsBodyweight(plan.b) && dow(d) === 1 ? numField(d, 'bodyweight', 'Morning bodyweight (kg)', 'After the toilet, before breakfast, same scales') : '', tracked].join('');
     $('#day').innerHTML = `
       <div class="page">
         <div class="ph">
@@ -193,7 +219,7 @@
       ${notes.length ? `<section class="card note"><h2>From your coach</h2>${notes.map(n => `<p class="bn">${esc(n)}</p>`).join('')}</section>` : ''}
       ${log ? `<section class="card"><h2>Log it</h2>${log}</section>` : ''}
       ${P.WEIGHTS && plan.items.some(x => x.kind === 'gym') ? `<section class="card"><h2>Weights</h2><p class="bn">${esc(P.WEIGHTS)}</p></section>` : ''}
-      ${dow(d) === 7 && plan.b ? checkIn(plan) : ''}`;
+      ${dow(d) === 7 && plan.b && (P.FORM || logsBodyweight(plan.b)) ? checkIn(plan) : ''}`;
   }
 
   function weekView() {
@@ -221,10 +247,10 @@
     shownDay = todayIso(); render();
   };
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) hiddenAt = Date.now(); else window.ACCOUNT.ready.then(backToToday);
+    if (document.hidden) hiddenAt = Date.now(); else window.ACCOUNT.ready.then(() => P && backToToday());
   });
   window.addEventListener('pagehide', () => { hiddenAt = Date.now(); });
-  window.addEventListener('pageshow', e => { if (e.persisted) window.ACCOUNT.ready.then(backToToday); });
+  window.addEventListener('pageshow', e => { if (e.persisted) window.ACCOUNT.ready.then(() => P && backToToday()); });
 
   document.addEventListener('click', e => {
     const day = e.target.closest('[data-d]');
@@ -263,14 +289,29 @@
   let x0 = null;
   document.addEventListener('touchstart', e => { if (e.target.closest('.page')) x0 = e.touches[0].clientX; }, { passive: true });
   document.addEventListener('touchend', e => {
-    if (x0 === null) return;
+    if (x0 === null || !P) return;
     const dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) > 70) { current = clamp(add(current, dx < 0 ? 1 : -1)); render(); }
   }, { passive: true });
 
+  // The team has the diary but nothing published yet: say so, and show what's
+  // coming up in CoachSmart.
+  function noPlan() {
+    const team = window.ACCOUNT.team(), evs = window.ACCOUNT.events();
+    $('#club').textContent = 'Clontarf GAA · ' + teamName(team);
+    $('#prog').textContent = 'Training Diary';
+    document.body.classList.add('noplan');
+    const list = evs.slice(0, 8).map(e => { const x = csEvent(e); return `<li class="row k-event"><div class="tm">${esc(x.t)}<small>${esc(short(e.day))}</small></div>
+      <div class="ev"><div class="ic">●</div><div class="tx"><div class="tt">${esc(x.title)}</div>${[x.where, x.detail].filter(Boolean).length ? `<div class="td">${esc([x.where, x.detail].filter(Boolean).join(' · '))}</div>` : ''}</div></div></li>`; }).join('');
+    $('#day').innerHTML = `<div class="page empty"><div class="pd">No plan yet</div>
+      <p class="pm">Your coaches haven't published a plan for ${esc(teamName(team))} yet. Check back soon.</p></div>
+      ${list ? `<section class="card"><h2>Coming up</h2><ol class="timeline">${list}</ol></section>` : ''}`;
+  }
+
   window.ACCOUNT.ready.then(() => {
     const pub = window.ACCOUNT.published();
-    if (pub) { try { P = fromSheet(pub); } catch (e) { console.warn('Published plan unreadable, using plan.js', e); } }
+    if (pub) { try { P = fromSheet(pub, window.ACCOUNT.events()); } catch (e) { console.warn('Published plan unreadable', e); } }
+    if (!P) { noPlan(); return; }
     current = clamp(todayIso());
     render();
   });
