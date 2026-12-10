@@ -22,9 +22,18 @@ class V3CrestImage extends StatelessWidget {
     return SizedBox(
       width: size,
       height: size,
-      child: u.isEmpty ? empty : _outlined(u, empty),
+      // Crests saved with the white edge already in the image (club-N-e.png,
+      // Ken 2026-12-10) are drawn as they are, so the edge isn't doubled.
+      child: u.isEmpty
+          ? empty
+          : _hasOwnEdge(u)
+              ? _img(u, empty)
+              : _outlined(u, empty),
     );
   }
+
+  static final _ownEdge = RegExp(r'-e\.png(\?|$)');
+  static bool _hasOwnEdge(String u) => _ownEdge.hasMatch(u);
 
   // Ken 2026-11-28: white edge that follows the crest's own shape,
   // thin: about 3% of its size, 1.5px at most (Ken 2026-11-29: too thick).
