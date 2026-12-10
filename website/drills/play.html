@@ -115,6 +115,8 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
       last = now; requestAnimationFrame(loop);
     };
     setPhase(phase);
+    // Hook for recording a clip frame by frame (Share video later).
+    window.drillApi = { show, setPhase, phases: E.phases.map((p) => p.n), duration: () => d.duration, stop: () => setPlay(false) };
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlay(false); show(d.duration - 0.3); }
     requestAnimationFrame(loop);
   };
