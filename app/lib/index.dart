@@ -42,6 +42,7 @@ export '/v3/score_keeper/v3_score_keeper_page.dart' show V3ScoreKeeperPage;
 export '/v3/session_plan/v3_session_plan_page.dart' show V3SessionPlanPage;
 export '/v3/coaching/v3_coaching.dart';
 export '/v3/game_upload/v3_game_upload_page.dart' show V3GameUploadPage;
+export '/v3/games/v3_shared_game_page.dart' show V3SharedGamePage;
 export '/v3/join_team/v3_join_team_page.dart' show V3JoinTeamPage;
 export '/v3/create_team/v3_create_team_page.dart' show V3CreateTeamPage;
 export '/v3/onboarding/v3_onboarding_page.dart' show V3OnboardingPage;
