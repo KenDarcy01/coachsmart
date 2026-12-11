@@ -71,24 +71,30 @@
     steps: [...steps.slice(0, 3), 'Player 3 kicks a point with the shadow defender closing', steps[4]],
     notes: [[0.3, 'Same as Phase 1, off the right'], [2.4, "Take the pop pass at full pace, don't stop"], [3.3, 'Follow your pass to the top queue'],
       [3.9, 'Arc tight round the wing cone, keep moving'], [5.0, 'Shadow defender closes, no tackle'], [5.9, 'Stay composed, over the bar'], [6.5, 'Point!'], [6.7, 'Next player in the queue goes']] };
-  // Phase 4: the defender comes out live; Player 3 steps inside him and goes for goal.
-  CONF[4] = { ...BASE, shot: 'Shot for goal', goalShot: true, score: 7.15, pickup: 8.3, flashText: 'Goal!', dur: 11.2,
-    players: { ...BASE.players, D: [D0[0], D0[1], 'D'] },
-    moves: [...BASE.moves, ['D', 5.0, 5.95, 255, 560], ['D', 6.1, 6.7, 290, 600], ['D', 8.2, 9.1, D0[0], D0[1]]],
+  // Phase 4 (Ken 2026-12-11): the defender comes out live and there is a goalkeeper. Player 3
+  // dummies to their right (screen left, running down the pitch), breaks to their left past the
+  // defender and picks the corner away from the keeper.
+  CONF[4] = { ...BASE, shot: 'Shot for goal', goalTarget: { x: 338, y: 656 }, score: 7.5, pickup: 8.8, flashText: 'Goal!', dur: 11.8,
+    players: { ...BASE.players, D: [D0[0], D0[1], 'D'], K: [367, 640, 'GK'] },
+    moves: [...BASE.moves, ['D', 5.0, 5.9, 285, 535], ['D', 6.25, 6.6, 228, 565], ['D', 6.75, 7.35, 290, 575], ['D', 7.8, 8.7, D0[0], D0[1]],
+      ['K', 7.1, 7.4, 402, 645], ['K', 9.3, 9.7, 367, 640]],
     runs: [BASE.runs[0],
-      ['P3', 4.2, 6.9, [[332, 182], [290, 222], [255, 270], [228, 325], [216, 380], [220, 430], [238, 470], [262, 500], [285, 515], [310, 530], [333, 548], [350, 562]]],
-      ['P3', 7.5, 10.2, [[350, 562], [365, 630], [370, 700], [365, 820], [390, 900], [449, 888]]]],
-    passes: [...BASE.passes.slice(0, 5), ['P3', 'GOAL', 6.75, 7.1, 'Shot']],
-    stepStart: [0.3, 3.3, 3.9, 6.0, 7.5],
-    steps: [...steps.slice(0, 3), 'Player 3 steps past the defender and goes for goal', steps[4]],
+      ['P3', 4.2, 6.2, [[332, 182], [290, 222], [255, 270], [228, 325], [216, 380], [220, 430], [240, 455], [270, 470]]],
+      ['P3', 6.2, 6.55, [[270, 470], [242, 500]]],
+      ['P3', 6.55, 7.2, [[242, 500], [285, 505], [320, 512], [345, 522]]],
+      ['P3', 8.0, 10.7, [[345, 522], [325, 600], [338, 656], [350, 720], [365, 820], [390, 900], [449, 888]]]],
+    passes: [...BASE.passes.slice(0, 5), ['P3', 'GOAL', 7.15, 7.45, 'Shot']],
+    stepStart: [0.3, 3.3, 3.9, 6.15, 8.0],
+    steps: [...steps.slice(0, 3), 'Player 3 dummies right, goes left past the defender and shoots for goal', steps[4]],
     notes: [[0.3, 'Same as Phase 1, off the right'], [2.4, "Take the pop pass at full pace, don't stop"], [3.3, 'Follow your pass to the top queue'],
-      [3.9, 'Arc tight round the wing cone, keep moving'], [5.0, 'Defender comes out live'], [6.0, 'Commit him, step inside, go for goal'], [7.2, 'Goal!'], [7.5, 'Next player in the queue goes']] };
+      [3.9, 'Arc tight round the wing cone, keep moving'], [5.0, 'Defender comes out live'], [6.15, 'Drop the shoulder: dummy right'], [6.55, 'Go left, past the defender'],
+      [7.0, 'Pick the corner away from the keeper'], [7.5, 'Goal!'], [8.0, 'Next player in the queue goes']] };
 
   function build(svg, B, phase) {
   const C = CONF[phase] || CONF[1], STEPS = C.steps || steps, STEPSTART = C.stepStart || stepStart,
     SCORE = C.score || 6.5, DUR = C.dur || 10.6, PICKUP = C.pickup || 8.0, GOAL = C.goal, players = C.players, cones = C.cones, passes = C.passes, notes = C.notes;
   const posAt = (id, t) => {
-    if (id === 'GOAL') return C.goalShot ? { x: GOAL.x - 8, y: GOAL.y + 4 } : { x: GOAL.x, y: GOAL.y + 60 };
+    if (id === 'GOAL') return C.goalTarget || { x: GOAL.x, y: GOAL.y + 60 };
     let p = { x: players[id][0], y: players[id][1] };
     for (const [w, t0, t1, x, y] of C.moves) if (w === id && t >= t0) p = lerp(p, { x, y }, ease(c01((t - t0) / (t1 - t0))));
     for (const [w, t0, t1, pts] of C.runs) if (w === id && t >= t0) p = along(pts, flow(c01((t - t0) / (t1 - t0))));
@@ -131,8 +137,8 @@
   for (const id in players) {
     const g = el('g', {}, people);
     el('ellipse', { cx: 3, cy: 7, rx: 27, ry: 27, fill: '#000', opacity: .22 }, g);
-    el('circle', { r: 27, fill: id === 'D' ? '#14181b' : B.accent, stroke: id === 'D' ? '#FFD400' : '#fff', 'stroke-width': 4.5 }, g);
-    const nt = el('text', { y: 9, 'text-anchor': 'middle', 'font-size': 25, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
+    el('circle', { r: 27, fill: id === 'D' ? '#14181b' : id === 'K' ? '#FFD400' : B.accent, stroke: id === 'D' ? '#FFD400' : id === 'K' ? '#14181b' : '#fff', 'stroke-width': 4.5 }, g);
+    const nt = el('text', { y: id === 'K' ? 7 : 9, 'text-anchor': 'middle', 'font-size': id === 'K' ? 19 : 25, 'font-weight': 700, fill: id === 'K' ? '#14181b' : '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
     nt.textContent = players[id][2];
     tok[id] = g;
   }
@@ -158,7 +164,7 @@
       if (t < t0) { e.setAttribute('opacity', 0); return; }
       const A = off(posAt(a, t0)), Z = z === 'GOAL' ? posAt('GOAL') : off(posAt(z, t1)), u = c01((t - t0) / (t1 - t0)), at = lerp(A, Z, ease(u));
       b = u < 1 ? at : (z === 'GOAL' ? Z : off(posAt(z, t)));
-      if (z === 'GOAL' && u < 1 && !C.goalShot) bs = 1 + 0.7 * Math.sin(Math.PI * u);
+      if (z === 'GOAL' && u < 1 && !C.goalTarget) bs = 1 + 0.7 * Math.sin(Math.PI * u);
       if (t <= t1 + 0.4) kind = k === 'Shot' ? { k: C.shot, x: Z.x + (players.P6[0] > GOAL.x ? -150 : 150), y: Z.y + 50 } : { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
       e.setAttribute('d', `M${A.x},${A.y} L${at.x},${at.y}`);
       e.setAttribute('opacity', c01(1 - (t - t1 - 0.9) / 0.5));
