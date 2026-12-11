@@ -301,3 +301,7 @@ body.has-install-bar:has(#install-bar.mini) { padding-bottom: calc(44px + env(sa
 .is-app .strip { top: env(safe-area-inset-top); }
 .is-app #gate { padding-top: calc(32px + env(safe-area-inset-top)); }
 .is-app body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--navy); z-index: 55; }
+
+/* No visible scroll bars (Ken, 11 Dec): the page and panels still scroll */
+html, body, #gate, .ih-in, .days { scrollbar-width: none; -ms-overflow-style: none; }
+html::-webkit-scrollbar, body::-webkit-scrollbar, #gate::-webkit-scrollbar, .ih-in::-webkit-scrollbar, .days::-webkit-scrollbar { display: none; width: 0; height: 0; }
