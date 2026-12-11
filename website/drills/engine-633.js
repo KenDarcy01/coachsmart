@@ -138,24 +138,9 @@
     };
 
     if (opt.still) {
-      // The game's picture: red start positions, white marking just off them, the pattern drawn once each way.
+      // The game's picture: red start positions, white marking just off them. No arrows (Ken 2026-12-11): the animation shows the movement.
       const SW = { W1: [165, 655], W2: [318, 845], W3: [628, 645], W4: [150, 385], W5: [330, 205], W6: [630, 392] };
       for (const id in tok) { const q = SW[id] || posAt(id, 0); tok[id].setAttribute('transform', `translate(${q.x || q[0]},${q.y || q[1]})`); }
-      const P = (id) => posAt(id, 0), E3 = { x: 571, y: 846 }, E6 = { x: 586, y: 172 };
-      const draw = (A, Z, k, bow, z) => {
-        const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy);
-        const A2 = { x: A.x + dx / L * 34, y: A.y + dy / L * 34 }, Z2 = { x: Z.x - dx / L * (z || 40), y: Z.y - dy / L * (z || 40) };
-        if (k === 'Point') {
-          const mx = (A2.x + Z2.x) / 2 - (dy / L) * bow, my = (A2.y + Z2.y) / 2 + (dx / L) * bow;
-          el('path', { d: `M${A2.x},${A2.y} Q${mx},${my} ${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': 6, 'marker-end': 'url(#h)' }, trails);
-        } else if (k === 'Run') el('path', { d: `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#fff', 'stroke-width': 4.5, 'marker-end': 'url(#hw)' }, trails);
-        else el('path', { d: `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': 5, 'stroke-dasharray': '16 11', 'marker-end': 'url(#h)' }, trails);
-      };
-      for (const q of [E3, E6]) el('circle', { cx: q.x, cy: q.y, r: 23, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
-      const C3 = { x: 548, y: 728 }, C6 = { x: 578, y: 292 };
-      draw(P('R1'), P('R2'), 'Hand pass'); draw(P('R2'), C3, 'Hand pass', 0, 30); draw(C3, E3, 'Run', 0, 26); draw(E3, P('R4'), 'Point', 60);
-      draw(P('R4'), P('R5'), 'Hand pass'); draw(P('R5'), C6, 'Hand pass', 0, 30); draw(C6, E6, 'Run', 0, 26); draw(E6, P('R1'), 'Point', 60);
-      for (const [id, q] of [['R3', C3], ['R6', C6]]) tok[id].setAttribute('transform', `translate(${q.x},${q.y})`);
       el('circle', { cx: posAt('R1', 0).x + 20, cy: posAt('R1', 0).y - 18, r: 13, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 }, ballG);
       return {};
     }
