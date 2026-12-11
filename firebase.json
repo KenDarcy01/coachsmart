@@ -6,6 +6,7 @@
       "ignore": ["firebase.json", "**/.*"],
       "rewrites": [
         { "source": "/lotto/**", "destination": "/lotto/index.html" },
+        { "source": "/.well-known/apple-app-site-association", "destination": "/well-known/apple-app-site-association.json" },
         { "source": "/g/**", "destination": "/g/index.html" }
       ],
       "headers": [

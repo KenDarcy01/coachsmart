@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["NT54Q34W7S.my.coachsmartV2"],
+        "components": [{ "/": "/g/*", "comment": "Shared game links open in the CoachSmart app" }]
+      }
+    ]
+  }
+}
