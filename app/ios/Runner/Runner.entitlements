@@ -10,6 +10,7 @@
     <key>com.apple.developer.associated-domains</key>
     <array>
       <string>applinks:coachsmart-deeplinks.netlify.app</string>
+      <string>applinks:coachsmart.app</string>
     </array>
     <!-- End of Associated Domains -->
   </dict>

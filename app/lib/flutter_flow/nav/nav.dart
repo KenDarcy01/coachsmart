@@ -477,6 +477,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => V3SharedGamePage(
                   gameId: params.getParam('id', ParamType.int) ?? 0),
             ),
+            // The phone app catching coachsmart.app/g/<id> (universal / app
+            // links) opens the same page.
+            FFRoute(
+              name: '${V3SharedGamePage.routeName}Path',
+              path: '${V3SharedGamePage.routePath}/:id',
+              requireAuth: true,
+              builder: (context, params) => V3SharedGamePage(
+                  gameId: params.getParam('id', ParamType.int) ?? 0),
+            ),
             FFRoute(
               name: 'ResourcesAdd',
               path: 'resourcesAdd',
