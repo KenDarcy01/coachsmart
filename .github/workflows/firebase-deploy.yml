@@ -9,6 +9,9 @@ on:
       - 'webviews/**'
       - 'clontarf-gaa/**'
   workflow_dispatch:
+  # Nightly, so new games get their shared-link preview pages (website/g/<id>).
+  schedule:
+    - cron: '30 3 * * *'
 
 jobs:
   deploy:
@@ -21,6 +24,9 @@ jobs:
 
       - name: Copy clontarf-gaa into main website
         run: rm -rf website/clontarf-gaa && cp -r clontarf-gaa website/clontarf-gaa
+
+      - name: Build shared game link pages
+        run: node scripts/build-game-previews.mjs
 
       - name: Deploy main website
         uses: FirebaseExtended/action-hosting-deploy@v0

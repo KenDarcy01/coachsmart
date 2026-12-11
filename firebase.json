@@ -5,7 +5,8 @@
       "public": "website",
       "ignore": ["firebase.json", "**/.*"],
       "rewrites": [
-        { "source": "/lotto/**", "destination": "/lotto/index.html" }
+        { "source": "/lotto/**", "destination": "/lotto/index.html" },
+        { "source": "/g/**", "destination": "/g/index.html" }
       ],
       "headers": [
         {

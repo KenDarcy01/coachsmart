@@ -421,6 +421,10 @@ verify_jwt = false
 [functions.team-diary]
 verify_jwt = false
 
+# Shared game links (coachsmart.app/g/<id>): public games only, club games give just the club
+[functions.game-share]
+verify_jwt = false
+
 # Calendar feed: phones fetch it with a private token, no login
 [functions.calendar-feed]
 verify_jwt = false
