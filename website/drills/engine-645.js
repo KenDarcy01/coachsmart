@@ -6,30 +6,35 @@
   // Player 2 out on the right wing, Player 3 queue at the top, Player 4 out on the left wing,
   // H-posts in the middle. Phase 2 is the mirror image: clockwise, working off the left side.
   // Ken 2026-12-11: receivers never stop to take a pass, so each run is one continuous path.
+  const T = { pop1: 2.85, hp3: 3.35, pop2: 5.55, shot: 6.05 };
   const BASE = {
     goal: { x: 367, y: 664 },
     players: { P1: [449, 706, 1], P6: [449, 766, 6], P7: [449, 826, 7], P8: [449, 886, 8],
       P2: [652, 380, 2], P3: [332, 182, 3], P5: [332, 132, 5], P4: [100, 372, 4] },
     cones: [[704, 380], [332, 84], [48, 372]],
     // Straight steps: [player, t0, t1, x, y]
-    moves: [['P6', 1.4, 2.0, 449, 706], ['P7', 1.6, 2.2, 449, 766], ['P8', 1.8, 2.4, 449, 826], ['P5', 3.55, 4.0, 332, 182]],
+    moves: [['P6', 1.4, 2.0, 449, 706], ['P7', 1.6, 2.2, 449, 766], ['P8', 1.8, 2.4, 449, 826], ['P5', 4.25, 4.6, 332, 182]],
     // Runs: [player, t0, t1, [points]] at one flowing pace (eased only at the very start and end)
     runs: [
-      ['P1', 0.8, 4.3, [[449, 706], [449, 520], [446, 420], [432, 340], [400, 262], [366, 196], [338, 140], [332, 132]]],
-      ['P3', 3.45, 5.5, [[332, 182], [318, 250], [300, 320], [290, 390], [292, 450], [300, 490]]],
-      ['P3', 5.9, 8.4, [[300, 490], [395, 630], [590, 720], [590, 890], [449, 886]]],
+      // Player 1 arcs out tight past Player 2 on the right wing, takes the pop pass on the
+      // turn, hand passes to Player 3 and curves on up to the back of the top queue.
+      ['P1', 0.8, 4.8, [[449, 706], [492, 620], [540, 545], [572, 478], [584, 425], [576, 370], [555, 318], [525, 268], [470, 215], [410, 172], [360, 140], [332, 132]]],
+      // Player 3 arcs out tight past Player 4 on the left wing, takes the pop pass, then
+      // curves in towards the posts and shoots without stopping.
+      ['P3', 4.2, 6.35, [[332, 182], [280, 222], [225, 270], [190, 325], [174, 380], [180, 430], [203, 470], [235, 500], [265, 515]]],
+      ['P3', 6.7, 9.4, [[265, 515], [335, 630], [430, 590], [525, 595], [600, 700], [600, 890], [449, 886]]],
     ],
-    trails: [['P1', 0.8, 2.7, 3.6], ['P3', 3.45, 5.0, 6.0]],
-    passes: [['P1', 'P2', 0.35, 0.85, 'Hand pass'], ['P2', 'P1', 1.45, 1.95, 'Pop pass'], ['P1', 'P3', 2.45, 2.9, 'Hand pass'],
-      ['P3', 'P4', 3.25, 3.7, 'Hand pass'], ['P4', 'P3', 4.05, 4.55, 'Pop pass'], ['P3', 'GOAL', 4.95, 5.4, 'Shot']],
+    trails: [['P1', 0.8, 3.4, 4.2], ['P3', 4.2, 6.0, 6.8]],
+    passes: [['P1', 'P2', 0.35, 0.85, 'Hand pass'], ['P2', 'P1', T.pop1 - 0.3, T.pop1, 'Pop pass'], ['P1', 'P3', T.hp3, T.hp3 + 0.45, 'Hand pass'],
+      ['P3', 'P4', 3.9, 4.3, 'Hand pass'], ['P4', 'P3', T.pop2 - 0.3, T.pop2, 'Pop pass'], ['P3', 'GOAL', T.shot, T.shot + 0.45, 'Shot']],
   };
   const steps = ['Player 1 hand passes to Player 2 and runs past for a pop pass back',
     "Player 1 hand passes to Player 3, then joins the back of Player 3's queue",
     'Player 3 hand passes to Player 4 and runs past for a pop pass back',
     'Player 3 shoots on goal at pace',
     'Player 3 gets the ball and joins the back of the starting queue'];
-  const stepStart = [0.3, 2.4, 3.2, 4.8, 5.9];
-  const SCORE = 5.45, DUR = 9.8;
+  const stepStart = [0.3, 3.3, 3.9, 5.9, 6.7];
+  const SCORE = 6.5, DUR = 10.6;
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
   // Eased in over the first 15% and out over the last 15%, steady in between (no stop mid-run).
   const flow = (u) => { const a = 0.15, v = 1 / (1 - a); if (u < a) return v * u * u / (2 * a); if (u > 1 - a) return 1 - v * (1 - u) * (1 - u) / (2 * a); return v * (u - a / 2); };
@@ -52,11 +57,11 @@
   };
   const CONF = {
     1: { ...BASE, shot: 'Shot off the right',
-      notes: [[0.3, 'Crisp hand pass, weighted in front'], [1.4, "Take the pop pass at full pace, don't stop"], [2.4, 'Follow your pass to the top queue'],
-        [3.2, 'Time the run, keep moving'], [4.8, 'Head up, compose, then shoot'], [5.45, 'Goal!'], [5.9, 'Next player in the queue goes']] },
+      notes: [[0.3, 'Crisp hand pass, weighted in front'], [2.4, "Take the pop pass at full pace, don't stop"], [3.3, 'Follow your pass to the top queue'],
+        [3.9, 'Arc tight round the wing cone, keep moving'], [5.9, 'Head up, compose, then shoot'], [6.5, 'Goal!'], [6.7, 'Next player in the queue goes']] },
     2: { ...mirror(BASE), shot: 'Shot off the left',
-      notes: [[0.3, 'Reversed: work off the left side'], [1.4, "Take the pop pass at full pace, don't stop"], [2.4, 'Follow your pass to the top queue'],
-        [3.2, 'Time the run, keep moving'], [4.8, 'Shoot off the left'], [5.45, 'Goal!'], [5.9, 'Next player in the queue goes']] },
+      notes: [[0.3, 'Reversed: work off the left side'], [2.4, "Take the pop pass at full pace, don't stop"], [3.3, 'Follow your pass to the top queue'],
+        [3.9, 'Arc tight round the wing cone, keep moving'], [5.9, 'Shoot off the left'], [6.5, 'Goal!'], [6.7, 'Next player in the queue goes']] },
   };
 
   function build(svg, B, phase) {
@@ -137,7 +142,7 @@
       e.setAttribute('opacity', c01(1 - (t - t1 - 0.9) / 0.5));
     });
     // The shot stays in the net until Player 3 picks it up and carries it back.
-    if (t >= 6.75) b = off(posAt('P3', t));
+    if (t >= 7.3) b = off(posAt('P3', t));
     runs.forEach(([id, t0, t1, t2], i) => {
       const e = runEls[i];
       if (t < t0 + 0.05) { e.setAttribute('opacity', 0); return; }
