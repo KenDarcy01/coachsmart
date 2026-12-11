@@ -120,8 +120,17 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlay(false); show(d.duration - 0.3); }
     requestAnimationFrame(loop);
   };
-  if (!/^\d+$/.test(game)) wrap.innerHTML = '<p class="err">This drill has no animation yet.</p>';
-  else load(`engine-${game}.js`).then(start).catch(() => { wrap.innerHTML = '<p class="err">This drill has no animation yet.</p>'; });
+  const none = () => { wrap.innerHTML = '<p class="err">This drill has no animation yet.</p>'; };
+  // Hand-made engine first; otherwise the generic player with the game's saved choreography
+  // (club drills need the signed-in coach's token, which the app passes as &tk=).
+  const generic = () => load('anim.js').then(() => {
+    const src = q.get('script') || `https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/drill-anim?id=${game}`;
+    const tk = q.get('tk');
+    return fetch(src, tk ? { headers: { Authorization: 'Bearer ' + tk } } : {}).then((r) => (r.ok ? r.json() : Promise.reject(r.status)));
+  }).then((sc) => { (window.DrillEngines = window.DrillEngines || {})[game] = window.DrillAnim.fromScript(sc.script || sc); start(); });
+  if (!/^\d+$/.test(game)) none();
+  else if (q.get('generic') || q.get('script')) generic().catch(none);
+  else load(`engine-${game}.js`).then(start).catch(() => generic().catch(none));
 }
 </script>
 </body>
