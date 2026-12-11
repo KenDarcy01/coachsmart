@@ -529,7 +529,8 @@ Future<void> openAnimatedDrill(BuildContext context, V3Game g) async {
       builder: (_) => V3WebPage(title: g.name, url: url)));
 }
 
-/// The animation tile: the game's picture with a play button over it.
+/// The animation tile: the game's whole picture (sized to the picture, not
+/// cropped) with a play button over it.
 class _AnimationTile extends StatelessWidget {
   const _AnimationTile({required this.game});
   final V3Game game;
@@ -538,24 +539,27 @@ class _AnimationTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final img = game.image.trim();
     void open() => openAnimatedDrill(context, game);
+    const green = ColoredBox(color: Color(0xFF2E7D32));
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       GestureDetector(
         onTap: open,
         child: ClipRRect(
           borderRadius: BorderRadius.circular(14),
-          child: AspectRatio(
-            aspectRatio: 16 / 9,
-            child: Stack(fit: StackFit.expand, children: [
-              if (img.isNotEmpty)
-                CachedNetworkImage(
-                    imageUrl: img,
-                    fit: BoxFit.cover,
-                    errorWidget: (_, __, ___) =>
-                        const ColoredBox(color: Color(0xFF2E7D32)))
-              else
-                const ColoredBox(color: Color(0xFF2E7D32)),
-              const ColoredBox(color: Color(0x55000000)),
-              Center(
+          child: Stack(children: [
+            if (img.isNotEmpty)
+              CachedNetworkImage(
+                  imageUrl: img,
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                  placeholder: (_, __) =>
+                      const AspectRatio(aspectRatio: 4 / 5, child: green),
+                  errorWidget: (_, __, ___) =>
+                      const AspectRatio(aspectRatio: 16 / 9, child: green))
+            else
+              const AspectRatio(aspectRatio: 16 / 9, child: green),
+            const Positioned.fill(child: ColoredBox(color: Color(0x40000000))),
+            Positioned.fill(
+              child: Center(
                 child: Container(
                   width: 64,
                   height: 64,
@@ -565,8 +569,8 @@ class _AnimationTile extends StatelessWidget {
                       color: Colors.black, size: 40),
                 ),
               ),
-            ]),
-          ),
+            ),
+          ]),
         ),
       ),
       const SizedBox(height: 10),
