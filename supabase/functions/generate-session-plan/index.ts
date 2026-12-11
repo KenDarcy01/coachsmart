@@ -14,11 +14,21 @@ const corsHeaders = {
 };
 
 // ── Gemini caller ─────────────────────────────────────────────────────────────
-async function callGemini(apiKey: string, systemPrompt: string, parts: any[]): Promise<string> {
+// opts.thinking caps Gemini 2.5's thinking tokens. They count against
+// maxOutputTokens, so a long revised plan could be cut off mid-JSON
+// ("AI revision failed", 2026-12-11) when thinking used most of the budget.
+async function callGemini(
+  apiKey: string, systemPrompt: string, parts: any[],
+  opts: { maxTokens?: number; thinking?: number } = {},
+): Promise<string> {
+  const generationConfig: any = {
+    maxOutputTokens: opts.maxTokens ?? 8192, temperature: 0.4, responseMimeType: "application/json",
+  };
+  if (opts.thinking != null) generationConfig.thinkingConfig = { thinkingBudget: opts.thinking };
   const body = JSON.stringify({
     system_instruction: { parts: [{ text: systemPrompt }] },
     contents: [{ parts }],
-    generationConfig: { maxOutputTokens: 8192, temperature: 0.4, responseMimeType: "application/json" },
+    generationConfig,
   });
   let res: Response | null = null, errText = "";
   for (let attempt = 1; attempt <= 3; attempt++) {
@@ -918,7 +928,7 @@ serve(async (req) => {
 
       let planJson: any;
       try {
-        const raw = await callGemini(apiKey, sportPrompt(REVISE_PLAN_PROMPT, sport), [{ text: inputText }]);
+        const raw = await callGemini(apiKey, sportPrompt(REVISE_PLAN_PROMPT, sport), [{ text: inputText }], { maxTokens: 24576, thinking: 2048 });
         planJson = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/\s*```$/i, "").trim());
       } catch (err) {
         console.error("revise_plan Gemini failed:", err);
@@ -1023,7 +1033,8 @@ serve(async (req) => {
         ? `You are a GAA coaching assistant. A coach has spoken session notes via voice. Preserve EVERY specific instruction they mentioned — do not summarise, merge, or omit any requirement. Remove only filler words and speech artefacts. Do not add any information the coach did not say. Return ONLY valid JSON: {"interpreted": "<full clear paraphrase with all instructions intact>"}`
         : `You are a GAA coaching assistant. A coach has spoken instructions to revise ${target}. Preserve EVERY change they asked for — do not summarise, merge, or drop any request, number, name or detail. Remove only filler words and speech artefacts, and fix obvious mis-hearings of GAA terms. If there is one change, write it as one clear sentence; if there are several, write each on its own line starting with "- ". Do not add any information the coach did not say. Return ONLY valid JSON: {"interpreted": "<the coach's requested changes, all intact>"}`;
       try {
-        const raw = await callGemini(apiKey, sportPrompt(sysPrompt, sport), [{ text: `Coach said: "${transcript.trim()}"` }]);
+        const raw = await callGemini(apiKey, sportPrompt(sysPrompt, sport), [{ text: `Coach said: "${transcript.trim()}"` }],
+          { maxTokens: 1024, thinking: 0 }); // a quick word fix: fast and cheap
         let interpreted: string;
         try {
           const parsed = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/\s*```$/i, "").trim());
