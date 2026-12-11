@@ -42,6 +42,21 @@ async function userFrom(req: Request) {
   return data?.user ? { id: data.user.id, jwt } : null;
 }
 
+// A service-role token (signed in the database, as the cron jobs do) may start a job too: the
+// token is checked by reading a table only the service role can read.
+async function isService(req: Request): Promise<boolean> {
+  const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  try {
+    const p = JSON.parse(atob(jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")));
+    if (p.role !== "service_role") return false;
+  } catch { return false; }
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false },
+  });
+  const { error } = await sb.from("game_animations").select("game_id").limit(1);
+  return !error;
+}
+
 async function coachClubs(jwt: string): Promise<number[]> {
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false },
@@ -164,10 +179,13 @@ serve(async (req) => {
     }
 
     if (req.method === "POST") {
-      const u = await userFrom(req);
+      const service = await isService(req);
+      const u = service ? { id: null as any, jwt: "" } : await userFrom(req);
       if (!u) return json({ error: "Sign in" }, 401);
-      const { data: me } = await sb.from("users").select("ai_features").eq("user_id", u.id).maybeSingle();
-      if (!me?.ai_features) return json({ error: "Animation making is not switched on for your account" }, 403);
+      if (!service) {
+        const { data: me } = await sb.from("users").select("ai_features").eq("user_id", u.id).maybeSingle();
+        if (!me?.ai_features) return json({ error: "Animation making is not switched on for your account" }, 403);
+      }
       const { id } = await req.json();
       if (!Number.isInteger(Number(id))) return json({ error: "No game" }, 400);
       const gid = Number(id);
