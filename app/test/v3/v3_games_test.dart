@@ -246,7 +246,7 @@ void main() {
               myClubId: 7,
               onDeleted: (id) => deleted = id)));
       await tester.pumpAndSettle();
-      expect(find.text('PDF Card'), findsOneWidget);
+      expect(find.text('Game card'), findsOneWidget);
       // Header A (Ken 2026-12-11): the name is big on the page, not in the bar.
       expect(find.text('Pass and Move'), findsOneWidget);
       expect(find.text('SETUP'), findsOneWidget);

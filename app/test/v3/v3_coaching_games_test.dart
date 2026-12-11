@@ -397,7 +397,7 @@ void main() {
     // The game page has the same switch.
     await tester.tap(find.text('Jog and stretch'));
     await tester.pumpAndSettle();
-    expect(find.text('PDF Card'), findsOneWidget);
+    expect(find.text('Game card'), findsOneWidget);
     await tester.tap(find.text('Add to plan'));
     await tester.pumpAndSettle();
     expect(find.text('In your plan ✓'), findsOneWidget);
