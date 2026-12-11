@@ -85,9 +85,9 @@ class V3GameDetailView extends StatelessWidget {
     final steps = g.steps;
     final ideas = g.harderIdeas;
     final animated = isAnimatedDrill(g.video);
-    final play = hero && animated
-        ? _PlayButton(onTap: () => openAnimatedDrill(context, g))
-        : null;
+    // No Play button over the picture (Ken 2026-12-11: it looked like a
+    // video preview); Watch under the heading opens the animation.
+    const Widget? play = null;
     final pictures = <Widget>[
       if (g.phasePictures.isNotEmpty)
         Padding(
@@ -1061,36 +1061,6 @@ Widget _withOverlay(Widget? overlay, Widget child) => overlay == null
         child,
         Positioned.fill(child: Center(child: overlay)),
       ]);
-
-/// The round green Play button over the game's picture.
-class _PlayButton extends StatelessWidget {
-  const _PlayButton({required this.onTap});
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: 'Play the animation',
-        child: GestureDetector(
-          key: const ValueKey('game-hero-play'),
-          onTap: onTap,
-          child: Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(
-                color: V3.green,
-                shape: BoxShape.circle,
-                boxShadow: [
-                  BoxShadow(
-                      color: Color(0x73000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 6))
-                ]),
-            child: const Icon(Icons.play_arrow, color: V3.bg, size: 40),
-          ),
-        ),
-      );
-}
 
 /// The solid green "Watch" button beside the PDF card.
 class _WatchButton extends StatelessWidget {
