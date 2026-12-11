@@ -161,11 +161,7 @@
         let d = ''; for (let i = 0; i <= 80; i++) { const p = pos(id, t0 + (t1 - t0) * i / 80); d += (i ? ' L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1); }
         el('path', { d, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
       };
-      // Like the original card: one defender's run round the near cone, one attacker's round the far cone,
-      // and the coach's ball in. The passing is left to the animation.
-      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 2.4);
-      const A = pos('C', 0), Z = { x: 380, y: 560 }, L = Math.hypot(Z.x - A.x, Z.y - A.y);
-      el('path', { d: `M${A.x},${A.y + 34} L${Z.x},${Z.y}`, stroke: '#FFD400', 'stroke-width': 6, 'marker-end': 'url(#h)' }, trails);
+      // Set-up only, no arrows (Ken 2026-12-11): the animation shows the runs and passes.
       // Labels: who attacks and who defends in this phase.
       const tag = (x, y, txt) => {
         const g = el('g', {}, svg), w = txt.length * 11 + 28;

@@ -107,18 +107,9 @@
     const place = (t) => { for (const id in tok) { const p = posAt(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
 
     if (opt.still) {
-      // Like the old cards: the teams in place, one pass-and-move and the pass in to the Catcher.
+      // The teams in place.
       place(0);
-      const line = (A, Z, o) => {
-        const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy), a = o.a || 32, z = o.z || 32;
-        el('path', { d: `M${A.x + dx / L * a},${A.y + dy / L * a} L${Z.x - dx / L * z},${Z.y - dy / L * z}`, stroke: o.c || '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': `url(#${o.c ? 'hw' : 'h'})` }, trails);
-      };
-      const P = (id) => posAt(id, 0);
-      const spot = { x: 190, y: 400 };
-      line(P('A2'), spot, { c: '#fff', w: 4.5, dash: '3 11', z: 10 });
-      line(P('A1'), spot, { dash: '16 11', z: 26 });
-      line(spot, P('A4'), { dash: '16 11', a: 26 });
-      el('circle', { cx: spot.x, cy: spot.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      // Set-up only, no arrows (Ken 2026-12-11): the animation shows the movement.
       return {};
     }
 
