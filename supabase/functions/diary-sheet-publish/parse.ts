@@ -2,7 +2,7 @@
 // tested outside Deno: node --experimental-strip-types test.ts
 //
 // The sheet (one per club, edited by the Director of Sport and S&C director):
-//   Teams      Team | CoachSmart team | Programme | Start (Monday) | Weeks | Ends (auto) | Status | Plan by
+//   Teams      Team | Team code | Programme | Start (Monday) | Weeks | Ends (auto) | Status | Plan by
 //   Exercises  Exercise | Type | Video | Coaching cue                      (the club library)
 //   Sessions   Session | Kind | Minutes | Session note | Section | Section note | Exercise | Rest | Wk 1 … Wk 8
 //   <team tab> named as in Teams' Team column, three sections:
@@ -61,7 +61,7 @@ export type Library = {
 };
 export type TeamOut = {
   tab: string;                 // the Team column / tab name
-  coachsmart: string;          // CoachSmart team name, matched by the edge function
+  coachsmart: string;          // CoachSmart team code (teams.team_unique_code), matched by the edge function
   status: string;              // live | draft
   programme: { name: string; start: string; weeks: number; plan_by: string; pattern: unknown[]; changes: unknown[] };
   notes: { type: string; from: string; to: string; message: string; start: string; where: string }[];
@@ -163,13 +163,16 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
         const status = r.get("Status").toLowerCase() || "draft";
         const bad = (m: string) => err("Teams", r, `${name}: ${m}`);
         if (teamRows.some((t) => slug(t.name) === slug(name))) return bad("is on the Teams tab twice");
-        if (!r.get("CoachSmart team")) return bad("CoachSmart team is blank");
+        const code = (r.get("Team code") || r.get("CoachSmart team code")).toUpperCase();
+        if (!code) return bad("Team code is blank (the team's unique code in CoachSmart, e.g. TMAAN74)");
+        if (!/^[A-Z0-9]{4,12}$/.test(code)) return bad(`Team code "${code}" should be the team's unique code from CoachSmart, e.g. TMAAN74`);
+        if (teamRows.some((t) => t.cs === code)) return bad(`team code ${code} is on the Teams tab twice`);
         if (!r.get("Programme")) return bad("Programme is blank");
         if (!isDay(start)) return bad(`Start "${start}" is not a date`);
         if (dowOf(start) !== 0) return bad(`Start ${start} is not a Monday`);
         if (!/^\d+$/.test(weeks) || +weeks < 1 || +weeks > 52) return bad(`Weeks "${weeks}" should be a number from 1 to 52`);
         if (!["live", "draft"].includes(status)) return bad(`Status "${r.get("Status")}" should be Draft or Live`);
-        teamRows.push({ r, name, cs: r.get("CoachSmart team"), prog: r.get("Programme"), start, weeks: +weeks, status, by: r.get("Plan by") });
+        teamRows.push({ r, name, cs: code, prog: r.get("Programme"), start, weeks: +weeks, status, by: r.get("Plan by") });
       });
       if (!teamRows.length) errors.push("Teams: add a row for at least one team");
     }
