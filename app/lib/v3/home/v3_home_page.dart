@@ -18,6 +18,7 @@ import '../notifications/v3_unread.dart';
 import '../profile/v3_profile_models.dart' show PushPref;
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
+import 'v3_events_calendar.dart';
 import 'v3_home_data.dart';
 import 'v3_team_chip.dart';
 import 'v3_timeline_row.dart';
@@ -47,7 +48,8 @@ class V3HomePage extends StatefulWidget {
   State<V3HomePage> createState() => _V3HomePageState();
 }
 
-class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
+class _V3HomePageState extends State<V3HomePage>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
   bool _loaded = false;
@@ -56,6 +58,112 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
   final Set<int> _busy = {};
   DateTime _now = DateTime.now();
   Timer? _tick;
+
+  // Events calendar (Ken, 2026-12-11): one week of days over the events,
+  // with All, a day filter, week arrows and a month that slides down.
+  // The events list only holds today onwards, so nothing goes back before
+  // this week or this month.
+  DateTime _calWeek = weekStart(DateTime.now());
+  DateTime _calMonth = monthStart(DateTime.now());
+  DateTime? _calDay; // null = All
+  bool _calMonthOpen = false;
+  late final AnimationController _calAnim = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 280));
+  late final Animation<double> _calOpen =
+      CurvedAnimation(parent: _calAnim, curve: Curves.easeOutCubic);
+  final _eventsScroll = ScrollController();
+
+  DateTime get _today => dayOf(_now);
+  DateTime get _week =>
+      _calWeek.isBefore(weekStart(_today)) ? weekStart(_today) : _calWeek;
+  DateTime get _month =>
+      _calMonth.isBefore(monthStart(_today)) ? monthStart(_today) : _calMonth;
+  DateTime? get _day =>
+      _calDay != null && _calDay!.isBefore(_today) ? null : _calDay;
+
+  /// The days the events list covers: the picked day, else the whole week
+  /// or month on screen.
+  (DateTime, DateTime) get _calRange {
+    final d = _day;
+    if (d != null) return (d, d);
+    if (_calMonthOpen) return (_month, monthEnd(_month));
+    return (_week, addDays(_week, 6));
+  }
+
+  void _calPick(DateTime d) {
+    final same = _day != null && sameDay(_day!, d);
+    V3Track.event('events_cal_day', {'month_open': _calMonthOpen});
+    setState(() {
+      _calDay = same ? null : d;
+      // Going back to the week view lands on the picked day's week.
+      if (!same && _calMonthOpen) _calWeek = weekStart(d);
+    });
+  }
+
+  void _calStep(int by) {
+    V3Track.event('events_cal_step', {'by': by, 'month_open': _calMonthOpen});
+    setState(() {
+      _calDay = null;
+      if (_calMonthOpen) {
+        _calMonth = DateTime(_month.year, _month.month + by);
+        _calMonth = _month; // never before this month
+        final first = weekStart(_calMonth);
+        _calWeek =
+            first.isBefore(weekStart(_today)) ? weekStart(_today) : first;
+      } else {
+        _calWeek = addDays(_week, 7 * by);
+        _calWeek = _week; // never before this week
+      }
+    });
+  }
+
+  void _calToday() {
+    V3Track.event('events_cal_today');
+    setState(() {
+      _calDay = null;
+      _calWeek = weekStart(_today);
+      _calMonth = monthStart(_today);
+    });
+  }
+
+  void _calToggleMonth(bool open) {
+    if (open == _calMonthOpen) return;
+    V3Track.event('events_cal_month', {'open': open});
+    setState(() {
+      if (open) {
+        // The month the week on screen belongs to: the picked day's, today's
+        // when it is this week, otherwise the month its Monday is in.
+        final anchor =
+            _day ?? (sameDay(_week, weekStart(_today)) ? _today : _week);
+        _calMonth = monthStart(anchor);
+        _calWeek = _week;
+      } else {
+        // Back to a week inside the month just shown.
+        final inMonth = !addDays(_week, 6).isBefore(_month) &&
+            !_week.isAfter(monthEnd(_month));
+        if (_day != null) {
+          _calWeek = weekStart(_day!);
+        } else if (!inMonth) {
+          final first = weekStart(_month);
+          _calWeek =
+              first.isBefore(weekStart(_today)) ? weekStart(_today) : first;
+        }
+      }
+      _calMonthOpen = open;
+    });
+    if (open) {
+      _calAnim.forward();
+      // The open month scrolls with the events (it is too tall to pin), so
+      // bring it into view when it is opened from further down the list.
+      if (_eventsScroll.hasClients && _eventsScroll.offset > 0) {
+        _eventsScroll.animateTo(0,
+            duration: const Duration(milliseconds: 280),
+            curve: Curves.easeOutCubic);
+      }
+    } else {
+      _calAnim.reverse();
+    }
+  }
 
   // Important pop-ups and the news bar (Ken, 2026-11-14).
   static const _messagesApi = MessagesApi();
@@ -198,6 +306,8 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     V3Sponsors.notifier.removeListener(_sponsorsChanged);
     _tick?.cancel();
     _livePulse?.dispose();
+    _calAnim.dispose();
+    _eventsScroll.dispose();
     super.dispose();
   }
 
@@ -746,7 +856,10 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
                               valueListenable: V3HomeLayouts.notifier,
                               builder: (_, __, ___) =>
                                   _clubHome(MediaQuery.paddingOf(c).bottom))
-                          : _timeline(MediaQuery.paddingOf(c).bottom),
+                          : AnimatedBuilder(
+                              animation: _calAnim,
+                              builder: (_, __) =>
+                                  _timeline(MediaQuery.paddingOf(c).bottom)),
                     ),
                   ),
         // Everyone on a team gets Home (club) and Events (Ken, 2026-11-26);
@@ -922,7 +1035,18 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
   // ---- timeline (design §5.3 to §6.8) -------------------------------------
 
   Widget _timeline(double bottomInset) {
-    final items = buildTimeline(_events, _now);
+    // The calendar picks what is listed: one day, or the whole week or
+    // month on screen (Ken, 2026-12-11). The next event keeps its pulsing
+    // dot wherever it is, and "Nothing on today" only shows with today.
+    final all = _events;
+    final (from, to) = _calRange;
+    final showsToday = !_today.isBefore(from) && !_today.isAfter(to);
+    final items = buildTimeline(
+      eventsBetween(all, from, to),
+      _now,
+      quietToday: showsToday,
+      nextEventId: nextEventIdOf(all) ?? 0,
+    );
     final green = nextDay(items);
     final children = <Widget>[];
     // Club news, fundraisers and the club partner live on Home (club) now;
@@ -944,7 +1068,7 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
     }
     // The greeting above the chips now heads the page; the "Events" title
     // went with option B (Ken, 2026-11-12).
-    children.add(const SizedBox(height: 6));
+    children.add(const SizedBox(height: 2));
     for (var i = 0; i < items.length; i++) {
       final item = items[i];
       if (item.quiet) {
@@ -968,11 +1092,29 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
         ),
       );
     }
+    if (items.isEmpty) children.add(_calEmptyNote());
+    if (_day == null) children.add(_calNextButton(all));
     // Room for the floating menu pill: extendBody passes its height on as
     // bottom padding to contexts inside the Scaffold (Ken, 2026-11-23: the
     // last card sat behind the pill).
     children.add(SizedBox(height: 24 + bottomInset));
+    final open = _calOpen.value;
+    final calendar = V3EventsCalendar(
+      today: _today,
+      week: _week,
+      month: _month,
+      selected: _day,
+      monthMode: _calMonthOpen,
+      open: open,
+      dots: eventDots(all),
+      onAll: () => setState(() => _calDay = null),
+      onDay: _calPick,
+      onStep: _calStep,
+      onToday: _calToday,
+      onToggle: _calToggleMonth,
+    );
     return CustomScrollView(
+      controller: _eventsScroll,
       physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         // Centred as in the version Ken picked (2026-11-12 06:44).
@@ -981,6 +1123,13 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
           pinned: true,
           delegate: _PinnedChips(_chipBar()),
         ),
+        // The week stays under the chips while the events scroll; the open
+        // month is too tall for that, so it scrolls away with them.
+        SliverPersistentHeader(
+          pinned: !_calMonthOpen && _calAnim.isDismissed,
+          delegate:
+              _CalendarHeader(V3EventsCalendar.height(_month, open), calendar),
+        ),
         SliverPadding(
           // Narrow side margins: the event text needs the width (Ken,
           // 2026-11-11).
@@ -988,6 +1137,78 @@ class _V3HomePageState extends State<V3HomePage> with WidgetsBindingObserver {
           sliver: SliverList(delegate: SliverChildListDelegate(children)),
         ),
       ],
+    );
+  }
+
+  /// Said in place of the list when the day, week or month has no events.
+  Widget _calEmptyNote() {
+    final d = _day;
+    final String text;
+    if (d != null) {
+      text = 'Nothing on ${DateFormat('EEEE d MMMM').format(d)}';
+    } else if (_calMonthOpen) {
+      text = 'Nothing on in ${DateFormat('MMMM').format(_month)}';
+    } else {
+      text = 'Nothing on that week';
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 28, 8, 12),
+      child: Text(text,
+          textAlign: TextAlign.center, style: V3.inter(16, color: V3.muted)),
+    );
+  }
+
+  /// Under All: one tap on to the next week (or month), saying how many
+  /// events are in it, since the list stops at the end of the one on screen.
+  Widget _calNextButton(List<EventsStruct> all) {
+    final DateTime from, to;
+    final String label;
+    if (_calMonthOpen) {
+      from = DateTime(_month.year, _month.month + 1);
+      to = monthEnd(from);
+      label = DateFormat('MMMM').format(from);
+    } else {
+      from = addDays(_week, 7);
+      to = addDays(from, 6);
+      label = sameDay(_week, weekStart(_today)) ? 'Next week' : 'Week after';
+    }
+    final n = eventsBetween(all, from, to).length;
+    final count =
+        n == 0 ? 'nothing on yet' : (n == 1 ? '1 event' : '$n events');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(60, 14, 0, 0),
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: V3.line),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => _calStep(1),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text.rich(
+                    TextSpan(children: [
+                      TextSpan(
+                          text: label,
+                          style: V3.inter(15, weight: FontWeight.w700)),
+                      TextSpan(
+                          text: '  ·  $count',
+                          style: V3.inter(14, color: V3.muted)),
+                    ]),
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded,
+                    size: 24, color: V3.green),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1296,4 +1517,24 @@ class _PinnedChips extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_PinnedChips old) => true;
+}
+
+/// The Events calendar as a header: fixed height for where the slide is at,
+/// pinned under the chips while only the week shows.
+class _CalendarHeader extends SliverPersistentHeaderDelegate {
+  _CalendarHeader(this.height, this.child);
+  final double height;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(BuildContext context, double shrinkOffset, bool overlaps) =>
+      child;
+
+  @override
+  bool shouldRebuild(_CalendarHeader old) => true;
 }

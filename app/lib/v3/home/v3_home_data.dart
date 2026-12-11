@@ -94,7 +94,16 @@ class TimelineItem {
 /// Events in date order with a day marker on the first row of each day, the
 /// first non-cancelled upcoming event marked as next, and a quiet-day row for
 /// today when today has nothing on (design §5.4, §6.1, §6.6, §6.7).
-List<TimelineItem> buildTimeline(List<EventsStruct> events, DateTime now) {
+///
+/// The Events calendar shows one week, month or day at a time, so it passes
+/// [nextEventId] (the next event may be outside what is listed) and turns
+/// the quiet-day row off when today is not in view.
+List<TimelineItem> buildTimeline(
+  List<EventsStruct> events,
+  DateTime now, {
+  bool quietToday = true,
+  int? nextEventId,
+}) {
   final today = DateTime(now.year, now.month, now.day);
   final timed = <(EventsStruct, DateTime)>[];
   for (final e in events) {
@@ -107,14 +116,16 @@ List<TimelineItem> buildTimeline(List<EventsStruct> events, DateTime now) {
   final hasToday = timed.any(
     (x) => DateTime(x.$2.year, x.$2.month, x.$2.day).isAtSameMomentAs(today),
   );
-  if (!hasToday) items.add(TimelineItem.quietDay(today));
+  if (!hasToday && quietToday) items.add(TimelineItem.quietDay(today));
 
   DateTime? lastDay;
   var nextFound = false;
   for (final (e, t) in timed) {
     final day = DateTime(t.year, t.month, t.day);
     final showDay = lastDay == null || !day.isAtSameMomentAs(lastDay);
-    final isNext = !nextFound && !isCancelled(e);
+    final isNext = nextEventId != null
+        ? e.eventId == nextEventId
+        : !nextFound && !isCancelled(e);
     if (isNext) nextFound = true;
     items.add(TimelineItem.event(e, t, showDay: showDay, isNext: isNext));
     lastDay = day;
@@ -128,4 +139,84 @@ DateTime? nextDay(List<TimelineItem> items) {
     if (i.isNext) return i.day;
   }
   return null;
+}
+
+// ---- Events calendar (Ken, 2026-12-11) -------------------------------------
+// A week of days over the events, which slides down into the whole month.
+// Days are plain local dates (midnight); the arithmetic goes through the
+// DateTime constructor so a clock change never shifts a day.
+
+DateTime dayOf(DateTime t) => DateTime(t.year, t.month, t.day);
+
+DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+
+bool sameDay(DateTime a, DateTime b) =>
+    a.year == b.year && a.month == b.month && a.day == b.day;
+
+/// Whole days from [a] to [b] (negative when b is earlier).
+int daysBetween(DateTime a, DateTime b) => DateTime.utc(b.year, b.month, b.day)
+    .difference(DateTime.utc(a.year, a.month, a.day))
+    .inDays;
+
+/// The Monday of the week [d] is in (weeks run Monday to Sunday).
+DateTime weekStart(DateTime d) => addDays(dayOf(d), 1 - d.weekday);
+
+DateTime monthStart(DateTime d) => DateTime(d.year, d.month);
+
+DateTime monthEnd(DateTime d) => DateTime(d.year, d.month + 1, 0);
+
+/// The Monday the month's grid starts on (it may be in the month before).
+DateTime monthGridStart(DateTime month) => weekStart(monthStart(month));
+
+/// How many Monday-to-Sunday rows the month's grid needs (4 to 6).
+int monthRows(DateTime month) =>
+    daysBetween(monthGridStart(month), monthEnd(month)) ~/ 7 + 1;
+
+bool isMatchEvent(EventsStruct e) =>
+    e.eventType.trim().toLowerCase() == 'match';
+
+/// The id of the next event: the first that is not cancelled, in date order.
+int? nextEventIdOf(List<EventsStruct> events) {
+  EventsStruct? best;
+  DateTime? bestTime;
+  for (final e in events) {
+    if (isCancelled(e)) continue;
+    final t = eventLocalTime(e);
+    if (t == null) continue;
+    if (bestTime == null || t.isBefore(bestTime)) {
+      best = e;
+      bestTime = t;
+    }
+  }
+  return best?.eventId;
+}
+
+/// The calendar's dots: for each day, one entry per event that is still on,
+/// true for a match, matches first (Ken, 2026-12-11: dots by event type).
+Map<DateTime, List<bool>> eventDots(List<EventsStruct> events) {
+  final out = <DateTime, List<bool>>{};
+  for (final e in events) {
+    if (isCancelled(e)) continue;
+    final t = eventLocalTime(e);
+    if (t == null) continue;
+    (out[dayOf(t)] ??= []).add(isMatchEvent(e));
+  }
+  for (final l in out.values) {
+    l.sort((a, b) => a == b ? 0 : (a ? -1 : 1));
+  }
+  return out;
+}
+
+/// The events on the days [from] to [to], both included.
+List<EventsStruct> eventsBetween(
+  List<EventsStruct> events,
+  DateTime from,
+  DateTime to,
+) {
+  final a = dayOf(from), b = dayOf(to);
+  return [
+    for (final e in events)
+      if (eventLocalTime(e) case final t?)
+        if (!dayOf(t).isBefore(a) && !dayOf(t).isAfter(b)) e,
+  ];
 }
