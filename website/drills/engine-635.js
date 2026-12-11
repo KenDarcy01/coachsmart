@@ -142,21 +142,8 @@
     };
 
     if (opt.still) {
-      // The game's picture: everyone in place, and the three ways the ball comes in.
+      // The game's picture: everyone in place. No arrows (Ken 2026-12-11): the animation shows the movement.
       place(0);
-      const P = (id) => posAt(id, 0);
-      const line = (A, Z, o) => {
-        const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy), a = o.a || 34, z = o.z || 34;
-        const A2 = { x: A.x + dx / L * a, y: A.y + dy / L * a }, Z2 = { x: Z.x - dx / L * z, y: Z.y - dy / L * z };
-        el('path', { d: o.bow ? arc(A2, Z2, 1, o.bow).d : `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: o.c || '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': `url(#${o.c ? 'hw' : 'h'})` }, trails);
-      };
-      // Forwards' leads (white), then the feeds into them (yellow).
-      const lead14 = { x: 262, y: 256 }, lead12 = { x: 218, y: 612 }, lead9 = { x: 455, y: 702 };
-      // Inside forwards swap: 13 across under the posts to the left, 15 into the middle, 14 out right.
-      el('path', { d: 'M520,232 C470,268 330,272 288,258', stroke: '#fff', 'stroke-width': 4.5, fill: 'none', 'marker-end': 'url(#hw)' }, trails);
-      line(P('W15'), { x: 335, y: 204 }, { c: '#fff', w: 4.5, z: 8 }); line(P('W14'), { x: 548, y: 180 }, { c: '#fff', w: 4.5, a: 30, z: 4, bow: -25 }); line(P('W12'), lead12, { c: '#fff', w: 4.5, z: 8 });
-      line(P('C'), lead14, { z: 16 }); line(P('C'), lead12, { z: 16, dash: '16 11' });
-      for (const q of [lead14, lead12]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
       return {};
     }
 
