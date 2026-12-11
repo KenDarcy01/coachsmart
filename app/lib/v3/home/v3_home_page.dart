@@ -82,13 +82,12 @@ class _V3HomePageState extends State<V3HomePage>
       _calDay != null && _calDay!.isBefore(_today) ? null : _calDay;
 
   /// The days the events list covers: the picked day, or under All every
-  /// event from the week or month on screen onwards, which on this week is
-  /// every upcoming event (Ken, 2026-12-11: "All should be all events not
-  /// just all this week"). Null for no end.
+  /// upcoming event whatever week or month is on screen (Ken, 2026-12-11:
+  /// "Should be all events ever not just all for this week"). Null for no
+  /// end.
   (DateTime, DateTime?) get _calRange {
     final d = _day;
-    if (d != null) return (d, d);
-    return (_calMonthOpen ? _month : _week, null);
+    return d != null ? (d, d) : (_today, null);
   }
 
   void _calPick(DateTime d) {
@@ -1036,10 +1035,9 @@ class _V3HomePageState extends State<V3HomePage>
   // ---- timeline (design §5.3 to §6.8) -------------------------------------
 
   Widget _timeline(double bottomInset) {
-    // The calendar picks what is listed: one day, or with All everything
-    // from the week or month on screen onwards (Ken, 2026-12-11). The next
-    // event keeps its pulsing dot wherever it is, and "Nothing on today"
-    // only shows with today.
+    // The calendar picks what is listed: one day, or with All every
+    // upcoming event (Ken, 2026-12-11). The next event keeps its pulsing
+    // dot wherever it is, and "Nothing on today" only shows with today.
     final all = _events;
     final (from, to) = _calRange;
     final showsToday =
@@ -1142,8 +1140,7 @@ class _V3HomePageState extends State<V3HomePage>
     );
   }
 
-  /// Said in place of the list when the picked day has no events, or when
-  /// All is on a later week or month with nothing from there on.
+  /// Said in place of the list when the picked day has no events.
   Widget _calEmptyNote() {
     final d = _day;
     final text = d != null
