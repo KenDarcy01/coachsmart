@@ -87,6 +87,9 @@ body { margin: 0; font-family: 'Inter', -apple-system, 'Segoe UI', Roboto, sans-
 .stats.six { grid-template-columns: repeat(6, 1fr); }
 .stat.s-other.on { background: #5B6478; border-color: #5B6478; }
 .stat[hidden] { display: none !important; }
+/* No visible scroll bars on the web (Ken, 11 Dec): the page still scrolls. */
+html, body, * { scrollbar-width: none; -ms-overflow-style: none; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
 .loading { text-align: center; color: var(--muted); padding: 40px 0; }
 .pdfbtn:disabled { opacity: .7; cursor: wait; }
 .pdfroot { position: absolute; left: -10000px; top: 0; width: 733px; background: #fff; }

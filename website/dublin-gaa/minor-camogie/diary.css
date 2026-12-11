@@ -292,3 +292,7 @@ input, textarea, select { font-size: 16px; }
 /* Open diary (10 Dec 2026): PDF download under the week */
 .pdf { margin-top: 16px; text-align: center; }
 .pdf .plink { display: inline-block; margin-top: 10px; font-size: 14px; font-weight: 600; color: var(--red-dark); }
+
+/* No visible scroll bars on the web (Ken, 11 Dec): pages and strips still scroll. */
+html, body, * { scrollbar-width: none; -ms-overflow-style: none; }
+::-webkit-scrollbar { display: none; width: 0; height: 0; }
