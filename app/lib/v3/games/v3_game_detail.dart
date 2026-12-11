@@ -774,10 +774,6 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
   bool _pdfBusy = false;
   String _clubName = '';
 
-  /// PDF button style on test (Ken 2026-12-11): 1 card preview, 2 red PDF
-  /// badge, 3 round action row. Kept while the app is open.
-  static int _style = 1;
-
   @override
   void initState() {
     super.initState();
@@ -907,10 +903,8 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         clubName: _clubName,
         heroActions: _GameActions(
           game: _g,
-          style: _style,
           pdfBusy: _pdfBusy,
           onPdf: _pdf,
-          onStyle: (v) => setState(() => _style = v),
         ),
         header: _MediaButton(
             icon: Icons.picture_as_pdf_outlined,
@@ -1224,114 +1218,34 @@ class _SetupCard extends StatelessWidget {
       );
 }
 
-/// Watch and the game card PDF under the heading, in one of three styles on
-/// test, with a small switch under them to compare (Ken 2026-12-11).
+/// Watch animation, then the game card tile (Ken picked style 1, 2026-12-11).
 class _GameActions extends StatelessWidget {
   const _GameActions({
     required this.game,
-    required this.style,
     required this.pdfBusy,
     required this.onPdf,
-    required this.onStyle,
   });
   final V3Game game;
-  final int style;
   final bool pdfBusy;
   final VoidCallback onPdf;
-  final ValueChanged<int> onStyle;
-
-  static const _pdfRed = Color(0xFFE5484D);
 
   @override
   Widget build(BuildContext context) {
     final animated = isAnimatedDrill(game.video);
     void watch() => openAnimatedDrill(context, game);
-    void share() => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('Share is not built yet',
-            textAlign: TextAlign.center, style: V3.inter(14, color: V3.bg)),
-        backgroundColor: V3.amber));
-    final body = switch (style) {
-      2 => Row(children: [
-          if (animated) ...[
-            Expanded(child: _WatchButton(onTap: watch)),
-            const SizedBox(width: 10),
-          ],
-          Expanded(child: _RedPdfButton(busy: pdfBusy, onTap: onPdf)),
-        ]),
-      3 => Container(
-          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 4),
-          decoration: BoxDecoration(
-              color: V3.card,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: V3.line)),
-          child:
-              Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
-            if (animated)
-              _RoundAction(
-                  color: V3.green,
-                  fg: V3.bg,
-                  icon: Icons.play_arrow,
-                  label: 'Watch',
-                  onTap: watch),
-            _RoundAction(
-                color: _pdfRed,
-                fg: Colors.white,
-                icon: Icons.picture_as_pdf_outlined,
-                label: pdfBusy ? 'Making…' : 'Game card',
-                busy: pdfBusy,
-                onTap: onPdf),
-            _RoundAction(
-                color: const Color(0xFF2F6FD6),
-                fg: Colors.white,
-                icon: Icons.ios_share,
-                label: 'Share',
-                onTap: share),
-          ]),
-        ),
-      _ => Column(children: [
-          if (animated) ...[
-            SizedBox(
-                width: double.infinity,
-                child: _WatchButton(onTap: watch, label: 'Watch animation')),
-            const SizedBox(height: 10),
-          ],
-          _PdfPreviewCard(game: game, busy: pdfBusy, onTap: onPdf),
-        ]),
-    };
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      body,
-      const SizedBox(height: 10),
-      Row(children: [
-        Text('Test: button style',
-            style: V3.inter(12, color: V3.muted, weight: FontWeight.w600)),
-        const SizedBox(width: 8),
-        for (final v in [1, 2, 3])
-          Padding(
-            padding: const EdgeInsets.only(right: 6),
-            child: GestureDetector(
-              key: ValueKey('pdf-style-$v'),
-              onTap: () => onStyle(v),
-              child: Container(
-                width: 34,
-                height: 28,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                    color: v == style ? V3.green : V3.card,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: V3.line)),
-                child: Text('$v',
-                    style: V3.inter(13,
-                        weight: FontWeight.w700,
-                        color: v == style ? V3.bg : V3.text)),
-              ),
-            ),
-          ),
-      ]),
+    return Column(children: [
+      if (animated) ...[
+        SizedBox(
+            width: double.infinity,
+            child: _WatchButton(onTap: watch, label: 'Watch animation')),
+        const SizedBox(height: 10),
+      ],
+      _PdfPreviewCard(game: game, busy: pdfBusy, onTap: onPdf),
     ]);
   }
 }
 
-/// Style 1: a little picture of the card, what it is, and a share circle.
+/// A little picture of the card, what it is, and a share circle.
 class _PdfPreviewCard extends StatelessWidget {
   const _PdfPreviewCard(
       {required this.game, required this.busy, required this.onTap});
@@ -1413,86 +1327,4 @@ class _PdfPreviewCard extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Style 2: a red-tinted button with a PDF badge.
-class _RedPdfButton extends StatelessWidget {
-  const _RedPdfButton({required this.busy, required this.onTap});
-  final bool busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xFF2A1E22),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: Color(0xFF5B2F38))),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: busy ? null : onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
-            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 3),
-                decoration: BoxDecoration(
-                    color: _GameActions._pdfRed,
-                    borderRadius: BorderRadius.circular(5)),
-                child: Text('PDF',
-                    style: V3.inter(10,
-                        weight: FontWeight.w900, color: Colors.white)),
-              ),
-              const SizedBox(width: 10),
-              Flexible(
-                child: Text(busy ? 'Making…' : 'Game card',
-                    overflow: TextOverflow.ellipsis,
-                    style: V3.inter(16,
-                        weight: FontWeight.w800,
-                        color: const Color(0xFFFFB3B8))),
-              ),
-            ]),
-          ),
-        ),
-      );
-}
-
-/// Style 3: a round icon with its label underneath.
-class _RoundAction extends StatelessWidget {
-  const _RoundAction({
-    required this.color,
-    required this.fg,
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.busy = false,
-  });
-  final Color color, fg;
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool busy;
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: busy ? null : onTap,
-        child: SizedBox(
-          width: 86,
-          child: Column(children: [
-            Container(
-              width: 50,
-              height: 50,
-              decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-              child: busy
-                  ? Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2.5, color: fg))
-                  : Icon(icon, color: fg, size: 24),
-            ),
-            const SizedBox(height: 7),
-            Text(label, style: V3.inter(13, weight: FontWeight.w700)),
-          ]),
-        ),
-      );
 }
