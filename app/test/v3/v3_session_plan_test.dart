@@ -93,6 +93,10 @@ class FakeBackend {
         });
       case 'update_plan':
         return const SpResult(true, {'ok': true});
+      case 'interpret_voice':
+        return SpResult(true, {
+          'interpreted': '${body['transcript']}'.replaceAll('hodal', 'huddle')
+        });
       case 'revise_plan':
         final p = samplePlan()..['session_title'] = 'Revised plan';
         return SpResult(true, {'plan_id': 'p1', 'plan': p});
@@ -122,16 +126,17 @@ class FakeBackend {
 }
 
 class FakeDictation extends V3Dictation {
+  String heard = '';
   @override
   Future<bool> start() async => true;
   @override
-  Future<String> stop() async => '';
+  Future<String> stop() async => heard;
   @override
   void dispose() {}
 }
 
 Future<FakeBackend> pump(WidgetTester t, Map<String, dynamic> get,
-    {int? eventId = 1}) async {
+    {int? eventId = 1, FakeDictation? dictation}) async {
   t.view.physicalSize = const Size(1170, 2532);
   t.view.devicePixelRatio = 3;
   addTearDown(t.view.reset);
@@ -142,7 +147,7 @@ Future<FakeBackend> pump(WidgetTester t, Map<String, dynamic> get,
     gamesApi: V3OfflineGamesApi(favourites: {1, 2, 3}),
     testCall: b.call,
     testUserId: 'u1',
-    testDictation: FakeDictation(),
+    testDictation: dictation ?? FakeDictation(),
   )));
   await t.pumpAndSettle();
   return b;
@@ -322,6 +327,30 @@ void main() {
           'Hand passing under pressure');
       await scrollTo(t, find.text('Revised plan'), -300);
       expect(find.text('Revised plan'), findsOneWidget);
+    });
+
+    testWidgets('Save and Change sit at the bottom without scrolling',
+        (t) async {
+      await pump(t, getReply(plan: samplePlan()));
+      expect(find.byKey(const ValueKey('save')).hitTestable(), findsOneWidget);
+      expect(find.byKey(const ValueKey('voice-rest')).hitTestable(),
+          findsOneWidget);
+    });
+
+    testWidgets('spoken words are tidied in the box', (t) async {
+      final dict = FakeDictation()..heard = 'a five minute hodal at the end';
+      final b = await pump(t, getReply(plan: samplePlan()), dictation: dict);
+      await t.tap(find.byKey(const ValueKey('voice-rest')));
+      await t.pumpAndSettle();
+      final mic = find.byKey(const ValueKey('voice-mic'));
+      final g = await t.startGesture(t.getCenter(mic));
+      await t.pumpAndSettle();
+      await g.up();
+      await t.pumpAndSettle();
+      expect(b.last('interpret_voice')!['transcript'],
+          'a five minute hodal at the end');
+      final box = t.widget<TextField>(find.byKey(const ValueKey('voice-text')));
+      expect(box.controller!.text, 'a five minute huddle at the end');
     });
 
     testWidgets('PDF asks phone or A4 and calls the PDF function', (t) async {

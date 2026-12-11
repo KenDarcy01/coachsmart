@@ -29,6 +29,7 @@ Future<void> showV3VoiceSheet(
   void Function(String message)? onError,
   ValueNotifier<V3SheetNote?>? note,
   V3Dictation? dictation,
+  Future<String?> Function(String spoken)? tidy,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -47,6 +48,7 @@ Future<void> showV3VoiceSheet(
       onError: onError,
       note: note,
       dictation: dictation,
+      tidy: tidy,
     ),
   );
 }
@@ -63,7 +65,8 @@ class V3VoiceSheet extends StatefulWidget {
       required this.onSubmit,
       this.onError,
       this.note,
-      this.dictation});
+      this.dictation,
+      this.tidy});
 
   final String title, subtitle, placeholder, text, submitLabel;
   final String? busyLabel;
@@ -76,6 +79,11 @@ class V3VoiceSheet extends StatefulWidget {
 
   /// Tests pass a fake; the app uses the real recogniser.
   final V3Dictation? dictation;
+
+  /// Optional clean-up of each spoken chunk (fixes mis-heard words such as
+  /// "hodal" for "huddle"). The raw words show at once and are swapped for
+  /// the tidied ones when they come back; null or a failure keeps the raw.
+  final Future<String?> Function(String spoken)? tidy;
 
   @override
   State<V3VoiceSheet> createState() => _V3VoiceSheetState();
@@ -98,9 +106,11 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
   String _live = '';
   bool _busy = false;
   bool _wantStop = false;
+  int _tidying = 0;
 
   bool get _recording => _mic != _Mic.idle;
-  bool get _canSend => !_busy && !_recording && _text.text.trim().isNotEmpty;
+  bool get _canSend =>
+      !_busy && !_recording && _tidying == 0 && _text.text.trim().isNotEmpty;
 
   @override
   void initState() {
@@ -172,11 +182,39 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
       _live = '';
       if (words.isNotEmpty) _text.text = appendSpoken(_text.text, words);
     });
+    if (words.isNotEmpty && widget.tidy != null) unawaited(_tidyUp(words));
+  }
+
+  /// Swaps the words just spoken for the tidied version, if the coach has
+  /// not changed them in the meantime.
+  Future<void> _tidyUp(String words) async {
+    setState(() => _tidying++);
+    String? clean;
+    try {
+      clean = await widget.tidy!(words)
+          .timeout(const Duration(seconds: 12), onTimeout: () => null);
+    } catch (_) {
+      clean = null;
+    }
+    if (!mounted) return;
+    setState(() {
+      _tidying--;
+      final fixed = clean?.trim() ?? '';
+      final now = _text.text;
+      final at = now.lastIndexOf(words);
+      if (fixed.isEmpty || fixed == words || at < 0) return;
+      final next = now.replaceRange(at, at + words.length, fixed);
+      _text.value = TextEditingValue(
+          text: next,
+          selection: TextSelection.collapsed(offset: next.length));
+    });
   }
 
   Future<void> _submit() async {
     if (!_canSend) return;
     FocusScope.of(context).unfocus();
+    // A message from an earlier try must not sit beside a new one.
+    _note.value = null;
     setState(() => _busy = true);
     var keepOpen = true;
     try {
@@ -190,6 +228,8 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
   }
 
   String get _hint => switch (_mic) {
+        _Mic.idle when _busy => 'Working on it…',
+        _Mic.idle when _tidying > 0 => 'Tidying your words…',
         _Mic.idle => 'Hold the mic to speak',
         _Mic.preparing => 'Starting… keep holding',
         _Mic.recording => 'Listening… release when done',

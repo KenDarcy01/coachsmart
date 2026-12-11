@@ -685,10 +685,28 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
       onSubmit: (text) => _revise(text, target?.path),
       note: note,
       dictation: widget.testDictation,
+      tidy: _tidySpeech,
     );
     _sheetNote = null;
     final last = note.value;
     if (last != null && mounted) spSnack(context, last.text, warn: last.error);
+  }
+
+  /// Fixes mis-heard words in what the coach just said ("hodal" for
+  /// "huddle") with the server's cheap interpret_voice step. Null keeps
+  /// the words as heard.
+  Future<String?> _tidySpeech(String spoken) async {
+    try {
+      final r = await _call({
+        'action': 'interpret_voice',
+        'transcript': spoken,
+        'context': 'plan_feedback',
+      });
+      final t = r.map['interpreted'];
+      return r.ok && t is String && t.trim().isNotEmpty ? t.trim() : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// Returns false (keeps the panel open) when the update fails.
@@ -1178,8 +1196,11 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         _Screen.setup => _setup(),
         _Screen.plan => _planView(),
       },
-      bottomNavigationBar: onPlan && _readOnly
-          ? Container(
+      // Fixed at the bottom so the coach never scrolls to the end to save
+      // or change the plan (Ken, 2026-12-11).
+      bottomNavigationBar: !onPlan
+          ? null
+          : Container(
               decoration: const BoxDecoration(
                   color: V3.bg,
                   border: Border(top: BorderSide(color: V3.line))),
@@ -1187,12 +1208,30 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
                 top: false,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-                  child: SpButton('Use This Plan',
-                      key: const ValueKey('use-plan'), onPressed: _useThisPlan),
+                  child: _readOnly
+                      ? SpButton('Use This Plan',
+                          key: const ValueKey('use-plan'),
+                          onPressed: _useThisPlan)
+                      : Row(children: [
+                          if (_ai) ...[
+                            Expanded(child: _voiceBar()),
+                            const SizedBox(width: 10),
+                          ],
+                          Expanded(
+                            child: SpButton(
+                                _saving
+                                    ? 'Saving…'
+                                    : (_planId == null
+                                        ? 'Save plan'
+                                        : 'Save edits'),
+                                key: const ValueKey('save'),
+                                busy: _saving,
+                                onPressed: _save),
+                          ),
+                        ]),
                 ),
               ),
-            )
-          : null,
+            ),
     );
   }
 
@@ -1587,23 +1626,10 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
               starts: starts,
               changed: changes?.paths ?? const {}),
           const SizedBox(height: 24),
-          if (_ai && !_readOnly) ...[
-            if (_refusal != null) ...[
-              _refusalBox(),
-              const SizedBox(height: 12)
-            ],
-            _voiceBar(),
-            const SizedBox(height: 12),
+          if (_ai && !_readOnly && _refusal != null) ...[
+            _refusalBox(),
+            const SizedBox(height: 12)
           ],
-          if (!_readOnly)
-            SpButton(
-                _saving
-                    ? 'Saving…'
-                    : (_planId == null ? 'Save plan' : 'Save edits'),
-                key: const ValueKey('save'),
-                outline: true,
-                busy: _saving,
-                onPressed: _save),
           // Take a plan off a session, e.g. one attached by mistake (Ken,
           // 2026-11-12). Saved plans in the library are not touched.
           if (!_readOnly && _eventId != null && _planId != null) ...[
@@ -1774,49 +1800,40 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         ),
       );
 
-  Widget _voiceBar() => Material(
-        color: V3.card2,
-        borderRadius: BorderRadius.circular(16),
-        child: InkWell(
-          key: const ValueKey('voice-rest'),
-          borderRadius: BorderRadius.circular(16),
-          onTap: _revising ? null : _openRefine,
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 12, 12),
-            decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                    color: V3.green.withValues(alpha: 0.55), width: 1.5)),
-            child: Row(children: [
-              Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('CHANGE THIS PLAN',
-                          style: V3.inter(13,
-                              weight: FontWeight.w700,
-                              color: V3.green,
-                              letterSpacing: 0.9)),
-                      const SizedBox(height: 4),
-                      Text(_revising ? 'Updating…' : 'Tell me what to change…',
-                          style: V3.inter(16, color: V3.muted, height: 1.4)),
-                    ]),
-              ),
-              const SizedBox(width: 12),
-              Container(
-                width: 52,
-                height: 52,
-                decoration: const BoxDecoration(
-                    color: V3.green, shape: BoxShape.circle),
-                child: _revising
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2.5, color: Colors.black87))
-                    : const Icon(Icons.mic_none_rounded,
-                        color: Colors.black87, size: 26),
-              ),
-            ]),
+  /// "Change" opens the voice panel. Same height as Save beside it.
+  Widget _voiceBar() => SizedBox(
+        height: 54,
+        child: Material(
+          color: V3.card2,
+          borderRadius: BorderRadius.circular(14),
+          child: InkWell(
+            key: const ValueKey('voice-rest'),
+            borderRadius: BorderRadius.circular(14),
+            onTap: _revising ? null : _openRefine,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: V3.green, width: 1.5)),
+              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                if (_revising)
+                  const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          strokeWidth: 2.5, color: V3.green))
+                else
+                  const Icon(Icons.mic_none_rounded,
+                      color: V3.green, size: 22),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text(_revising ? 'Updating…' : 'Change',
+                      overflow: TextOverflow.ellipsis,
+                      style: V3.inter(17,
+                          weight: FontWeight.w700, color: V3.green)),
+                ),
+              ]),
+            ),
           ),
         ),
       );

@@ -7,9 +7,10 @@
 // (navigator.share). iPhone Safari only opens it straight from a tap, so
 // when a file or link had to be made first and the tap has gone stale, a
 // "Ready to share" card comes up and its Share button opens the tray. Only
-// browsers with no share tray (desktop) copy the text or save the file,
-// and buttons that pass downloadOnDesktop (the game PDF card, Ken
-// 2026-12-02) save straight to downloads on any desktop browser.
+// browsers with no share tray (desktop) copy the text. Files (PDFs,
+// pictures) save straight to downloads on any desktop browser (Ken
+// 2026-12-02 for the game card, 2026-12-11 for every file: "on my laptop
+// it should download; on a phone, native or PWA, show the share screen").
 //
 // Every share button calls V3Share.text or V3Share.file; nothing else in
 // lib/v3 should call share_plus or Printing.sharePdf.
@@ -56,13 +57,14 @@ class V3Share {
   }
 
   /// Shares a file (a PDF, a picture). [title] is shown in the tray.
-  /// [downloadOnDesktop]: a desktop browser saves the file straight to
-  /// downloads instead of opening its share tray (phones still share).
+  /// [downloadOnDesktop] (on by default): a desktop browser saves the file
+  /// straight to downloads instead of opening its share tray (phones still
+  /// share).
   static Future<void> file(BuildContext context, Uint8List bytes,
       {required String name,
       required String mimeType,
       String? title,
-      bool downloadOnDesktop = false}) async {
+      bool downloadOnDesktop = true}) async {
     if (kIsWeb) {
       if (downloadOnDesktop && webIsDesktop()) {
         _download(context, bytes, name, mimeType);
@@ -107,7 +109,7 @@ class V3Share {
   static Future<void> pdf(BuildContext context, Uint8List bytes,
           {required String name,
           String? title,
-          bool downloadOnDesktop = false}) =>
+          bool downloadOnDesktop = true}) =>
       file(context, bytes,
           name: name.toLowerCase().endsWith('.pdf') ? name : '$name.pdf',
           mimeType: 'application/pdf',
