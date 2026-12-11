@@ -94,24 +94,24 @@ function pngSize(b64: string): [number, number] {
   return [1000, 1000];
 }
 
-async function callFable(messages: any[]) {
+async function callFable(messages: any[], effort = EFFORT) {
   const res = await aiFetch("drill-anim", ANTHROPIC_URL, {
     method: "POST",
     headers: { "x-api-key": Deno.env.get("ANTHROPIC_API_KEY")!, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body: JSON.stringify({
       model: MODEL, max_tokens: 48000, thinking: { type: "adaptive" },
-      output_config: { effort: EFFORT, format: { type: "json_schema", schema: ANIM_SCHEMA } },
+      output_config: { effort, format: { type: "json_schema", schema: ANIM_SCHEMA } },
       messages,
     }),
   });
   if (!res.ok) throw new Error(`Anthropic ${res.status}: ${(await res.text()).slice(0, 300)}`);
   const j = await res.json();
-  console.log("drill-anim", MODEL, EFFORT, "stop:", j?.stop_reason, "usage:", JSON.stringify(j?.usage));
+  console.log("drill-anim", MODEL, effort, "stop:", j?.stop_reason, "usage:", JSON.stringify(j?.usage));
   const text = (j?.content ?? []).filter((c: any) => c.type === "text").map((c: any) => c.text).join("");
   return { text, raw: JSON.parse(text) };
 }
 
-async function generate(id: number) {
+async function generate(id: number, effort = EFFORT) {
   const sb = db();
   const { data: g } = await sb.from("games")
     .select("game_id, game_name, game_setup, game_how_to_play, game_teaching_points, game_variations, game_image, game_images, game_code, sport_id")
@@ -141,14 +141,14 @@ async function generate(id: number) {
       { type: "text", text: ANIM_PROMPT(sport) + "\n\nTHE GAME\n" + text },
     ],
   }];
-  let out = await callFable(first);
+  let out = await callFable(first, effort);
   let script = normalise(out.raw, g, sizes[0]);
   let issues = checkScript(script);
   console.log("drill-anim check 1:", issues.length, JSON.stringify(issues.slice(0, 12)));
   if (issues.length) {
     // One fix round with the problems the check found.
     out = await callFable([...first, { role: "assistant", content: [{ type: "text", text: out.text }] },
-      { role: "user", content: [{ type: "text", text: `A check of your script found these problems. Give the whole script again with them fixed, changing nothing else:\n- ${issues.slice(0, 25).join("\n- ")}` }] }]);
+      { role: "user", content: [{ type: "text", text: `A check of your script found these problems. Give the whole script again with them fixed, changing nothing else:\n- ${issues.slice(0, 25).join("\n- ")}` }] }], effort);
     script = normalise(out.raw, g, sizes[0]);
     issues = checkScript(script);
     console.log("drill-anim check 2:", issues.length, JSON.stringify(issues.slice(0, 12)));
@@ -186,7 +186,18 @@ serve(async (req) => {
         const { data: me } = await sb.from("users").select("ai_features").eq("user_id", u.id).maybeSingle();
         if (!me?.ai_features) return json({ error: "Animation making is not switched on for your account" }, 403);
       }
-      const { id } = await req.json();
+      const { id, effort: wantEffort, test } = await req.json();
+      // Cost tests (service only): another thinking effort, result kept apart in game_animation_tests.
+      const effort = service && ["low", "medium", "high"].includes(wantEffort) ? wantEffort : EFFORT;
+      if (service && test) {
+        const job = (async () => {
+          try { const { script, issues } = await generate(Number(id), effort); await sb.from("game_animation_tests").insert({ game_id: Number(id), effort, script, issues }); }
+          catch (e) { await sb.from("game_animation_tests").insert({ game_id: Number(id), effort, issues: [String(e).slice(0, 500)] }); }
+        })();
+        // @ts-ignore EdgeRuntime is provided by Supabase
+        if (typeof EdgeRuntime !== "undefined") EdgeRuntime.waitUntil(job); else await job;
+        return json({ status: "testing", effort }, 202);
+      }
       if (!Number.isInteger(Number(id))) return json({ error: "No game" }, 400);
       const gid = Number(id);
       const { data: cur } = await sb.from("game_animations").select("status, updated_at").eq("game_id", gid).maybeSingle();
@@ -194,7 +205,7 @@ serve(async (req) => {
       await sb.from("game_animations").upsert({ game_id: gid, status: "working", error: null, updated_at: new Date().toISOString(), made_by: u.id });
       const job = (async () => {
         try {
-          const { script, issues } = await generate(gid);
+          const { script, issues } = await generate(gid, effort);
           await sb.from("game_animations").upsert({ game_id: gid, status: "ready", error: issues.length ? `check: ${issues.slice(0, 5).join("; ")}` : null, script, updated_at: new Date().toISOString(), made_by: u.id });
           // The game page shows "Watch animation" for a play.html link; set it when the game has no video yet.
           const { data: g } = await sb.from("games").select("game_video").eq("game_id", gid).maybeSingle();
