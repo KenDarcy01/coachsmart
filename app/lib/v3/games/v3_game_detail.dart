@@ -65,9 +65,9 @@ class V3GameDetailView extends StatelessWidget {
   /// True when placed inside another scroll view.
   final bool shrinkWrap;
 
-  /// The game page layout (Ken picked A, 2026-12-11): picture first (with a
-  /// Play button when the game has an animation), then the name, the club
-  /// line, one row of chips, and Watch beside [header]. Off for session plans.
+  /// The game page layout (Ken 2026-12-11): the name, the club line, one row
+  /// of chips and Watch beside [header], then set-up, then the picture (with
+  /// a Play button when the game has an animation). Off for session plans.
   final bool hero;
 
   /// The owning club's name for the club line ([hero] only).
@@ -87,12 +87,12 @@ class V3GameDetailView extends StatelessWidget {
     final pictures = <Widget>[
       if (g.phasePictures.isNotEmpty)
         Padding(
-          padding: EdgeInsets.only(bottom: hero ? 4 : 22),
+          padding: const EdgeInsets.only(bottom: 22),
           child: V3GamePictures(game: g, overlay: play),
         )
       else if (g.image.trim().isNotEmpty)
         Padding(
-          padding: EdgeInsets.only(bottom: hero ? 14 : 22),
+          padding: const EdgeInsets.only(bottom: 22),
           // Kept while scrolled out of view, so coming back up does not
           // load it again (reloads were failing on iPhone home-screen web).
           child: _KeepAlive(
@@ -112,7 +112,6 @@ class V3GameDetailView extends StatelessWidget {
     ];
     final children = <Widget>[
       if (hero) ...[
-        ...pictures,
         _HeroTitle(game: g, clubName: clubName),
         const SizedBox(height: 14),
         if (animated || header != null)
@@ -143,7 +142,7 @@ class V3GameDetailView extends StatelessWidget {
       ],
       if (g.setup.trim().isNotEmpty)
         _Section('Setup', [_SetupCard(textLines(g.setup))]),
-      if (!hero) ...pictures,
+      ...pictures,
       if (g.howToPlay.trim().isNotEmpty)
         _Section('How to Play', [
           for (final l in steps.intro) _Para(l),
