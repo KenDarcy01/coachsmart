@@ -12,7 +12,7 @@
  *
  * Tabs: Read me, Teams, Exercises, Sessions, then one tab per team named as in the
  * Teams tab's Team column. Only teams with Status Live on the Teams tab publish,
- * and the CoachSmart team must have the diary switched on (Ken does that).
+ * and the team (by its unique CoachSmart team code) must have the diary switched on (Ken does that).
  */
 var URL_ = 'https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/diary-sheet-publish';
 // Public anon key (the same one the diary page uses). It only gets the call past
@@ -89,13 +89,13 @@ function addTeam() {
   var name = r.getResponseText().trim();
   if (!name) return;
   if (ss.getSheetByName(name)) { ui.alert('There is already a tab called ' + name); return; }
-  var c = ui.prompt('Add a team', 'The team’s name exactly as in CoachSmart (e.g. Clontarf U16 Footballers):', ui.ButtonSet.OK_CANCEL);
+  var c = ui.prompt('Add a team', 'The team’s unique code in CoachSmart (e.g. TMAAN74):', ui.ButtonSet.OK_CANCEL);
   if (c.getSelectedButton() !== ui.Button.OK) return;
 
   teamTab_(ss, name);
   var teams = ss.getSheetByName('Teams');
   var row = Math.max(teams.getLastRow() + 1, 6);
-  teams.getRange(row, 1, 1, 8).setValues([[name, c.getResponseText().trim(), '', '', '', '', 'Draft', '']]);
+  teams.getRange(row, 1, 1, 8).setValues([[name, c.getResponseText().trim().toUpperCase(), '', '', '', '', 'Draft', '']]);
   teams.getRange(row, 6).setFormula('=IF(D' + row + '="","",TEXT(D' + row + '+E' + row + '*7-1,"yyyy-mm-dd"))');
   ss.setActiveSheet(teams);
   teams.setActiveRange(teams.getRange(row, 3));

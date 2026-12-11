@@ -1,0 +1,17 @@
+{
+  "id": "/clontarf-gaa/diary/",
+  "name": "Clontarf Training Diary",
+  "short_name": "Diary",
+  "description": "Clontarf GAA training diary: your gym, speed and running for today.",
+  "start_url": "/clontarf-gaa/diary/?source=app",
+  "scope": "/clontarf-gaa/diary/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F5F6FB",
+  "theme_color": "#1B3A6B",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

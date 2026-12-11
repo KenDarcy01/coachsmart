@@ -10,7 +10,7 @@
 // errors go back with tab and row number. team = publish just that team (the
 // library is still saved); otherwise every Live team. dryRun saves nothing.
 //
-// Each team's CoachSmart team (Teams tab) must exist with the diary switched on
+// Each team's code (Teams tab: CoachSmart's unique team code) must be a team with the diary switched on
 // (teams.diary, set by Ken), and all of a sheet's teams must be in one club.
 // Earlier blocks a team already had (before the new start date) are kept.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -34,14 +34,14 @@ serve(async (req) => {
 
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 
-  // CoachSmart team names → diary teams (switched on), all in one club.
-  const { data: diaryTeams, error: tErr } = await sb.from("teams").select("team_id, team_name, club_id").eq("diary", true);
+  // CoachSmart team codes → diary teams (switched on), all in one club.
+  const { data: diaryTeams, error: tErr } = await sb.from("teams").select("team_id, team_name, team_unique_code, club_id").eq("diary", true);
   if (tErr) return json({ ok: false, errors: ["Could not read teams: " + tErr.message] }, 500);
   const found: { team_id: number; club_id: number }[] = [];
   for (const t of teams) {
-    const hits = (diaryTeams || []).filter((x) => tidy(x.team_name).toLowerCase() === t.coachsmart.toLowerCase());
-    if (!hits.length) errors.push(`Teams: ${t.tab}: "${t.coachsmart}" isn't a CoachSmart team with the diary switched on. Check the name, or ask Ken to switch the diary on for it.`);
-    else if (hits.length > 1) errors.push(`Teams: ${t.tab}: more than one CoachSmart team is called "${t.coachsmart}"`);
+    const hits = (diaryTeams || []).filter((x) => tidy(x.team_unique_code).toUpperCase() === t.coachsmart);
+    if (!hits.length) errors.push(`Teams: ${t.tab}: team code ${t.coachsmart} isn't a CoachSmart team with the diary switched on. Check the code, or ask Ken to switch the diary on for it.`);
+    else if (hits.length > 1) errors.push(`Teams: ${t.tab}: more than one CoachSmart team has the code ${t.coachsmart}`);
     else found.push(hits[0]);
   }
   const clubs = [...new Set(found.map((t) => t.club_id))];
