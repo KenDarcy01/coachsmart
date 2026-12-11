@@ -47,7 +47,7 @@
   go('B4', 7.4, 370, 440); go('B4', 8.6, 440, 420);
   const PASSES = [
     ['R2', 'R1', 0.6, 0.95, 'Hand pass'], ['R1', 'R2', 1.3, 1.6, 'Hand pass'], ['R2', 'R1', 2.05, 2.4, 'Give and go'],
-    ['R1', 'B3', 3.7, 4.0, 'Ball to the new pair'], ['B3', 'B4', 4.6, 4.95, 'Hand pass'], ['B4', 'R1', 5.55, 5.8, 'Turnover'],
+    ['B3', 'B4', 4.6, 4.95, 'Hand pass'], ['B4', 'R1', 5.55, 5.8, 'Turnover'],
     ['R1', 'R3', 6.05, 6.4, 'Ball to the new pair'], ['R3', 'R4', 7.0, 7.35, 'Hand pass'], ['R4', 'R3', 7.9, 8.25, 'Give and go'],
   ];
   const FLASH = [[3.0, 'Score!'], [4.1, 'Transition!'], [5.8, 'Turnover!'], [6.9, 'Transition!'], [9.0, 'Score!']];
@@ -106,6 +106,7 @@
     }
     const place = (t) => { for (const id in tok) { const p = posAt(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
     const ball = el('circle', { r: 13, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 }, ballG);
+    const dead = el('circle', { r: 13, fill: '#fff', stroke: '#222', 'stroke-width': 2.5, opacity: 0 }, ballG);
     if (opt.still) { place(0); const b = hand(posAt('R2', 0)); ball.setAttribute('cx', b.x); ball.setAttribute('cy', b.y); return {}; }
 
     const flash = el('g', { opacity: 0 }, svg);
@@ -118,6 +119,7 @@
 
     const renderAt = (t) => {
       place(t);
+      // Ball 1 goes over the line with the score and stays there; white 3 bring their own ball on.
       let p = null, holder = PASSES[0][0], kind = null;
       PASSES.forEach(([a, z, t0, t1, k], i) => {
         const e = passEls[i];
@@ -130,7 +132,10 @@
         if (t <= t1 + 0.3 && k !== 'Turnover') kind = { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
       });
       if (!p) p = hand(posAt(holder, t));
+      if (t >= 3.0 && t < 4.6 && holder === 'R1') p = hand(posAt('B3', t));
       ball.setAttribute('cx', p.x); ball.setAttribute('cy', p.y);
+      const d = t < 3.0 ? null : M(540, 300);
+      dead.setAttribute('opacity', d ? c01(1 - (t - 3.6) / 0.6) : 0); if (d) { dead.setAttribute('cx', d.x); dead.setAttribute('cy', d.y); }
       if (kind) {
         kindT.textContent = kind.k; const w = kind.k.length * 12 + 30;
         kindR.setAttribute('x', kind.x - w / 2); kindR.setAttribute('y', kind.y - 70); kindR.setAttribute('width', w);

@@ -24,7 +24,7 @@
     for (let c = 0; c < CYC[i]; c++) {
       const S = o + c * PER, f = ORDER[i][c], r = ORDER[i][c + 1];
       const show = rs(b, f, 0.42), turn = rs(b, r, 0.16);
-      KF[A].push([S, ...(c ? [KF[A][KF[A].length - 1][1], KF[A][KF[A].length - 1][2]] : [players[A][1], players[A][2]])]);
+      if (!c) KF[A].push([S, players[A][1], players[A][2]]);
       KF[A].push([S + 0.8, show.x, show.y], [S + 1.5, turn.x, turn.y]);
       PASSES[i].push([`${f}${i}`, A, S + 0.4, S + 0.8, 'Hand pass']);
       if (i === 1 && c === TURN) {
@@ -37,8 +37,12 @@
   const kf = (f, t) => {
     if (t <= f[0][0]) return { x: f[0][1], y: f[0][2] };
     for (let i = 1; i < f.length; i++) if (t <= f[i][0]) {
-      const a = f[i - 1], b = f[i], sp = b[0] - a[0], u = sp > 0 ? ease(c01((t - a[0]) / sp)) : 1;
-      return { x: a[1] + (b[1] - a[1]) * u, y: a[2] + (b[2] - a[2]) * u };
+      const a = f[i - 1], b = f[i], sp = b[0] - a[0], u = sp > 0 ? c01((t - a[0]) / sp) : 1;
+      // Only ease out of / into a standstill: runs that chain into the next keep their speed (receivers never stop).
+      const still = (p, q) => Math.hypot(q[1] - p[1], q[2] - p[2]) < 1;
+      const inS = !f[i - 2] || still(f[i - 2], a), outS = !f[i + 1] || still(b, f[i + 1]);
+      const e = inS && outS ? ease(u) : inS ? u * u : outS ? 1 - (1 - u) * (1 - u) : u;
+      return { x: a[1] + (b[1] - a[1]) * e, y: a[2] + (b[2] - a[2]) * e };
     }
     const z = f[f.length - 1]; return { x: z[1], y: z[2] };
   };
