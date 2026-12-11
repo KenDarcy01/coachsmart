@@ -78,6 +78,9 @@ supabase db push
 - **NEVER push custom widget/action Dart code to the `flutterflow` branch** — FlutterFlow owns that branch and overwrites it. When custom Dart code changes, print the updated code in the chat and the user pastes it directly into FlutterFlow's custom widget/action editor. Keep a copy of the current code in `lib/custom_code/` on `main` for reference only.
 - **ALWAYS print the FULL Dart file in chat after any change to a custom action or widget** — even a one-line fix. The user cannot see diffs; they need the complete code to paste into FlutterFlow. Never just describe the change or show a snippet.
 
+## Drill pictures and animations
+Before drawing or animating any game, read `website/drills/DRILL-RULES.md` (Ken's standing rules: receivers never stop, always run through the pass; no hurleys; club colour v white; set-up pictures without arrows).
+
 ## Stack
 - **Frontend**: FlutterFlow (Dart/Flutter) — source in `flutterflow/`
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)
