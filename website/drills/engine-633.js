@@ -23,12 +23,12 @@
     // Red build-up on Side A: everyone on the move, catches made on the run.
     ['R1', 0.3, 1.2, [250, 700]],
     ['R2', 0.4, 2.3, [360, 740], [320, 690], [290, 650]],
-    ['R3', 1.1, 2.8, [500, 660], [430, 630]],
+    ['R3', 1.1, 2.9, [585, 790], [571, 846]],
     ['R2', 3.4, 5.0, [390, 790]], ['R3', 3.6, 5.3, [590, 710]],
     // Side B gathers the point on the run and goes back the other way.
     ['R4', 2.6, 4.4, [250, 330], [300, 330], [345, 320]],
     ['R5', 3.6, 5.3, [430, 270], [450, 295]],
-    ['R6', 4.4, 6.3, [575, 345], [520, 345], [480, 348]],
+    ['R6', 4.4, 6.3, [600, 245], [586, 170]],
     ['R4', 5.0, 6.6, [200, 320]], ['R5', 5.4, 7.0, [400, 245]], ['R6', 6.6, 8.2, [600, 300]],
     // Side A: R1 gathers the point, white win it back and go the same way.
     ['R1', 5.9, 7.6, [270, 690], [310, 670], [345, 668]],
@@ -36,27 +36,27 @@
     ['R1', 8.2, 9.6, [400, 725]], ['R3', 8.4, 9.8, [570, 715]], ['R2', 8.2, 9.8, [460, 800]],
     ['W3', 7.2, 8.0, [520, 680], [432, 705]], ['W3', 8.0, 8.8, [460, 660]],
     ['W1', 7.7, 9.4, [250, 610], [230, 630]],
-    ['W2', 6.8, 7.9, [360, 720], [300, 750]], ['W2', 8.6, 10.4, [320, 700], [330, 650], [335, 620]],
-    ['W5', 9.8, 11.6, [400, 300], [360, 300], [330, 290]], ['R5', 10.0, 11.6, [440, 230]],
+    ['W2', 6.8, 7.9, [360, 720], [300, 750]], ['W2', 8.6, 10.4, [292, 800], [285, 880]],
+    ['W5', 9.8, 11.6, [410, 300], [385, 300], [372, 296]], ['R5', 10.0, 11.6, [440, 230]],
   ];
   // Ball: [from, to, t0, t1, kind]. 'Point' is lofted over the bar and lands on the team-mate's run.
   const passes = [
-    ['R1', 'R2', 0.8, 1.2, 'Hand pass'], ['R2', 'R3', 1.75, 2.15, 'Hand pass'], ['R3', 'R4', 2.55, 3.75, 'Point'],
+    ['R1', 'R2', 0.8, 1.2, 'Hand pass'], ['R2', 'R3', 1.75, 2.15, 'Hand pass'], ['R3', 'R4', 2.7, 3.85, 'Point'],
     ['R4', 'R5', 4.05, 4.5, 'Hand pass'], ['R5', 'R6', 4.95, 5.45, 'Hand pass'], ['R6', 'R1', 5.85, 7.05, 'Point'],
     ['R1', 'W3', 7.6, 8.0, 'Turnover'], ['W3', 'W1', 8.4, 8.8, 'Hand pass'], ['W1', 'W2', 9.2, 9.65, 'Hand pass'],
     ['W2', 'W5', 10.0, 11.2, 'Point'],
   ];
   const steps = ['Half of each team on Side A, half on Side B',
-    'Red start on Side A: at least 2 passes, then a point over the bar',
+    'Red start on Side A: 2 passes, work it outside the circle, then a point',
     'Shot taken: play switches straight to Side B',
-    'Side B team-mates gather it, 2 passes, shoot back over the bar',
+    'Side B gather it inside the circle, work it outside, shoot back over',
     'Back and forth, nonstop: a point for every score over the bar'];
-  const stepStart = [0, 0.4, 2.55, 3.75, 7.05];
-  const notes = [[0.4, 'Hand pass into the run: 1'], [1.75, 'Catch on the run, pass on: 2'], [2.55, 'Strike on the run over the bar'],
-    [3.1, 'Point! Red 1 – 0'], [3.75, 'Gather it on the run'], [4.95, 'Hand pass into the run: that is 2'], [5.85, 'Over the bar the other way'],
-    [6.4, 'Point! Red 2 – 0'], [7.6, 'White read the pass and win it'], [8.4, 'White go the same way: 2 passes'], [10.0, 'Over the bar into Side B'],
+  const stepStart = [0, 0.4, 2.7, 3.85, 7.05];
+  const notes = [[0.4, 'Hand pass into the run: 1'], [1.75, 'Pass and move inside the circle'], [2.15, 'Carry it outside the circle: only then shoot'], [2.7, 'Shot from outside the circle'],
+    [3.3, 'Point! Red 1 – 0'], [3.85, 'Gather it inside your half of the circle'], [4.95, 'Pass 2, then out of the circle'], [5.85, 'From outside the circle, over the bar'],
+    [6.4, 'Point! Red 2 – 0'], [7.6, 'White read the pass and win it'], [8.4, 'White go the same way: 2 passes'], [9.2, 'Work it outside the circle'], [10.0, 'From outside, over the bar into Side B'],
     [10.6, 'Point! White: 2 – 1'], [11.2, 'Play keeps going back and forth']];
-  const POINTS = [[3.15, 'r'], [6.45, 'r'], [10.6, 'w']], DUR = 13.2;
+  const POINTS = [[3.3, 'r'], [6.45, 'r'], [10.6, 'w']], DUR = 13.2;
 
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
@@ -139,19 +139,23 @@
 
     if (opt.still) {
       // The game's picture: red start positions, white marking just off them, the pattern drawn once each way.
-      const SW = { W1: [165, 655], W2: [440, 832], W3: [628, 645], W4: [150, 385], W5: [440, 196], W6: [630, 392] };
+      const SW = { W1: [165, 655], W2: [318, 845], W3: [628, 645], W4: [150, 385], W5: [330, 205], W6: [630, 392] };
       for (const id in tok) { const q = SW[id] || posAt(id, 0); tok[id].setAttribute('transform', `translate(${q.x || q[0]},${q.y || q[1]})`); }
-      const P = (id) => posAt(id, 0);
-      const draw = (a, z, k, bow) => {
-        const A = P(a), Z = P(z), dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy);
-        const A2 = { x: A.x + dx / L * 36, y: A.y + dy / L * 36 }, Z2 = { x: Z.x - dx / L * 42, y: Z.y - dy / L * 42 };
+      const P = (id) => posAt(id, 0), E3 = { x: 571, y: 846 }, E6 = { x: 586, y: 172 };
+      const draw = (A, Z, k, bow, z) => {
+        const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy);
+        const A2 = { x: A.x + dx / L * 34, y: A.y + dy / L * 34 }, Z2 = { x: Z.x - dx / L * (z || 40), y: Z.y - dy / L * (z || 40) };
         if (k === 'Point') {
           const mx = (A2.x + Z2.x) / 2 - (dy / L) * bow, my = (A2.y + Z2.y) / 2 + (dx / L) * bow;
           el('path', { d: `M${A2.x},${A2.y} Q${mx},${my} ${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': 6, 'marker-end': 'url(#h)' }, trails);
-        } else el('path', { d: `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': 5, 'stroke-dasharray': '16 11', 'marker-end': 'url(#h)' }, trails);
+        } else if (k === 'Run') el('path', { d: `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#fff', 'stroke-width': 4.5, 'marker-end': 'url(#hw)' }, trails);
+        else el('path', { d: `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': 5, 'stroke-dasharray': '16 11', 'marker-end': 'url(#h)' }, trails);
       };
-      draw('R1', 'R2', 'Hand pass'); draw('R2', 'R3', 'Hand pass'); draw('R3', 'R4', 'Point', 70);
-      draw('R4', 'R5', 'Hand pass'); draw('R5', 'R6', 'Hand pass'); draw('R6', 'R1', 'Point', 70);
+      for (const q of [E3, E6]) el('circle', { cx: q.x, cy: q.y, r: 23, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      const C3 = { x: 548, y: 728 }, C6 = { x: 578, y: 292 };
+      draw(P('R1'), P('R2'), 'Hand pass'); draw(P('R2'), C3, 'Hand pass', 0, 30); draw(C3, E3, 'Run', 0, 26); draw(E3, P('R4'), 'Point', 60);
+      draw(P('R4'), P('R5'), 'Hand pass'); draw(P('R5'), C6, 'Hand pass', 0, 30); draw(C6, E6, 'Run', 0, 26); draw(E6, P('R1'), 'Point', 60);
+      for (const [id, q] of [['R3', C3], ['R6', C6]]) tok[id].setAttribute('transform', `translate(${q.x},${q.y})`);
       el('circle', { cx: posAt('R1', 0).x + 20, cy: posAt('R1', 0).y - 18, r: 13, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 }, ballG);
       return {};
     }
