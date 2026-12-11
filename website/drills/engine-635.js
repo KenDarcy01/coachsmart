@@ -8,53 +8,55 @@
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const X0 = 70, X1 = 690, YE = 120, GX = 380, GOAL = { x: 380, y: 120 };
   const players = {
-    R1: ['red', 380, 168, 1],
-    R2: ['red', 0, 0, 2], R3: ['red', 0, 0, 3], R4: ['red', 0, 0, 4],
+    R1: ['red', 380, 142, 1],
+    R2: ['red', 215, 322, 2], R3: ['red', 380, 322, 3], R4: ['red', 545, 322, 4],
     R5: ['red', 0, 0, 5], R6: ['red', 0, 0, 6], R7: ['red', 0, 0, 7],
-    W15: ['white', 200, 360, 15], W14: ['white', 380, 375, 14], W13: ['white', 560, 360, 13],
+    W15: ['white', 215, 205, 15], W14: ['white', 380, 205, 14], W13: ['white', 545, 205, 13],
     W12: ['white', 190, 560, 12], W11: ['white', 380, 545, 11], W10: ['white', 570, 560, 10],
-    R8: ['red', 290, 755, 8], W9: ['white', 480, 760, 9],
+    R8: ['red', 255, 770, 8], W9: ['white', 480, 760, 9],
     C: ['coach', 380, 865, 'C'],
   };
   // Backs mark goal-side: a step towards the goal from their forward, a beat behind them.
   const LAG = 0.1, GAP = 64;
   // Per player, in order: ['m', t0, t1, ...path] moves along a path; ['s', of, t0, t1] marks a forward.
   const segs = {
-    R2: [['s', 'W15', 0, 99]], R3: [['s', 'W14', 0, 99]], R4: [['s', 'W13', 0, 99]], R7: [['s', 'W10', 0, 99]],
+    // Full backs hold the line in front of the inside forwards and slide with the ball.
+    R2: [['m', 0.8, 2.2, [250, 324]], ['m', 4.8, 6.6, [215, 322]]], R3: [['m', 0.8, 2.2, [345, 324]], ['m', 4.8, 6.6, [380, 322]]],
+    R4: [['m', 0.8, 2.2, [505, 324]], ['m', 4.8, 6.6, [545, 322]]], R7: [['s', 'W10', 0, 99]],
     R5: [['s', 'W12', 0, 6.8], ['m', 6.8, 7.4, [262, 545], [282, 618]], ['m', 7.4, 8.2, [292, 655]], ['m', 9.0, 10.4, [215, 505]], ['s', 'W12', 10.4, 99]],
     R6: [['s', 'W11', 0, 7.5], ['m', 7.5, 8.7, [345, 500], [312, 525]], ['m', 8.9, 9.9, [380, 485]], ['s', 'W11', 9.9, 99]],
-    // Picture 1: high ball into the full-forward line.
-    W14: [['m', 0.6, 2.6, [410, 410], [432, 425]], ['m', 4.6, 6.2, [380, 375]]],
-    W13: [['m', 1.9, 3.6, [515, 325], [480, 300]], ['m', 4.6, 6.4, [560, 360]]],
-    W15: [['m', 1.0, 2.4, [235, 400]], ['m', 4.6, 6.0, [200, 360]]],
+    // Picture 1: inside forwards work across the goal and swap sides; 13 comes across to take the high ball.
+    W14: [['m', 0.3, 1.8, [470, 198], [548, 202]], ['m', 4.8, 6.6, [470, 200], [380, 205]]],
+    W13: [['m', 0.3, 2.3, [505, 262], [400, 266], [300, 264], [255, 256]], ['m', 4.8, 6.8, [300, 266], [460, 266], [545, 205]]],
+    W15: [['m', 0.6, 3.4, [290, 198], [335, 204]], ['m', 5.0, 6.8, [215, 205]]],
     // Picture 2: low ball into space, the back gets there first.
     W12: [['m', 6.3, 7.9, [203, 588], [218, 612]], ['m', 8.2, 9.8, [190, 560]]],
     // Picture 3: keeper's kickout to midfield, feed the half-forwards.
     W9: [['m', 10.6, 12.2, [462, 718], [455, 702]], ['m', 15.6, 17.2, [480, 760]]],
-    R8: [['m', 10.8, 12.4, [345, 725], [360, 712]], ['m', 15.6, 17.2, [290, 755]]],
+    R8: [['m', 10.6, 12.4, [330, 730], [360, 712]], ['m', 15.6, 17.2, [255, 770]]],
     W11: [['m', 11.8, 13.6, [392, 595], [398, 615]], ['m', 15.6, 17.4, [380, 545]]],
     W10: [['m', 12.8, 14.4, [520, 495], [480, 460]], ['m', 15.6, 17.4, [570, 560]]],
   };
   // Ball: [ball, from, to (or null), t0, t1, kind, at]. Each picture has its own ball.
   const PT = { x: 380, y: 80 };
   const passes = [
-    [0, 'C', 'W14', 0.8, 2.3, 'High ball'], [0, 'W14', 'W13', 2.65, 3.05, 'Hand pass'], [0, 'W13', null, 3.4, 4.25, 'Point', PT],
+    [0, 'C', 'W13', 0.7, 2.15, 'High ball'], [0, 'W13', 'W15', 2.5, 2.9, 'Hand pass'], [0, 'W15', null, 3.3, 4.15, 'Point', PT],
     [1, 'C', 'R5', 6.6, 7.4, 'Low ball'], [1, 'R5', 'R6', 7.9, 8.3, 'Hand pass'], [1, 'R6', 'C', 8.7, 9.9, 'Back to the coach'],
     [2, 'R1', 'W9', 10.6, 12.0, 'Kickout'], [2, 'W9', 'W11', 12.4, 13.2, 'Kick pass'], [2, 'W11', 'W10', 13.55, 13.95, 'Hand pass'], [2, 'W10', null, 14.25, 15.1, 'Point', PT],
   ];
   const LOFT = { 'High ball': 1, Point: 1, Kickout: 1, 'Back to the coach': 1, 'Kick pass': 0.5 };
-  const steps = ['Coach feeds a high ball into the full-forward line',
+  const steps = ['Inside forwards swap sides; coach feeds a high ball in',
     'Forwards react and work a score',
     'Coach changes the picture: a low ball into space',
     'Backs tackle or intercept, then give it back to the coach',
     "Or start from the keeper's kickout to the midfielders",
     'Midfield feeds the half-forwards: react and work a score'];
   const lineNo = [2, 3, 2, 4, 1, 3];
-  const stepStart = [0, 2.3, 6.0, 7.4, 10.3, 12.4];
-  const notes = [[0.6, '14 leads out; the back goes with him'], [2.65, 'Catch on the run, pop it inside'], [3.4, 'Strike on the run'],
-    [4.25, 'Point!'], [6.6, 'Into the space in front of 12'], [7.4, 'The back reads it and steps in front'], [7.9, 'Out of defence: hand pass, then kick it back'],
+  const stepStart = [0, 2.15, 6.0, 7.4, 10.3, 12.4];
+  const notes = [[0.3, 'Inside forwards work across the goal and swap sides'], [1.4, '13 comes across behind the backs'], [2.15, 'Take it on the run'], [2.5, 'Pop it inside to 15'], [3.3, 'Strike on the run'],
+    [4.15, 'Point!'], [6.6, 'Into the space in front of 12'], [7.4, 'The back reads it and steps in front'], [7.9, 'Out of defence: hand pass, then kick it back'],
     [10.6, 'Kickout to the middle'], [12.0, '9 wins it and looks up'], [12.4, 'Kick pass into 11 leading out'], [13.55, 'Pop to 10 cutting inside'], [15.1, 'Point!']];
-  const FLASH = [[4.25, 'Point!'], [7.4, 'Intercepted!'], [15.1, 'Point!']], DUR = 18.2;
+  const FLASH = [[4.15, 'Point!'], [7.4, 'Intercepted!'], [15.1, 'Point!']], DUR = 18.2;
 
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
@@ -149,11 +151,12 @@
         el('path', { d: o.bow ? arc(A2, Z2, 1, o.bow).d : `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: o.c || '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': `url(#${o.c ? 'hw' : 'h'})` }, trails);
       };
       // Forwards' leads (white), then the feeds into them (yellow).
-      const lead14 = { x: 410, y: 450 }, lead12 = { x: 218, y: 612 }, lead9 = { x: 455, y: 702 };
-      line(P('W14'), lead14, { c: '#fff', w: 4.5, z: 8 }); line(P('W12'), lead12, { c: '#fff', w: 4.5, z: 8 }); line(P('W9'), lead9, { c: '#fff', w: 4.5, z: 8 });
-      line(P('C'), lead14, { bow: 60, z: 16 }); line(P('C'), lead12, { bow: 90, z: 16, dash: '16 11' });
-      line(P('R1'), lead9, { bow: 230, a: 36, z: 26 });
-      for (const q of [lead14, lead12, lead9]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      const lead14 = { x: 262, y: 256 }, lead12 = { x: 218, y: 612 }, lead9 = { x: 455, y: 702 };
+      // Inside forwards swap: 13 across under the posts to the left, 15 into the middle, 14 out right.
+      el('path', { d: 'M520,232 C470,268 330,272 288,258', stroke: '#fff', 'stroke-width': 4.5, fill: 'none', 'marker-end': 'url(#hw)' }, trails);
+      line(P('W15'), { x: 335, y: 204 }, { c: '#fff', w: 4.5, z: 8 }); line(P('W14'), { x: 548, y: 180 }, { c: '#fff', w: 4.5, a: 30, z: 4, bow: -25 }); line(P('W12'), lead12, { c: '#fff', w: 4.5, z: 8 });
+      line(P('C'), lead14, { z: 16 }); line(P('C'), lead12, { z: 16, dash: '16 11' });
+      for (const q of [lead14, lead12]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
       return {};
     }
 
