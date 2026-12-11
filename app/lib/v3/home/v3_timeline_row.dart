@@ -98,14 +98,11 @@ class V3TimelineRow extends StatelessWidget {
         Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Padding(
-              padding: const EdgeInsets.only(top: 1),
-              child: Opacity(opacity: cancelled ? .45 : 1, child: _crest()),
-            ),
-            const SizedBox(width: 7),
+            Opacity(opacity: cancelled ? .45 : 1, child: _crest()),
+            const SizedBox(width: 8),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(top: 3),
+                padding: const EdgeInsets.only(top: 4),
                 child: _teamTitle(cancelled),
               ),
             ),
@@ -272,8 +269,8 @@ class V3TimelineRow extends StatelessWidget {
   Widget _crest() {
     final initial = clubName.isNotEmpty ? clubName[0].toUpperCase() : '?';
     final fallback = Container(
-      width: 20,
-      height: 20,
+      width: 26,
+      height: 26,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: Color(0xFF2A2F39),
@@ -281,24 +278,25 @@ class V3TimelineRow extends StatelessWidget {
       ),
       child: Text(
         initial,
-        style: V3.tight(11, weight: FontWeight.w700, color: _mutedSpec),
+        style: V3.tight(13, weight: FontWeight.w700, color: _mutedSpec),
       ),
     );
-    return V3CrestImage(crestUrl, size: 20, fallback: fallback);
+    return V3CrestImage(crestUrl, size: 26, fallback: fallback);
   }
 
-  // The team beside its crest, quiet grey so the title leads (option A).
+  // The team beside its crest, quiet grey so the title leads (option A;
+  // crest and name a size up, Ken 2026-12-11).
   Widget _teamTitle(bool cancelled) {
     return Text(
       e.teamName,
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: V3.inter(
-        12.5,
+        14.5,
         weight: FontWeight.w600,
-        color: cancelled ? _faint : _mutedSpec,
-        height: 1.3,
-        letterSpacing: .2,
+        color: cancelled ? _faint : V3.muted,
+        height: 1.25,
+        letterSpacing: .1,
       ),
     );
   }
@@ -438,14 +436,15 @@ class V3TimelineRow extends StatelessWidget {
     );
   }
 
-  // ✓ / ✕ pair until answered, then a Going or Not going pill; nothing when
+  // ✓ / ✕ pair until answered, then one round mark, a tick or a cross with
+  // no words so the team name has the room (Ken, 2026-12-11); nothing when
   // there is no reply and no buttons to give one (Ken, 2026-11-11).
   Widget _replyControl() {
     if (e.responseId == 3) {
-      return _pill(Icons.check_rounded, 'Going', V3.green, 'Attending');
+      return _mark(Icons.check_rounded, V3.green, 'Attending');
     }
     if (e.responseId == 4) {
-      return _pill(Icons.close_rounded, 'Not going', _softRedText, 'Declined');
+      return _mark(Icons.close_rounded, _softRedText, 'Declined');
     }
     if (!canReply(e)) return const SizedBox.shrink();
     Widget button(IconData icon, Color fill, Color ink, int id, String label) =>
@@ -488,28 +487,17 @@ class V3TimelineRow extends StatelessWidget {
     );
   }
 
-  Widget _pill(IconData icon, String text, Color color, String label) =>
-      Semantics(
+  Widget _mark(IconData icon, Color color, String label) => Semantics(
         label: label,
-        excludeSemantics: true,
         child: Container(
-          padding: const EdgeInsets.fromLTRB(8, 5, 10, 5),
+          width: 30,
+          height: 30,
           decoration: BoxDecoration(
             color: (color == V3.green ? V3.green : _softRed)
-                .withValues(alpha: color == V3.green ? .14 : .16),
-            borderRadius: BorderRadius.circular(13),
+                .withValues(alpha: color == V3.green ? .16 : .18),
+            shape: BoxShape.circle,
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 14, color: color),
-              const SizedBox(width: 4),
-              Text(
-                text,
-                style: V3.inter(12, weight: FontWeight.w700, color: color),
-              ),
-            ],
-          ),
+          child: Icon(icon, size: 18, color: color),
         ),
       );
 }
@@ -580,7 +568,7 @@ class _RailRow extends StatelessWidget {
               width: kRailDotWidth,
               child: Padding(
                 // Level with the crest and team line of the card.
-                padding: const EdgeInsets.only(top: 18),
+                padding: const EdgeInsets.only(top: 21),
                 child: Center(child: dot),
               ),
             ),

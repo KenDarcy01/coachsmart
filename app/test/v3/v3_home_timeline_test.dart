@@ -169,13 +169,14 @@ void main() {
     await tester.pumpWidget(host(row(e)));
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsNothing);
-    expect(find.text('Going'), findsOneWidget);
+    expect(find.text('Going'), findsNothing);
   });
 
-  testWidgets('declined event shows Not going', (tester) async {
+  testWidgets('declined event shows a cross, no words', (tester) async {
     final e = ev(1, now.add(const Duration(hours: 2)), response: 4);
     await tester.pumpWidget(host(row(e)));
-    expect(find.text('Not going'), findsOneWidget);
+    expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+    expect(find.text('Not going'), findsNothing);
     expect(find.byIcon(Icons.check_rounded), findsNothing);
   });
 
