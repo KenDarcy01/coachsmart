@@ -8,42 +8,48 @@
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const BOX = { TL: [140, 260], TR: [620, 260], BL: [140, 700], BR: [620, 700] }, BH = 56;
   const players = {
-    R1: ['red', 140, 260, 1], R2: ['red', 620, 700, 1], W1: ['white', 620, 260, 2], W2: ['white', 140, 700, 2],
+    R1: ['red', 140, 260, 1], R2: ['red', 620, 700, 2], W1: ['white', 620, 260, 1], W2: ['white', 140, 700, 2],
     R3: ['red', 272, 346, 3], W3: ['white', 334, 346, 3], R4: ['red', 384, 460, 4], W4: ['white', 446, 460, 4],
     R5: ['red', 272, 606, 5], W5: ['white', 334, 606, 5], R6: ['red', 384, 692, 6], W6: ['white', 446, 692, 6],
   };
-  // Moves: [t0, t1, ...path]. Markers stay a step off their player; nobody stands still for long.
+  // Moves: [t0, t1, ...path]. Ken 2026-12-11: play never stops. Every catch is on the run; the box player catches
+  // and carries straight on into play, the passer runs straight on into the box; the team keeps scoring until the
+  // other team wins it back.
   const moves = {
-    // Red attack: 3 leads, 4 pops it to 3, 3 kicks into the top-left box; 1 comes out with it, 3 goes in.
-    R3: [[0.3, 1.6, [280, 312], [320, 300]], [1.9, 2.7, [280, 320]], [3.8, 5.3, [220, 250], [142, 258]]],
-    W3: [[0.3, 1.9, [390, 320]], [2.0, 2.9, [345, 340]], [5.9, 7.4, [420, 400]]],
-    R4: [[2.0, 3.2, [410, 500]], [6.2, 7.6, [450, 470]]],
-    W4: [[2.0, 3.2, [470, 510]], [5.9, 7.4, [500, 420]]],
-    R5: [[0.5, 2.0, [230, 520]], [3.4, 4.8, [200, 560]], [5.9, 7.3, [250, 645], [345, 630]]],
-    W5: [[0.7, 2.2, [300, 540]], [4.6, 5.6, [262, 480]], [5.9, 7.0, [300, 560]], [9.3, 10.7, [200, 560], [142, 640], [142, 698]]],
-    R6: [[0.9, 2.4, [480, 620]], [6.2, 7.6, [410, 580]]],
-    W6: [[0.6, 2.2, [520, 680]], [5.9, 7.6, [470, 620]]],
-    R1: [[2.0, 3.2, [168, 288]], [3.7, 5.0, [215, 370], [250, 420]], [5.8, 7.2, [270, 500]]],
-    W2: [[7.2, 8.4, [168, 676]], [8.5, 9.8, [250, 730], [330, 700]]],
+    R4: [[0, 1.2, [360, 420]], [1.4, 3.0, [400, 470]], [3.0, 5.5, [410, 540]], [5.5, 7.0, [400, 500]], [7.0, 9.5, [380, 560]]],
+    W4: [[0.2, 1.4, [420, 410]], [1.4, 3.2, [460, 450]], [3.2, 5.8, [440, 470]], [6.0, 8.5, [490, 440]]],
+    // 3 takes the pop pass on the run, kicks it into the top-left box and runs straight on into the box.
+    R3: [[0.2, 3.4, [300, 320], [330, 305], [290, 290], [230, 275], [150, 262]], [5.0, 8.0, [165, 240]], [8.0, 10.5, [130, 280]]],
+    W3: [[0.2, 2.0, [385, 335], [375, 305]], [2.0, 3.6, [290, 330]], [3.6, 7.5, [260, 430], [270, 520]], [7.5, 10.6, [300, 610], [220, 640], [142, 660]]],
+    // 1 moves across the box, catches on the run and carries straight out; pops it to 5 who kicks into the other box.
+    R1: [[1.0, 4.6, [118, 282], [160, 308], [220, 375], [275, 430], [320, 470]], [5.0, 7.5, [360, 420]], [7.5, 10.0, [330, 380]]],
+    R5: [[1.0, 3.6, [240, 560], [255, 545]], [3.6, 6.6, [330, 565], [420, 610], [500, 680], [600, 715]], [7.5, 10.5, [640, 690]]],
+    W5: [[1.0, 4.0, [320, 610]], [4.0, 6.6, [380, 680], [460, 710]], [6.6, 9.5, [480, 730]]],
+    R2: [[3.8, 7.4, [640, 725], [630, 680], [590, 630], [540, 570], [480, 530]], [7.6, 10.0, [440, 540]]],
+    // Whites win it back: 6 tackles 1 coming out, runs on, pops to 3 who kicks into the bottom-left box.
+    W6: [[0.6, 3.0, [530, 620]], [5.3, 6.9, [470, 600], [455, 590]], [7.2, 8.8, [440, 640], [350, 650]], [9.2, 11.0, [330, 600]]],
+    R6: [[0.9, 3.0, [470, 640]], [3.0, 6.0, [450, 560], [560, 450]], [7.0, 9.5, [520, 500]]],
+    W1: [[2.0, 5.0, [640, 280]], [5.0, 8.0, [600, 240]], [8.0, 11.0, [630, 270]]],
+    W2: [[8.4, 11.6, [118, 722], [160, 728], [260, 745], [340, 705]]],
   };
-  const LAG = 0.35;
-  const shadows = [];
   const balls = [
-    { life: [0, 11.6], first: 'R4', passes: [['R4', 'R3', 1.55, 1.95, 'Hand pass'], ['R3', 'R1', 2.6, 3.4, 'Kick pass'],
-      ['R1', 'W5', 5.2, 5.55, 'Hand pass'], ['W5', 'W2', 7.3, 8.15, 'Kick pass']] },
+    { life: [0, 12], first: 'R4', passes: [['R4', 'R3', 0.8, 1.2, 'Hand pass'], ['R3', 'R1', 1.75, 2.55, 'Kick pass'],
+      ['R1', 'R5', 3.9, 4.25, 'Hand pass'], ['R5', 'R2', 4.9, 5.6, 'Kick pass'], ['R2', 'W6', 6.9, 7.15, 'Tackle'],
+      ['W6', 'W3', 8.2, 8.55, 'Hand pass'], ['W3', 'W2', 9.0, 9.7, 'Kick pass']] },
   ];
-  const FLASH = [[3.4, 'In the box!'], [5.55, 'Turnover!'], [8.15, 'In the box!']], DUR = 11.8;
+  const FLASH = [[2.55, 'Score!'], [5.6, 'Score!'], [7.15, 'Won back!'], [9.7, 'Score!']], DUR = 12.0;
   const steps = ['4 v 4 in the middle, one target player in each box',
-    'Keep possession and pass into one of your own boxes',
-    'The box player is released with the ball; the passer goes into the box',
-    'Turnover: whites win it and go for their boxes',
-    'White 2 is released; white 5 goes into the box'];
-  const lineNo = [1, 2, 3, 1, 4];
-  const stepStart = [0, 1.55, 3.4, 5.3, 8.15];
-  const notes = [[0.3, 'Move to make a passing lane'], [1.55, 'Head up: which box is open?'], [2.0, 'Box player moves across to show for it'],
-    [3.8, 'Released player goes straight into play'], [5.3, 'Read the pass and step in front'], [6.0, 'Spread out, find the free box'],
-    [7.3, 'Weight it so it can be caught in the box'], [9.0, 'Passer takes over in the box']];
+    'Kick it in: the box player catches on the run and carries straight out, the passer runs straight in',
+    'Play on: reds keep scoring until whites win it back',
+    'Whites win it back with a tackle',
+    'Whites go for their own boxes: same again'];
+  const lineNo = [1, 3, 2, 1, 4];
+  const stepStart = [0, 1.75, 3.9, 6.6, 7.3];
+  const notes = [[0.2, 'Take it on the run'], [1.75, 'Head up: which box is open?'], [2.0, 'Box player moves across to show for it'],
+    [2.6, 'No stopping: out with the ball, straight back into play'], [3.9, 'Keep going: next box'], [6.6, 'Win it back, then go'],
+    [7.3, 'Spread out, find the free box'], [9.0, 'Weight it so it can be caught on the run'], [9.8, 'Passer runs on into the box']];
 
+  const LAG = 0.35, shadows = [];
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
   const along = (pts, u) => {
