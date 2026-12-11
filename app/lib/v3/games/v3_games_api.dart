@@ -149,6 +149,35 @@ class V3GamesApi {
     return parseGames(rows);
   }
 
+  /// One game by id, null when it doesn't exist or I can't see it.
+  Future<V3Game?> gameById(int gameId) async {
+    try {
+      final r = await SupaFlow.client
+          .from('games')
+          .select(kGameColumns)
+          .eq('game_id', gameId)
+          .eq('is_active', true)
+          .maybeSingle();
+      return r == null ? null : V3Game.fromJson(r);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// The owning club (id, name) of a shared game, from the public
+  /// game-share function; null for a public game or when unknown.
+  Future<(int, String)?> sharedGameClub(int gameId) async {
+    try {
+      final r = await SupaFlow.client.functions.invoke('game-share',
+          method: HttpMethod.get, queryParameters: {'id': '$gameId'});
+      final d = r.data;
+      if (d is Map && d['kind'] == 'club' && d['club_id'] is int) {
+        return (d['club_id'] as int, '${d['club_name'] ?? ''}');
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// My favourite game ids.
   Future<Set<int>> favouriteIds() async =>
       parseFavouriteIds(await SupaFlow.client.rpc('get_user_game_links'));
@@ -312,6 +341,29 @@ class V3OfflineGamesApi extends V3GamesApi {
               moreClubs.contains(g.clubId))
             g
       ];
+  @override
+  Future<V3Game?> gameById(int gameId) async {
+    for (final g in allGames) {
+      if (g.gameId == gameId &&
+          (g.clubId == null ||
+              g.clubId == clubId ||
+              coaching.containsKey(g.clubId))) {
+        return g;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<(int, String)?> sharedGameClub(int gameId) async {
+    for (final g in allGames) {
+      if (g.gameId == gameId && g.clubId != null) {
+        return (g.clubId!, coaching[g.clubId] ?? club);
+      }
+    }
+    return null;
+  }
+
   @override
   Future<Set<int>> favouriteIds() async => {...favourites};
   @override

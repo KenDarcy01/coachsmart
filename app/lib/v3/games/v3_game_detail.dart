@@ -875,6 +875,18 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         // The name is shown big under the picture (Ken picked A, 2026-12-11).
         title: null,
         actions: [
+          // Shared link (Ken 2026-12-11): public games open on the web for
+          // anyone; a club's game opens only in the app, for its coaches.
+          IconButton(
+              tooltip: 'Share game',
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              icon: const Icon(Icons.ios_share, color: V3.text),
+              onPressed: () {
+                V3Track.event('game_share', {'game_id': _g.gameId});
+                V3Share.text(context,
+                    '${_g.name}\nhttps://coachsmart.app/g/${_g.gameId}',
+                    subject: _g.name);
+              }),
           if (_g.canFavourite)
             ListenableBuilder(
               listenable: widget.favourites,

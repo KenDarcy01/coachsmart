@@ -469,6 +469,14 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               path: 'resources',
               builder: (context, params) => const V3Coaching(), // v3
             ),
+            // Shared game link (coachsmart.app/g/<id>), Ken 2026-12-11.
+            FFRoute(
+              name: V3SharedGamePage.routeName,
+              path: V3SharedGamePage.routePath,
+              requireAuth: true,
+              builder: (context, params) => V3SharedGamePage(
+                  gameId: params.getParam('id', ParamType.int) ?? 0),
+            ),
             FFRoute(
               name: 'ResourcesAdd',
               path: 'resourcesAdd',
