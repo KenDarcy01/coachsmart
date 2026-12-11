@@ -92,7 +92,26 @@
       tok[id] = g;
     }
     const place = (t) => { for (const id in tok) { const p = posAt(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
-    if (opt.still) { place(0); return {}; }
+    if (opt.still) {
+      // Set-up picture with arrows for the direction only (Ken 2026-12-11): solo legs white, kick dashed yellow.
+      place(0);
+      const wm = el('marker', { id: 'hw', viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 4, markerHeight: 4, orient: 'auto' }, defs);
+      el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#fff' }, wm);
+      const arrow = (pts, o) => {
+        const q = pts.map(([x, y]) => M(x, y));
+        el('path', { d: 'M' + q.map((p) => `${p.x},${p.y}`).join(' L'), fill: 'none', 'stroke-linecap': 'round', ...o }, svg);
+      };
+      const W1 = { stroke: '#fff', 'stroke-width': 5, 'marker-end': 'url(#hw)' };
+      const lbl = (txt, cx, cy) => { const { x, y } = M(cx, cy); const g = el('g', {}, svg), w = txt.length * 11 + 26;
+        el('rect', { x: x - w / 2, y: y - 18, width: w, height: 34, rx: 17, fill: '#14181b', opacity: .85 }, g);
+        const t = el('text', { x, y: y + 6, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, g); t.textContent = txt; };
+      arrow([[255, 505], [150, 480]], W1);
+      arrow([[145, 455], [355, 393]], W1);
+      arrow([[385, 355], [278, 150]], { stroke: '#FFD400', 'stroke-width': 5, 'stroke-dasharray': '14 10', 'marker-end': 'url(#h)' });
+      arrow([[236, 160], [248, 470]], { ...W1, 'stroke-dasharray': '3 11', 'stroke-width': 4.5 });
+      lbl('Solo', 175, 525); lbl('Solo', 330, 440); lbl('Kick', 352, 250); lbl('Solo back', 180, 300);
+      return {};
+    }
 
     const arc = (A, Z, u, bow) => {
       const mx = (A.x + Z.x) / 2, my = (A.y + Z.y) / 2, dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy) || 1;
