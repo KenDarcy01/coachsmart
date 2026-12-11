@@ -21,14 +21,19 @@ EventsStruct ev(
   int noReply = 3,
   int declined = 2,
   String squad = '',
+  String meet = '17:30',
+  String type = 'Training',
+  String title = 'Football Training',
+  String team = 'Boys 2013',
 }) =>
     EventsStruct.fromMap({
       'event_id': id,
       'event_date_time': '${t.toIso8601String()}+00:00',
       'event_date_time_formatted': '',
-      'meet_time': '17:30',
-      'event_title': 'Football Training',
-      'team_name': 'Boys 2013',
+      'meet_time': meet,
+      'event_type': type,
+      'event_title': title,
+      'team_name': team,
       'team_id': 7,
       'club_id': 1,
       'squad_name': squad,
@@ -142,7 +147,7 @@ void main() {
     await tester.pumpWidget(host(row(e, onReply: (r) => replied = r)));
     expect(find.text('in 2h 50m'), findsOneWidget);
     expect(find.text('Meet 17:30', findRichText: true), findsOneWidget);
-    expect(find.text('BOYS 2013'), findsOneWidget);
+    expect(find.text('Boys 2013'), findsOneWidget);
     expect(find.text('14'), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
     expect(find.text('2'), findsOneWidget);
@@ -164,6 +169,67 @@ void main() {
     await tester.pumpWidget(host(row(e)));
     expect(find.byIcon(Icons.check_rounded), findsOneWidget);
     expect(find.byIcon(Icons.close_rounded), findsNothing);
+    expect(find.text('Going'), findsOneWidget);
+  });
+
+  testWidgets('declined event shows Not going', (tester) async {
+    final e = ev(1, now.add(const Duration(hours: 2)), response: 4);
+    await tester.pumpWidget(host(row(e)));
+    expect(find.text('Not going'), findsOneWidget);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+  });
+
+  testWidgets('no meet time: venue beside the time, no pin', (tester) async {
+    final e = ev(1, now.add(const Duration(hours: 2)), meet: '');
+    await tester.pumpWidget(host(row(e)));
+    expect(find.text('Club Astro'), findsOneWidget);
+    expect(find.byIcon(Icons.location_on), findsNothing);
+    expect(find.textContaining('Meet', findRichText: true), findsNothing);
+    expect(find.text('in 2h'), findsOneWidget);
+  });
+
+  testWidgets('a match gets the Match tag, training does not', (tester) async {
+    await tester.pumpWidget(host(row(
+      ev(1, now.add(const Duration(hours: 2)), type: 'Match'),
+    )));
+    expect(find.text('MATCH'), findsOneWidget);
+    await tester
+        .pumpWidget(host(row(ev(1, now.add(const Duration(hours: 2))))));
+    expect(find.text('MATCH'), findsNothing);
+  });
+
+  testWidgets('no replies asked for: no bar, counts or buttons',
+      (tester) async {
+    final e = ev(1, now.add(const Duration(hours: 2)), ask: false);
+    await tester.pumpWidget(host(row(e)));
+    expect(find.text('14'), findsNothing);
+    expect(find.byIcon(Icons.check_rounded), findsNothing);
+  });
+
+  testWidgets('long names and every tag fit a narrow phone', (tester) async {
+    tester.view.physicalSize = const Size(320, 700);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final e = ev(
+      1,
+      now.add(const Duration(hours: 2)),
+      type: 'Match',
+      paid: true,
+      squad: 'Blue',
+      team: 'Clontarf Senior Hurlers and Development Panel',
+      title: 'Strength and conditioning with recovery session after',
+    );
+    await tester.pumpWidget(host(row(e)));
+    expect(tester.takeException(), isNull);
+    expect(find.text('MATCH'), findsOneWidget);
+    expect(find.text('PAID'), findsOneWidget);
+    await tester.pumpWidget(host(row(
+      ev(2, now.add(const Duration(hours: 2)),
+          meet: '',
+          team: 'Clontarf Senior Hurlers and Development Panel',
+          title: 'Strength and conditioning with recovery session after'),
+    )));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('cancelled: tag, no ring, no reply control', (tester) async {
@@ -183,7 +249,7 @@ void main() {
     );
     await tester.pumpWidget(host(row(e)));
     expect(find.text('PAID'), findsOneWidget);
-    expect(find.text('BOYS 2013'), findsOneWidget);
+    expect(find.text('Boys 2013'), findsOneWidget);
     expect(find.text('Blue'), findsOneWidget);
   });
 
