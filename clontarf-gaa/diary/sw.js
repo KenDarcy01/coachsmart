@@ -2,9 +2,9 @@
 // open without signal. Always tries the network first so changes show at once;
 // the saved copy is only used when the phone is offline.
 // Supabase (logins, ticks, plan) and other sites are never touched.
-const CACHE = 'clontarf-diary-v1';
+const CACHE = 'clontarf-diary-v2';
 const SHELL = ['./', 'diary.css', 'account.js', 'diary.js', 'install.js', 'manifest.webmanifest',
-  'icons/icon-192.png', '../images/clontarf-crest.png'];
+  'icons/icon-192.png', 'icons/crest-white-edge.png', '../images/clontarf-crest.png'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
