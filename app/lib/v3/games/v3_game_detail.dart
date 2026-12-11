@@ -151,9 +151,19 @@ class V3GameDetailView extends StatelessWidget {
       ...pictures,
       if (g.howToPlay.trim().isNotEmpty)
         _Section('How to Play', [
-          for (final l in steps.intro) _Para(l),
-          for (var i = 0; i < steps.steps.length; i++)
-            _Step(i + 1, steps.steps[i]),
+          if (g.phases case final phases?)
+            // Phase headings (Ken 2026-12-11): pill + title, grey timing
+            // note, then the steps, numbered from 1 again in each phase.
+            for (final (i, b) in phases.indexed) ...[
+              if (b.tag.isNotEmpty) _PhaseHead(b, first: i == 0),
+              for (final l in b.intro) _Para(l),
+              for (var k = 0; k < b.steps.length; k++) _Step(k + 1, b.steps[k])
+            ]
+          else ...[
+            for (final l in steps.intro) _Para(l),
+            for (var i = 0; i < steps.steps.length; i++)
+              _Step(i + 1, steps.steps[i])
+          ],
         ]),
       if (g.variations.trim().isNotEmpty)
         _Section(variationsLabel, [
@@ -500,6 +510,69 @@ class _Section extends StatelessWidget {
       ]),
     );
   }
+}
+
+/// "PHASE 2" pill with the phase title beside it and the timing note under
+/// it; a thin rule above every phase but the first.
+class _PhaseHead extends StatelessWidget {
+  const _PhaseHead(this.block, {required this.first});
+  final PhaseBlock block;
+  final bool first;
+  @override
+  Widget build(BuildContext context) => Container(
+        margin: EdgeInsets.only(top: first ? 0 : 8, bottom: 12),
+        padding: EdgeInsets.only(top: first ? 0 : 16),
+        decoration: first
+            ? null
+            : const BoxDecoration(
+                border: Border(top: BorderSide(color: V3.line, width: 1)),
+              ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: V3.green,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Text(
+                    block.tag.toUpperCase(),
+                    style: V3.inter(
+                      12,
+                      weight: FontWeight.w700,
+                      color: V3.bg,
+                      letterSpacing: 0.6,
+                    ),
+                  ),
+                ),
+                if (block.title.isNotEmpty) ...[
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Text(
+                        block.title,
+                        style:
+                            V3.inter(16, weight: FontWeight.w600, height: 1.3),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+            if (block.sub.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(block.sub,
+                  style: V3.inter(14, color: V3.muted, height: 1.4)),
+            ],
+          ],
+        ),
+      );
 }
 
 class _Para extends StatelessWidget {

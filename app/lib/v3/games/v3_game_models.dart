@@ -270,6 +270,10 @@ class V3Game {
   /// Numbered steps and intro text of "How to play".
   GameSteps get steps => splitSteps(howToPlay);
 
+  /// "How to play" split into phases, or null when it names no phases.
+  List<PhaseBlock>? get phases =>
+      phaseBlocks(howToPlay, [for (final p in pictures) p.label]);
+
   /// The "Make it harder" ideas, from the Variations text.
   List<String> get harderIdeas => splitIdeas(variations);
 
@@ -367,6 +371,145 @@ GameSteps splitSteps(String text) {
   }
   if (steps.length < 2) return GameSteps(lines, const []);
   return GameSteps(intro, steps);
+}
+
+/// One phase of "How to play": "Phase 2" tag, its title, a grey note
+/// (timing), then text lines and numbered steps.
+class PhaseBlock {
+  PhaseBlock(this.tag);
+  final String tag;
+  String title = '', sub = '';
+  final List<String> intro = [], steps = [];
+}
+
+/// Splits "How to play" into phases when the text has "Phase N" in it, else
+/// null (then use [splitSteps]). A phase can be its own line ("PHASE 1:
+/// RAISE, lift the heart rate (0:00 to 0:40). Out and back"), start a
+/// numbered step ("7. Phase 2: add a defender ...", "1. Phase 1
+/// (anticlockwise): ...", "1. Phase 1, the pattern: ...") or a bullet. Steps
+/// before a "Phase 2" become Phase 1. A phase with no title of its own takes
+/// its picture label's title ("Phase 2: Add defenders") when there is one.
+/// Port of splitPhases() in supabase/functions/_shared/pdf-kit.ts, so the
+/// game card PDF prints the same headings (Ken 2026-12-11).
+List<PhaseBlock>? phaseBlocks(String text, [List<String> labels = const []]) {
+  var t = text.trim();
+  if (RegExp(r'(^|\s)1[.)]\s').hasMatch(t) &&
+      RegExp(r'\s2[.)]\s').hasMatch(t)) {
+    t = t.replaceAll(RegExp(r'\s+(?=\d{1,2}[.)]\s)'), '\n');
+  }
+  final lines = [
+    for (final l in t.split('\n'))
+      if (l.trim().isNotEmpty) l.trim(),
+  ];
+  final ph = RegExp(r'^phase\s*(\d{1,2})\b\s*(.*)$', caseSensitive: false);
+  final numRe = RegExp(r'^(\d{1,2})[.)]\s+(.*)$');
+  final bulRe = RegExp(r'^[•*\-–]\s*(.*)$');
+  String bodyOf(String l) =>
+      (numRe.firstMatch(l)?.group(2) ?? bulRe.firstMatch(l)?.group(1) ?? l)
+          .trim();
+  if (!lines.any((l) => ph.hasMatch(bodyOf(l)))) return null;
+  final numbered = lines.where((l) => numRe.hasMatch(l)).length >= 2;
+  // "RUNNING MECHANICS, sharpen" -> "Running mechanics, sharpen".
+  final shout = RegExp(r'^[A-Z]{4,}[,:.]?$');
+  String cap(String s) {
+    final w = s.split(' ');
+    for (var i = 0; i < w.length && shout.hasMatch(w[i]); i++) {
+      w[i] = i > 0
+          ? w[i].toLowerCase()
+          : w[i][0] + w[i].substring(1).toLowerCase();
+    }
+    final r = w.join(' ');
+    return r.isEmpty ? r : r[0].toUpperCase() + r.substring(1);
+  }
+
+  final blocks = <PhaseBlock>[];
+  var cur = PhaseBlock('');
+  void push() {
+    if (cur.tag.isNotEmpty || cur.intro.isNotEmpty || cur.steps.isNotEmpty) {
+      blocks.add(cur);
+    }
+  }
+
+  final lead = RegExp(r'^[:,\-–.]\s*');
+  for (final line in lines) {
+    final isNum = numRe.hasMatch(line);
+    final isBul = !isNum && bulRe.hasMatch(line);
+    var body = bodyOf(line);
+    final pm = ph.firstMatch(body);
+    if (pm != null) {
+      push();
+      cur = PhaseBlock('Phase ${int.parse(pm.group(1)!)}');
+      var rest = pm.group(2)!.trim();
+      if (!isNum && !isBul) {
+        // A heading line: title, then "(timing)" and any note after the
+        // first full stop.
+        rest = rest.replaceFirst(lead, '');
+        final dot = rest.indexOf(RegExp(r'\.\s'));
+        var head = dot >= 0
+            ? rest.substring(0, dot)
+            : rest.replaceFirst(RegExp(r'\.$'), '');
+        final note = dot >= 0 ? rest.substring(dot + 1).trim() : '';
+        var time = '';
+        final tm = RegExp(r'\s*\(([^)]*)\)\s*$').firstMatch(head);
+        if (tm != null) {
+          time = tm.group(1)!.trim();
+          head = head.substring(0, tm.start);
+        }
+        cur.title = cap(head.trim());
+        cur.sub = [time, note].where((s) => s.isNotEmpty).join(' · ');
+        continue;
+      }
+      final paren =
+          RegExp(r'^\(([^)]{1,60})\)\s*[:,\-–.]?\s*(.*)$').firstMatch(rest);
+      final named =
+          RegExp(r'^[,\-–]\s*([^:.]{1,40}):\s*(.*)$').firstMatch(rest);
+      if (paren != null) {
+        cur.title = cap(paren.group(1)!.trim());
+        rest = paren.group(2)!;
+      } else if (named != null) {
+        cur.title = cap(named.group(1)!.trim());
+        rest = named.group(2)!;
+      } else {
+        rest = rest.replaceFirst(lead, '');
+      }
+      body = rest.trim();
+      if (body.isEmpty) continue;
+    }
+    if (isNum && numbered) {
+      cur.steps.add(cap(body));
+    } else if (!isNum && !isBul && numbered && cur.steps.isNotEmpty) {
+      cur.steps[cur.steps.length - 1] = '${cur.steps.last} $body';
+    } else {
+      cur.intro.add(isBul ? '• ${cap(body)}' : cap(body));
+    }
+  }
+  push();
+  // Steps before "Phase 2" are Phase 1.
+  if (blocks.length > 1 &&
+      blocks[0].tag.isEmpty &&
+      blocks[1].tag == 'Phase 2') {
+    final first = PhaseBlock('Phase 1')
+      ..intro.addAll(blocks[0].intro)
+      ..steps.addAll(blocks[0].steps);
+    blocks[0] = first;
+  }
+  final labelRe = RegExp(
+    r'^phase\s*(\d+)\s*[:,\-–]?\s*(.*)$',
+    caseSensitive: false,
+  );
+  for (final b in blocks) {
+    if (b.tag.isEmpty || b.title.isNotEmpty) continue;
+    for (final l in labels) {
+      final m = labelRe.firstMatch(l.trim());
+      if (m != null &&
+          'Phase ${int.parse(m.group(1)!)}' == b.tag &&
+          m.group(2)!.trim().isNotEmpty) {
+        b.title = cap(m.group(2)!.trim());
+        break;
+      }
+    }
+  }
+  return blocks;
 }
 
 /// Splits "• a • b", "- a - b" or multi-line text into separate ideas.
