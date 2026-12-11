@@ -161,19 +161,11 @@
         let d = ''; for (let i = 0; i <= 80; i++) { const p = pos(id, t0 + (t1 - t0) * i / 80); d += (i ? ' L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1); }
         el('path', { d, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
       };
-      // Runs: both defenders round the near cone, both attackers round the far cone and on through the moves.
-      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 6.0); run(atk[1], 2.9, 5.35);
-      const line = (A, Z, o) => {
-        const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy), a = o.a || 30, z = o.z || 30;
-        const A2 = { x: A.x + dx / L * a, y: A.y + dy / L * a }, Z2 = { x: Z.x - dx / L * z, y: Z.y - dy / L * z };
-        el('path', { d: o.bow ? arc(A2, Z2, 1, o.bow).d : `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': 'url(#h)' }, trails);
-      };
-      // Every pass, from where it is played to where it is caught, then the point.
-      passes.forEach(([, a, z, t0, t1, k]) => {
-        const A = pos(a, t0), Z = z ? pos(z, t1) : PT;
-        line(A, Z, { dash: DASH[k] ? '16 11' : null, bow: a === 'C' ? 0 : z ? 0 : (ph === 1 ? -30 : 30), a: a === 'C' ? 30 : 26, z: z ? 26 : 20 });
-        if (z && a !== 'C') el('circle', { cx: Z.x, cy: Z.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
-      });
+      // Like the original card: one defender's run round the near cone, one attacker's round the far cone,
+      // and the coach's ball in. The passing is left to the animation.
+      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 2.4);
+      const A = pos('C', 0), Z = { x: 380, y: 560 }, L = Math.hypot(Z.x - A.x, Z.y - A.y);
+      el('path', { d: `M${A.x},${A.y + 34} L${Z.x},${Z.y}`, stroke: '#FFD400', 'stroke-width': 6, 'marker-end': 'url(#h)' }, trails);
       // Labels: who attacks and who defends in this phase.
       const tag = (x, y, txt) => {
         const g = el('g', {}, svg), w = txt.length * 11 + 28;
