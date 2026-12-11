@@ -71,8 +71,6 @@
     for (const id in players) {
       const g = el('g', {}, people);
       el('ellipse', { cx: 3, cy: 7, rx: 26, ry: 26, fill: '#000', opacity: .22 }, g);
-      // Hurley held to the right of the player.
-      el('path', { d: 'M18,-14 L30,22 Q32,30 24,32 L19,30', fill: 'none', stroke: '#d9b77e', 'stroke-width': 6, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g);
       el('circle', { r: 26, fill: acc, stroke: '#fff', 'stroke-width': 4 }, g);
       const nt = el('text', { y: 8, 'text-anchor': 'middle', 'font-size': 25, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
       nt.textContent = players[id][3];
