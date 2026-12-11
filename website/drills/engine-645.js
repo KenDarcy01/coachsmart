@@ -3,43 +3,71 @@
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   // Laid out as on the game's picture (Clontarf, Shooting Circle): start queue bottom right,
-  // Player 2 right, Player 3 queue at the top, Player 4 left, H-posts in the middle.
-  const GOAL = { x: 367, y: 664 };
-  const players = {
-    P1: [449, 706, 1], P6: [449, 766, 6], P7: [449, 826, 7], P8: [449, 886, 8],
-    P2: [521, 380, 2], P3: [332, 182, 3], P5: [332, 132, 5], P4: [215, 372, 4],
+  // Player 2 out on the right wing, Player 3 queue at the top, Player 4 out on the left wing,
+  // H-posts in the middle. Phase 2 is the mirror image: clockwise, working off the left side.
+  // Ken 2026-12-11: receivers never stop to take a pass, so each run is one continuous path.
+  const BASE = {
+    goal: { x: 367, y: 664 },
+    players: { P1: [449, 706, 1], P6: [449, 766, 6], P7: [449, 826, 7], P8: [449, 886, 8],
+      P2: [652, 380, 2], P3: [332, 182, 3], P5: [332, 132, 5], P4: [100, 372, 4] },
+    cones: [[704, 380], [332, 84], [48, 372]],
+    // Straight steps: [player, t0, t1, x, y]
+    moves: [['P6', 1.4, 2.0, 449, 706], ['P7', 1.6, 2.2, 449, 766], ['P8', 1.8, 2.4, 449, 826], ['P5', 3.55, 4.0, 332, 182]],
+    // Runs: [player, t0, t1, [points]] at one flowing pace (eased only at the very start and end)
+    runs: [
+      ['P1', 0.8, 4.3, [[449, 706], [449, 520], [446, 420], [432, 340], [400, 262], [366, 196], [338, 140], [332, 132]]],
+      ['P3', 3.45, 5.5, [[332, 182], [318, 250], [300, 320], [290, 390], [292, 450], [300, 490]]],
+      ['P3', 5.9, 8.4, [[300, 490], [395, 630], [590, 720], [590, 890], [449, 886]]],
+    ],
+    trails: [['P1', 0.8, 2.7, 3.6], ['P3', 3.45, 5.0, 6.0]],
+    passes: [['P1', 'P2', 0.35, 0.85, 'Hand pass'], ['P2', 'P1', 1.45, 1.95, 'Pop pass'], ['P1', 'P3', 2.45, 2.9, 'Hand pass'],
+      ['P3', 'P4', 3.25, 3.7, 'Hand pass'], ['P4', 'P3', 4.05, 4.55, 'Pop pass'], ['P3', 'GOAL', 4.95, 5.4, 'Shot']],
   };
-  const cones = [[571, 380], [332, 84], [171, 372]];
-  // Moves: [player, t0, t1, x, y] (each starts where the player is).
-  const moves = [
-    ['P1', 1.0, 2.0, 449, 430], ['P1', 2.0, 2.6, 440, 372],
-    ['P6', 1.4, 2.0, 449, 706], ['P7', 1.6, 2.2, 449, 766], ['P8', 1.8, 2.4, 449, 826],
-    ['P1', 3.0, 4.4, 332, 132], ['P5', 3.7, 4.2, 332, 182],
-    ['P3', 3.6, 4.6, 300, 405], ['P3', 4.6, 5.0, 296, 440],
-    ['P3', 5.9, 6.9, 395, 630], ['P3', 6.9, 7.4, 590, 720], ['P3', 7.4, 7.9, 590, 890], ['P3', 7.9, 8.4, 449, 886],
-  ];
-  // Ball: [from, to ('GOAL' = the net), t0, t1, kind]
-  const passes = [['P1', 'P2', 0.4, 0.9, 'Hand pass'], ['P2', 'P1', 1.5, 1.95, 'Pop pass'], ['P1', 'P3', 2.5, 2.95, 'Hand pass'],
-    ['P3', 'P4', 3.3, 3.7, 'Hand pass'], ['P4', 'P3', 4.3, 4.7, 'Pop pass'], ['P3', 'GOAL', 5.1, 5.6, 'Shot']];
   const steps = ['Player 1 hand passes to Player 2 and runs past for a pop pass back',
     "Player 1 hand passes to Player 3, then joins the back of Player 3's queue",
     'Player 3 hand passes to Player 4 and runs past for a pop pass back',
     'Player 3 shoots on goal at pace',
     'Player 3 gets the ball and joins the back of the starting queue'];
   const stepStart = [0.3, 2.4, 3.2, 4.8, 5.9];
-  const notes = [[0.3, 'Crisp hand pass, weighted in front'], [1.4, 'Take the pop pass at full pace'], [2.4, 'Follow your pass to the top queue'],
-    [3.2, 'Time the run, don’t stop'], [4.8, 'Head up, compose, then shoot'], [5.65, 'Goal!'], [5.9, 'Next player in the queue goes']];
-  const SCORE = 5.65, DUR = 9.6;
+  const SCORE = 5.45, DUR = 9.8;
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
+  // Eased in over the first 15% and out over the last 15%, steady in between (no stop mid-run).
+  const flow = (u) => { const a = 0.15, v = 1 / (1 - a); if (u < a) return v * u * u / (2 * a); if (u > 1 - a) return 1 - v * (1 - u) * (1 - u) / (2 * a); return v * (u - a / 2); };
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
+  const along = (pts, u) => {
+    const seg = []; let tot = 0;
+    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); seg.push(d); tot += d; }
+    let k = u * tot;
+    for (let i = 0; i < seg.length; i++) {
+      if (k <= seg[i] || i === seg.length - 1) { const f = seg[i] ? Math.min(1, k / seg[i]) : 1; return { x: pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, y: pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f }; }
+      k -= seg[i];
+    }
+    return { x: pts[pts.length - 1][0], y: pts[pts.length - 1][1] };
+  };
+  const mirror = (C) => {
+    const mx = (x) => 760 - x, mp = ([x, y, n]) => [mx(x), y, n];
+    const players = {}; for (const k in C.players) players[k] = mp(C.players[k]);
+    return { ...C, goal: { x: mx(C.goal.x), y: C.goal.y }, players, cones: C.cones.map(([x, y]) => [mx(x), y]),
+      moves: C.moves.map(([w, a, b, x, y]) => [w, a, b, mx(x), y]), runs: C.runs.map(([w, a, b, pts]) => [w, a, b, pts.map(([x, y]) => [mx(x), y])]) };
+  };
+  const CONF = {
+    1: { ...BASE, shot: 'Shot off the right',
+      notes: [[0.3, 'Crisp hand pass, weighted in front'], [1.4, "Take the pop pass at full pace, don't stop"], [2.4, 'Follow your pass to the top queue'],
+        [3.2, 'Time the run, keep moving'], [4.8, 'Head up, compose, then shoot'], [5.45, 'Goal!'], [5.9, 'Next player in the queue goes']] },
+    2: { ...mirror(BASE), shot: 'Shot off the left',
+      notes: [[0.3, 'Reversed: work off the left side'], [1.4, "Take the pop pass at full pace, don't stop"], [2.4, 'Follow your pass to the top queue'],
+        [3.2, 'Time the run, keep moving'], [4.8, 'Shoot off the left'], [5.45, 'Goal!'], [5.9, 'Next player in the queue goes']] },
+  };
+
+  function build(svg, B, phase) {
+  const C = CONF[phase] || CONF[1], GOAL = C.goal, players = C.players, cones = C.cones, passes = C.passes, notes = C.notes;
   const posAt = (id, t) => {
     if (id === 'GOAL') return GOAL;
     let p = { x: players[id][0], y: players[id][1] };
-    for (const [w, t0, t1, x, y] of moves) if (w === id && t >= t0) p = lerp(p, { x, y }, ease(c01((t - t0) / (t1 - t0))));
+    for (const [w, t0, t1, x, y] of C.moves) if (w === id && t >= t0) p = lerp(p, { x, y }, ease(c01((t - t0) / (t1 - t0))));
+    for (const [w, t0, t1, pts] of C.runs) if (w === id && t >= t0) p = along(pts, flow(c01((t - t0) / (t1 - t0))));
     return p;
   };
-
-  function build(svg, B) {
   svg.innerHTML = '';
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
   const defs = el('defs', {}, svg);
@@ -88,7 +116,7 @@
   const passEls = passes.map((p) => p[4] === 'Shot'
     ? el('path', { stroke: '#FFD400', 'stroke-width': 7, 'marker-end': 'url(#h)', opacity: 0 }, trails)
     : el('path', { stroke: '#FFD400', 'stroke-width': 5, 'stroke-dasharray': '16 11', 'marker-end': 'url(#h)', opacity: 0 }, trails));
-  const runs = [['P1', 1.0, 2.6, 3.4], ['P3', 3.6, 5.0, 5.8]];
+  const runs = C.trails;
   const runEls = runs.map(() => el('path', { stroke: '#fff', 'stroke-width': 4.5, 'marker-end': 'url(#hw)', opacity: 0 }, trails));
   const kindG = el('g', { opacity: 0 }, svg);
   const kindR = el('rect', { height: 40, rx: 20, fill: '#14181b', opacity: .9 }, kindG);
@@ -104,12 +132,12 @@
       if (t < t0) { e.setAttribute('opacity', 0); return; }
       const A = off(posAt(a, t0)), Z = z === 'GOAL' ? GOAL : off(posAt(z, t1)), u = c01((t - t0) / (t1 - t0)), at = lerp(A, Z, ease(u));
       b = u < 1 ? at : (z === 'GOAL' ? GOAL : off(posAt(z, t)));
-      if (t <= t1 + 0.4) kind = { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
+      if (t <= t1 + 0.4) kind = k === 'Shot' ? { k: C.shot, x: Z.x + (players.P6[0] > GOAL.x ? -150 : 150), y: Z.y + 50 } : { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
       e.setAttribute('d', `M${A.x},${A.y} L${at.x},${at.y}`);
       e.setAttribute('opacity', c01(1 - (t - t1 - 0.9) / 0.5));
     });
     // The shot stays in the net until Player 3 picks it up and carries it back.
-    if (t >= 6.9) b = off(posAt('P3', t));
+    if (t >= 6.75) b = off(posAt('P3', t));
     runs.forEach(([id, t0, t1, t2], i) => {
       const e = runEls[i];
       if (t < t0 + 0.05) { e.setAttribute('opacity', 0); return; }
@@ -134,5 +162,6 @@
   return { renderAt, duration: DUR, steps, stepStart };
   }
   return { title: 'Shooting Circle', sub: 'Hand pass, pop pass, shoot at pace', code: 'Football',
-    phases: [{ n: 1, label: '', sub: 'Hand pass, pop pass, shoot at pace' }], build: (svg, B) => build(svg, B) };
+    phases: [{ n: 1, label: 'Phase 1', sub: 'Phase 1 \u00b7 Anticlockwise, shoot off the right' },
+      { n: 2, label: 'Phase 2', sub: 'Phase 2 \u00b7 Clockwise, shoot off the left' }], build: (svg, B, n) => build(svg, B, n) };
 })();
