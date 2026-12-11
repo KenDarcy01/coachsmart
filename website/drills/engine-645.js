@@ -112,7 +112,8 @@
   }
   const CONF = { 1: makeConf(1), 2: makeConf(2), 3: makeConf(3), 4: makeConf(4) };
 
-  function build(svg, B, phase) {
+  function build(svg, B, phase, opt) {
+  opt = opt || {};
   const C = CONF[phase] || CONF[1], STEPS = C.steps, STEPSTART = C.stepStart, DUR = C.dur,
     GOAL = C.goal, players = C.players, cones = C.cones, passes = C.passes, notes = C.notes;
   // Each player's path: segments in time order, each starting where the last one ended.
@@ -129,7 +130,7 @@
     return p;
   };
   svg.innerHTML = '';
-  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.setAttribute('viewBox', opt.square ? '-62 50 884 884' : `0 0 ${W} ${H}`);
   const defs = el('defs', {}, svg);
   const gr = el('radialGradient', { id: 'pg', cx: '50%', cy: '40%', r: '65%' }, defs);
   el('stop', { offset: 0, 'stop-color': '#fff', 'stop-opacity': .28 }, gr); el('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 0 }, gr);
@@ -137,8 +138,8 @@
   el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#FFD400' }, m);
   const mw = el('marker', { id: 'hw', viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 4, markerHeight: 4, orient: 'auto' }, defs);
   el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#fff' }, mw);
-  el('rect', { width: W, height: H, fill: '#2E7D32' }, svg);
-  for (let i = 0; i < 12; i++) if (i % 2) el('rect', { y: i * H / 12, width: W, height: H / 12, fill: '#2a7430' }, svg);
+  el('rect', { x: -100, width: W + 200, height: H, fill: '#2E7D32' }, svg);
+  for (let i = 0; i < 12; i++) if (i % 2) el('rect', { x: -100, y: i * H / 12, width: W + 200, height: H / 12, fill: '#2a7430' }, svg);
   // H-posts, as on the picture
   const gx = GOAL.x, gy = GOAL.y;
   el('rect', { x: gx - 30, y: gy - 12, width: 60, height: 30, fill: '#ffffff30' }, svg);
@@ -150,7 +151,7 @@
   const trails = el('g', { fill: 'none', 'stroke-linecap': 'round' }, svg);
   const people = el('g', {}, svg);
   const ballG = el('g', {}, svg);
-  el('rect', { width: W, height: H, fill: 'url(#pg)' }, svg);
+  el('rect', { x: -100, width: W + 200, height: H, fill: 'url(#pg)' }, svg);
   const flash = el('g', { opacity: 0 }, svg);
   el('rect', { x: W / 2 - 120, y: 18, width: 240, height: 80, rx: 40, fill: '#FFD400', stroke: '#14181b', 'stroke-width': 3 }, flash);
   const ft = el('text', { x: W / 2, y: 72, 'text-anchor': 'middle', 'font-size': 42, 'font-weight': 700, fill: '#14181b', 'font-family': 'DM Sans, sans-serif' }, flash); ft.textContent = C.flashText;
@@ -169,6 +170,13 @@
     const nt = el('text', { y: id === 'K' ? 7 : 9, 'text-anchor': 'middle', 'font-size': id === 'K' ? 19 : 25, 'font-weight': 700, fill: id === 'K' ? '#14181b' : '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
     nt.textContent = players[id][2];
     tok[id] = g;
+  }
+  if (opt.still) {
+    // Set-up picture only (Ken 2026-12-11): starting positions, no arrows; the start queue has the balls.
+    for (const id in tok) { const p = posAt(id, 0); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); }
+    for (const id of ['P1', 'P6', 'P7', 'P8']) { const p = posAt(id, 0); mkBall(ballG, 12).setAttribute('transform', `translate(${p.x + 46},${p.y - 6})`); }
+    flash.setAttribute('opacity', 0);
+    return {};
   }
   // Players waiting in the start queue hold a ball each.
   held.P8 = mkBall(ballG, 12);
@@ -227,5 +235,5 @@
     phases: [{ n: 1, label: 'Phase 1', sub: 'Phase 1 \u00b7 Anticlockwise, point off the right' },
       { n: 2, label: 'Phase 2', sub: 'Phase 2 \u00b7 Clockwise, point off the left' },
       { n: 3, label: 'Phase 3', sub: 'Phase 3 \u00b7 Shadow defender, point off the right' },
-      { n: 4, label: 'Phase 4', sub: 'Phase 4 \u00b7 Beat the defender, go for goal' }], build: (svg, B, n) => build(svg, B, n) };
+      { n: 4, label: 'Phase 4', sub: 'Phase 4 \u00b7 Beat the defender, go for goal' }], build: (svg, B, n, opt) => build(svg, B, n, opt) };
 })();
