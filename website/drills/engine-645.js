@@ -166,8 +166,10 @@
   for (const id in players) {
     const g = el('g', {}, people);
     el('ellipse', { cx: 3, cy: 7, rx: 27, ry: 27, fill: '#000', opacity: .22 }, g);
-    el('circle', { r: 27, fill: id[0] === 'D' ? '#14181b' : id === 'K' ? '#FFD400' : B.accent, stroke: id[0] === 'D' ? '#FFD400' : id === 'K' ? '#14181b' : '#fff', 'stroke-width': 4.5 }, g);
-    const nt = el('text', { y: id === 'K' ? 7 : 9, 'text-anchor': 'middle', 'font-size': id === 'K' ? 19 : 25, 'font-weight': 700, fill: id === 'K' ? '#14181b' : '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
+    // Club colour v white (Ken 2026-12-11): defenders and keeper are white with a dark outline.
+    const opp = id[0] === 'D' || id === 'K';
+    el('circle', { r: 27, fill: opp ? '#f1f4f8' : B.accent, stroke: opp ? '#14181b' : '#fff', 'stroke-width': 4.5 }, g);
+    const nt = el('text', { y: id === 'K' ? 7 : 9, 'text-anchor': 'middle', 'font-size': id === 'K' ? 19 : 25, 'font-weight': 700, fill: opp ? '#14181b' : '#fff', 'font-family': 'DM Sans, sans-serif' }, g);
     nt.textContent = players[id][2];
     tok[id] = g;
   }
