@@ -3,7 +3,7 @@
   // Astro 7v7 Roll On/Off (Clontarf football). Two teams of 7 play 7v7 (paired 1v1), coaches in goal at both ends,
   // the third team waits on the sideline. First to 3 scores stays on; the losers roll off and the third team rolls
   // straight on. Layout taken from the game's picture (positions below are in that picture's 800 x 800 space).
-  // Club colour attack the top goal and lead 2-1; they work the third score, white roll off, navy roll on and go.
+  // Club colour attack the top goal and lead 2-1; they work the third score, white roll off, grey roll on and go.
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const M = (x, y) => ({ x: 380 + (x - 400) * 0.95, y: 60 + y * 1.08 });
@@ -73,7 +73,7 @@
   const lineNo = [2, 4, 4, 6, 6];
   const stepStart = [0, 0.4, 2.3, 4.7, 8.8];
   const notes = [[0.4, 'Kickout: 2 – 1 to club colour'], [1.65, 'Support close: hand pass inside'], [2.3, 'Kick pass to the lead'],
-    [3.1, 'Pop it to the runner'], [3.65, 'Strike on the run'], [4.35, '3 – 1: club colour stay on'], [6.0, 'White off, navy on: no waiting'],
+    [3.1, 'Pop it to the runner'], [3.65, 'Strike on the run'], [4.35, '3 – 1: club colour stay on'], [6.0, 'White off, grey on: no waiting'],
     [8.8, 'Coach restarts at once'], [10.15, 'Navy attack straight away'], [11.5, 'Navy 1 – 0']];
   const FLASH = [[4.35, 'Point! 3 – 1'], [6.2, 'Roll off, roll on!'], [11.5, 'Point!']], DUR = 13.0;
 
@@ -143,7 +143,7 @@
     const tok = {};
     for (const id in players) {
       const k = players[id][0], g = el('g', {}, people);
-      const fill = k === 'red' ? acc : k === 'coach' ? '#14181b' : k === 'navy' ? '#1f3f8f' : '#f1f4f8', ink = k === 'white' ? '#14181b' : '#fff';
+      const fill = k === 'red' ? acc : k === 'coach' ? '#14181b' : k === 'navy' ? '#6b7280' : '#f1f4f8', ink = k === 'white' ? '#14181b' : '#fff';
       el('ellipse', { cx: 3, cy: 7, rx: 24, ry: 24, fill: '#000', opacity: .22 }, g);
       el('circle', { r: 24, fill, stroke: k === 'white' ? '#14181b' : '#fff', 'stroke-width': 4 }, g);
       const nt = el('text', { y: 8, 'text-anchor': 'middle', 'font-size': 23, 'font-weight': 700, fill: ink, 'font-family': 'DM Sans, sans-serif' }, g);
