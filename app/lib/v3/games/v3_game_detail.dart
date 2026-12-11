@@ -1300,10 +1300,18 @@ class _PdfPreviewCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(2),
                   child: img.isEmpty
                       ? const ColoredBox(color: Color(0xFF2E7D32))
+                      // A small decode (the full 1800px picture went black
+                      // on the iPhone home-screen app, as V3GameImage did
+                      // before 13 Nov); HttpGet so the resize applies on web.
                       : CachedNetworkImage(
                           imageUrl: img,
                           fit: BoxFit.cover,
                           alignment: Alignment.topCenter,
+                          memCacheWidth: 240,
+                          imageRenderMethodForWeb:
+                              ImageRenderMethodForWeb.HttpGet,
+                          placeholder: (_, __) =>
+                              const ColoredBox(color: Color(0xFF2E7D32)),
                           errorWidget: (_, __, ___) =>
                               const ColoredBox(color: Color(0xFF2E7D32))),
                 ),
