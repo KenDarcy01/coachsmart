@@ -19,6 +19,7 @@ import 'v3_game_models.dart';
 import 'v3_games_api.dart';
 import 'v3_image_viewer.dart';
 import '../web/v3_web_page.dart';
+import '../v3_crest_image.dart';
 import '../v3_share.dart';
 import '../tracking/v3_track.dart';
 
@@ -50,6 +51,8 @@ class V3GameDetailView extends StatelessWidget {
     this.onOpenImage,
     this.padding = const EdgeInsets.fromLTRB(16, 12, 16, 32),
     this.shrinkWrap = false,
+    this.hero = false,
+    this.clubName = '',
   });
 
   final V3Game game;
@@ -62,6 +65,14 @@ class V3GameDetailView extends StatelessWidget {
   /// True when placed inside another scroll view.
   final bool shrinkWrap;
 
+  /// The game page layout (Ken picked A, 2026-12-11): picture first (with a
+  /// Play button when the game has an animation), then the name, the club
+  /// line, one row of chips, and Watch beside [header]. Off for session plans.
+  final bool hero;
+
+  /// The owning club's name for the club line ([hero] only).
+  final String clubName;
+
   @override
   Widget build(BuildContext context) {
     final g = game;
@@ -69,9 +80,60 @@ class V3GameDetailView extends StatelessWidget {
     final typeColor = g.kind == GameKind.game ? V3.text : kc;
     final steps = g.steps;
     final ideas = g.harderIdeas;
+    final animated = isAnimatedDrill(g.video);
+    final play = hero && animated
+        ? _PlayButton(onTap: () => openAnimatedDrill(context, g))
+        : null;
+    final pictures = <Widget>[
+      if (g.phasePictures.isNotEmpty)
+        Padding(
+          padding: EdgeInsets.only(bottom: hero ? 4 : 22),
+          child: V3GamePictures(game: g, overlay: play),
+        )
+      else if (g.image.trim().isNotEmpty)
+        Padding(
+          padding: EdgeInsets.only(bottom: hero ? 14 : 22),
+          // Kept while scrolled out of view, so coming back up does not
+          // load it again (reloads were failing on iPhone home-screen web).
+          child: _KeepAlive(
+              child: _withOverlay(
+                  play,
+                  V3GameImage(
+                    url: g.image.trim(),
+                    gameId: g.gameId,
+                    onTap: onOpenImage ??
+                        () => Navigator.of(context).push(MaterialPageRoute(
+                            settings:
+                                const RouteSettings(name: 'V3ImageViewerPage'),
+                            builder: (_) => V3ImageViewerPage(
+                                imageUrl: g.image.trim(), title: g.name))),
+                  ))),
+        ),
+    ];
     final children = <Widget>[
-      if (header != null) ...[header!, const SizedBox(height: 16)],
-      if (g.codes.isNotEmpty || g.types.isNotEmpty || g.skills.isNotEmpty) ...[
+      if (hero) ...[
+        ...pictures,
+        _HeroTitle(game: g, clubName: clubName),
+        const SizedBox(height: 14),
+        if (animated || header != null)
+          Row(children: [
+            if (animated) ...[
+              Expanded(
+                  child:
+                      _WatchButton(onTap: () => openAnimatedDrill(context, g))),
+              const SizedBox(width: 10),
+            ],
+            if (header != null) Expanded(child: header!),
+          ]),
+        const SizedBox(height: 22),
+      ] else if (header != null) ...[
+        header!,
+        const SizedBox(height: 16)
+      ],
+      if (!hero &&
+          (g.codes.isNotEmpty ||
+              g.types.isNotEmpty ||
+              g.skills.isNotEmpty)) ...[
         Wrap(spacing: 6, runSpacing: 6, children: [
           for (final s in g.codes) V3GameTag(s, color: V3.green, size: 14),
           for (final t in g.types) V3GameTag(t, color: typeColor, size: 14),
@@ -80,30 +142,8 @@ class V3GameDetailView extends StatelessWidget {
         const SizedBox(height: 18),
       ],
       if (g.setup.trim().isNotEmpty)
-        _Section('Setup', [
-          for (final l in textLines(g.setup)) _Para(l),
-        ]),
-      if (g.phasePictures.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 22),
-          child: V3GamePictures(game: g),
-        )
-      else if (g.image.trim().isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(bottom: 22),
-          // Kept while scrolled out of view, so coming back up does not
-          // load it again (reloads were failing on iPhone home-screen web).
-          child: _KeepAlive(
-              child: V3GameImage(
-            url: g.image.trim(),
-            gameId: g.gameId,
-            onTap: onOpenImage ??
-                () => Navigator.of(context).push(MaterialPageRoute(
-                    settings: const RouteSettings(name: 'V3ImageViewerPage'),
-                    builder: (_) => V3ImageViewerPage(
-                        imageUrl: g.image.trim(), title: g.name))),
-          )),
-        ),
+        _Section('Setup', [_SetupCard(textLines(g.setup))]),
+      if (!hero) ...pictures,
       if (g.howToPlay.trim().isNotEmpty)
         _Section('How to Play', [
           for (final l in steps.intro) _Para(l),
@@ -120,8 +160,8 @@ class V3GameDetailView extends StatelessWidget {
           for (final l in textLines(g.teachingPoints))
             _IconLine(Icons.check_circle_outline, l, V3.green),
         ]),
-      if (g.video.trim().isNotEmpty)
-        isAnimatedDrill(g.video)
+      if (g.video.trim().isNotEmpty && !(hero && animated))
+        animated
             ? _Section('Animation', [_AnimationTile(game: g)])
             : _Section('Video', [_VideoTile(g.video)]),
       if (footer != null) footer!,
@@ -140,8 +180,11 @@ class V3GameDetailView extends StatelessWidget {
 /// between them, tap the picture to open it full screen. The frame takes the
 /// tallest picture's shape so the page does not jump while swiping.
 class V3GamePictures extends StatefulWidget {
-  const V3GamePictures({super.key, required this.game});
+  const V3GamePictures({super.key, required this.game, this.overlay});
   final V3Game game;
+
+  /// Drawn in the middle of the pictures (the game page's Play button).
+  final Widget? overlay;
 
   @override
   State<V3GamePictures> createState() => _V3GamePicturesState();
@@ -205,31 +248,34 @@ class _V3GamePicturesState extends State<V3GamePictures>
         final w = box.maxWidth.isFinite ? box.maxWidth : 400.0;
         return SizedBox(
           height: w * ratio,
-          child: PageView.builder(
-            controller: _pages,
-            itemCount: pics.length,
-            onPageChanged: (i) => setState(() => _at = i),
-            // Each page is kept once seen, so swiping back does not load
-            // it again (those reloads fail on iPhone home-screen web).
-            itemBuilder: (context, i) => _KeepAlive(
-                child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: V3GameImage(
-                  key: ValueKey(pics[i].url),
-                  url: pics[i].url,
-                  gameId: g.gameId,
-                  onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                      settings: const RouteSettings(name: 'V3ImageViewerPage'),
-                      builder: (_) => V3ImageViewerPage(
-                          imageUrl: pics[i].url,
-                          title: g.name,
-                          subtitle: pics[i].label))),
-                ),
-              ),
-            )),
-          ),
+          child: _withOverlay(
+              widget.overlay,
+              PageView.builder(
+                controller: _pages,
+                itemCount: pics.length,
+                onPageChanged: (i) => setState(() => _at = i),
+                // Each page is kept once seen, so swiping back does not load
+                // it again (those reloads fail on iPhone home-screen web).
+                itemBuilder: (context, i) => _KeepAlive(
+                    child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: V3GameImage(
+                      key: ValueKey(pics[i].url),
+                      url: pics[i].url,
+                      gameId: g.gameId,
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                          settings:
+                              const RouteSettings(name: 'V3ImageViewerPage'),
+                          builder: (_) => V3ImageViewerPage(
+                              imageUrl: pics[i].url,
+                              title: g.name,
+                              subtitle: pics[i].label))),
+                    ),
+                  ),
+                )),
+              )),
         );
       }),
       const SizedBox(height: 10),
@@ -639,11 +685,18 @@ class _VideoTile extends StatelessWidget {
 
 class _MediaButton extends StatelessWidget {
   const _MediaButton(
-      {required this.icon, required this.label, this.onTap, this.busy = false});
+      {required this.icon,
+      required this.label,
+      this.onTap,
+      this.busy = false,
+      this.wide = false});
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final bool busy;
+
+  /// Fills its width with the label centred (beside Watch).
+  final bool wide;
 
   @override
   Widget build(BuildContext context) {
@@ -657,18 +710,23 @@ class _MediaButton extends StatelessWidget {
         onTap: busy ? null : onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            busy
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2.5, color: V3.green))
-                : Icon(icon, color: V3.green, size: 22),
-            const SizedBox(width: 10),
-            Text(label,
-                style: V3.inter(16, weight: FontWeight.w600, color: V3.green)),
-          ]),
+          child: Row(
+              mainAxisSize: wide ? MainAxisSize.max : MainAxisSize.min,
+              mainAxisAlignment:
+                  wide ? MainAxisAlignment.center : MainAxisAlignment.start,
+              children: [
+                busy
+                    ? const SizedBox(
+                        width: 20,
+                        height: 20,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2.5, color: V3.green))
+                    : Icon(icon, color: V3.green, size: 22),
+                const SizedBox(width: 10),
+                Text(label,
+                    style:
+                        V3.inter(16, weight: FontWeight.w600, color: V3.green)),
+              ]),
         ),
       ),
     );
@@ -709,6 +767,18 @@ class V3GameDetailPage extends StatefulWidget {
 class _V3GameDetailPageState extends State<V3GameDetailPage> {
   late V3Game _g = widget.game;
   bool _pdfBusy = false;
+  String _clubName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    final club = _g.clubId;
+    if (club != null) {
+      widget.api.clubName(club).then((n) {
+        if (mounted && n.isNotEmpty) setState(() => _clubName = n);
+      });
+    }
+  }
 
   void _snack(String text, {bool warn = false}) {
     if (!mounted) return;
@@ -797,8 +867,8 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
             icon: const Icon(Icons.chevron_left, color: V3.green, size: 40),
             onPressed: () => Navigator.of(context).maybePop()),
         titleSpacing: 0,
-        title:
-            Text(_g.name, overflow: TextOverflow.ellipsis, style: V3.tight(17)),
+        // The name is shown big under the picture (Ken picked A, 2026-12-11).
+        title: null,
         actions: [
           if (_g.canFavourite)
             ListenableBuilder(
@@ -824,14 +894,14 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
       ),
       body: V3GameDetailView(
         game: _g,
-        header: Align(
-          alignment: Alignment.centerLeft,
-          child: _MediaButton(
-              icon: Icons.picture_as_pdf_outlined,
-              label: _pdfBusy ? 'Generating…' : 'PDF Card',
-              busy: _pdfBusy,
-              onTap: _pdf),
-        ),
+        hero: true,
+        clubName: _clubName,
+        header: _MediaButton(
+            icon: Icons.picture_as_pdf_outlined,
+            label: _pdfBusy ? 'Generating…' : 'PDF Card',
+            busy: _pdfBusy,
+            wide: true,
+            onTap: _pdf),
         footer: widget.showNotes
             ? V3GameNotes(
                 key: ValueKey(_g.gameId), gameId: _g.gameId, api: widget.api)
@@ -965,4 +1035,204 @@ class _V3GameNotesState extends State<V3GameNotes> {
       ]),
     ]);
   }
+}
+
+/// [child] with [overlay] in its middle; only the overlay itself takes taps,
+/// so swipes and taps elsewhere still reach the picture.
+Widget _withOverlay(Widget? overlay, Widget child) => overlay == null
+    ? child
+    : Stack(children: [
+        child,
+        Positioned.fill(child: Center(child: overlay)),
+      ]);
+
+/// The round green Play button over the game's picture.
+class _PlayButton extends StatelessWidget {
+  const _PlayButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Play the animation',
+        child: GestureDetector(
+          key: const ValueKey('game-hero-play'),
+          onTap: onTap,
+          child: Container(
+            width: 64,
+            height: 64,
+            decoration: const BoxDecoration(
+                color: V3.green,
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                      color: Color(0x73000000),
+                      blurRadius: 18,
+                      offset: Offset(0, 6))
+                ]),
+            child: const Icon(Icons.play_arrow, color: V3.bg, size: 40),
+          ),
+        ),
+      );
+}
+
+/// The solid green "Watch" button beside the PDF card.
+class _WatchButton extends StatelessWidget {
+  const _WatchButton({required this.onTap});
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: V3.green,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              const Icon(Icons.play_arrow, color: V3.bg, size: 22),
+              const SizedBox(width: 8),
+              Text('Watch',
+                  style: V3.inter(16, weight: FontWeight.w700, color: V3.bg)),
+            ]),
+          ),
+        ),
+      );
+}
+
+/// Name, club line (crest, club, kind, phases) and one scrolling row of
+/// code and skill chips, under the game's picture.
+class _HeroTitle extends StatelessWidget {
+  const _HeroTitle({required this.game, required this.clubName});
+  final V3Game game;
+  final String clubName;
+
+  @override
+  Widget build(BuildContext context) {
+    final g = game;
+    final phases = g.phasePictures.length;
+    final club = g.clubId != null && clubName.isNotEmpty;
+    final bits = [
+      ...g.types,
+      if (phases > 1) '$phases phases',
+    ];
+    final chips = [
+      for (final c in g.codes) V3GameTag(c, color: V3.green, size: 14),
+      for (final s in g.skills) V3GameTag(s, size: 14),
+    ];
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(g.name, style: V3.tight(26)),
+      if (club || bits.isNotEmpty) ...[
+        const SizedBox(height: 10),
+        Row(children: [
+          if (club) ...[
+            V3CrestImage(
+                'https://gyfporsbdftvtakdvukt.supabase.co/storage/v1/object/public/crests/club-${g.clubId}-e.png',
+                size: 26),
+            const SizedBox(width: 8),
+          ],
+          Expanded(
+            child: Text.rich(
+              TextSpan(children: [
+                if (club)
+                  TextSpan(
+                      text: clubName,
+                      style: V3.inter(15, weight: FontWeight.w700)),
+                if (club && bits.isNotEmpty) const TextSpan(text: ' · '),
+                TextSpan(text: bits.join(' · ')),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: V3.inter(15, color: V3.muted),
+            ),
+          ),
+        ]),
+      ],
+      if (chips.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (final c in chips)
+              Padding(padding: const EdgeInsets.only(right: 6), child: c),
+          ]),
+        ),
+      ],
+    ]);
+  }
+}
+
+/// The icon for a set-up line, from its words (Ken picked the icon list,
+/// 2026-12-11): phases, balls, cones, bibs, time, the area, players.
+IconData setupIcon(String line) {
+  final l = line.toLowerCase();
+  bool has(String pattern) => RegExp(pattern).hasMatch(l);
+  if (has(r'\bphase')) return Icons.layers_outlined;
+  if (has(r'\b(ball|balls|sliotar|sliotars|footballs?)\b')) {
+    return Icons.sports_baseball_outlined;
+  }
+  if (has(r'\b(cones?|markers?|poles?|flags?|hurdles?|ladders?)\b')) {
+    return Icons.change_history;
+  }
+  if (has(r'\b(bibs?|defenders?|attackers?|teams?)\b')) {
+    return Icons.checkroom_outlined;
+  }
+  if (has(r'\b(stopwatch|timer|seconds?|minutes?|mins?|whistle)\b')) {
+    return Icons.timer_outlined;
+  }
+  if (has(r'\b(pitch|field|grid|area|box|boxes|square|half|zone|channel|'
+      r'metres?|meters?|yards?|m x|goal to goal|width|length)\b')) {
+    return Icons.crop_landscape_outlined;
+  }
+  if (has(r'\b(players?|stations?|groups?|pairs?|lines?|queues?|'
+      r'coach|coaches|squad|v)\b')) {
+    return Icons.groups_outlined;
+  }
+  if (has(r'\b(goalkeeper|keeper|goals?|posts?|nets?)\b')) {
+    return Icons.sports_handball_outlined;
+  }
+  return Icons.flag_outlined;
+}
+
+/// Set-up as a card: one row per line, each with an icon chip.
+class _SetupCard extends StatelessWidget {
+  const _SetupCard(this.lines);
+  final List<String> lines;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        decoration: BoxDecoration(
+            color: V3.card,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: V3.line)),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+        child: Column(children: [
+          for (var i = 0; i < lines.length; i++)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              decoration: BoxDecoration(
+                  border: i == lines.length - 1
+                      ? null
+                      : const Border(bottom: BorderSide(color: V3.line))),
+              child:
+                  Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                      color: V3.green.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(10)),
+                  child: Icon(setupIcon(lines[i]), color: V3.green, size: 18),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                    child: Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(lines[i], style: V3.inter(15.5, height: 1.45)),
+                )),
+              ]),
+            ),
+        ]),
+      );
 }

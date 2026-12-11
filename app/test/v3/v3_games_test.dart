@@ -247,7 +247,10 @@ void main() {
               onDeleted: (id) => deleted = id)));
       await tester.pumpAndSettle();
       expect(find.text('PDF Card'), findsOneWidget);
+      // Header A (Ken 2026-12-11): the name is big on the page, not in the bar.
+      expect(find.text('Pass and Move'), findsOneWidget);
       expect(find.text('SETUP'), findsOneWidget);
+      expect(find.byIcon(Icons.crop_landscape_outlined), findsOneWidget);
       expect(find.text('Pass'), findsOneWidget);
       expect(find.text('Repeat'), findsOneWidget);
       expect(find.text('One touch'), findsOneWidget);
@@ -320,5 +323,17 @@ void main() {
       expect(saved!.types, ['Drill']);
       expect(api.calls, ['update:5']);
     });
+  });
+
+  test('set-up icons come from the words of each line', () {
+    expect(setupIcon('Full pitch, goal to goal, goalkeeper in the goal'),
+        Icons.crop_landscape_outlined);
+    expect(
+        setupIcon('Four stations, two players at each'), Icons.groups_outlined);
+    expect(setupIcon('Sliotars at the goal, one per run'),
+        Icons.sports_baseball_outlined);
+    expect(setupIcon('Phase 2: two defenders in bibs'), Icons.layers_outlined);
+    expect(setupIcon('8 cones in a circle'), Icons.change_history);
+    expect(setupIcon('A receives, B supports'), Icons.flag_outlined);
   });
 }
