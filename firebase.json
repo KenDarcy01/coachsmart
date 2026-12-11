@@ -3,10 +3,9 @@
     {
       "target": "main",
       "public": "website",
-      "ignore": ["firebase.json", "**/.*"],
+      "ignore": ["firebase.json", "**/.git/**", "**/.DS_Store"],
       "rewrites": [
         { "source": "/lotto/**", "destination": "/lotto/index.html" },
-        { "source": "/.well-known/apple-app-site-association", "destination": "/well-known/apple-app-site-association.json" },
         { "source": "/g/**", "destination": "/g/index.html" }
       ],
       "headers": [
@@ -38,6 +37,12 @@
           "regex": "^/(webviews|pwa|auth|web|scouting)/.*|^/(tech-overview|diagram-converter)\\.html.*",
           "headers": [
             { "key": "X-Robots-Tag", "value": "noindex" }
+          ]
+        },
+        {
+          "source": "/.well-known/apple-app-site-association",
+          "headers": [
+            { "key": "Content-Type", "value": "application/json" }
           ]
         },
         {
