@@ -101,7 +101,7 @@
       (g.types || []).concat(g.skills || []).forEach(function (c) { h += '<span class="chip">' + esc(c) + '</span>'; });
       h += '</div>';
       var anim = /coachsmart\.app\/drills\/play\.html/.test(g.video || '');
-      if (anim) h += '<iframe class="anim" title="Animation" src="/drills/play.html?game=' + encodeURIComponent(g.id) + '"></iframe>';
+      if (anim) h += '<a class="btn" href="#animation">&#9654;&nbsp; Watch the animation</a>';
       var set = lines(g.setup);
       if (set.length) h += '<div class="label">Setup</div><div class="box">' + set.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('') + '</div>';
       var pics = (g.images || []).filter(function (p) { return p && p.url; });
@@ -111,10 +111,11 @@
       else if (g.image) h += '<img class="pic" src="' + esc(g.image) + '" alt="">';
       var st = steps(g.how_to_play);
       if (st.length) h += '<div class="label">How to play</div><ol class="steps">' + st.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ol>';
+      if (anim) h += '<div class="label" id="animation">Animation</div><iframe class="anim" title="Animation" loading="lazy" src="/drills/play.html?game=' + encodeURIComponent(g.id) + '"></iframe>';
       var tp = lines(g.teaching_points);
       if (tp.length) h += '<div class="label">Teaching points</div><ul class="ticks">' + tp.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
       if (g.video && !anim) h += '<div class="label">Video</div><a class="btn" style="background:#1e222b;color:#f1f4f8;border:1px solid #2a2f38" href="' + esc(g.video) + '">Watch the video</a>';
-      h += '<div class="get"><h2>Plan sessions with drills like this</h2><p>CoachSmart has a library of drills, session plans, game cards and team management for GAA coaches. Free to use.</p>' +
+      h += '<div class="get"><h2>Plan sessions with drills like this</h2><p>CoachSmart has a library of drills, session plans, game cards and team management for coaches. Free to use.</p>' +
         openApp() + STORES + '</div>';
       m.innerHTML = h;
     })
