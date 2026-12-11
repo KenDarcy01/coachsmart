@@ -194,7 +194,7 @@ void main() {
     // Open the game: detail page with the heart on.
     await tester.tap(find.text('Bulldog'));
     await tester.pumpAndSettle();
-    expect(find.text('PDF Card'), findsOneWidget);
+    expect(find.text('Game card'), findsOneWidget);
     expect(find.text('HOW TO PLAY'), findsOneWidget);
     expect(find.byTooltip('Remove from favourites'), findsOneWidget);
     expect(find.byTooltip('Edit game'), findsNothing); // public game
