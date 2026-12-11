@@ -150,13 +150,13 @@
 
   const numField = (d, id, label, hint) => `<label class="num"><span><b>${esc(label)}</b><small>${esc(hint)}</small></span>
     <input type="text" inputmode="decimal" enterkeyhint="done" data-val="${id}" value="${esc(value(d, id))}" placeholder="—">
-    <i class="sv${value(d, id) && saved(d) ? ' ok' : ''}" data-sv="${id}" aria-live="polite">${value(d, id) && saved(d) ? '✓ Saved' : ''}</i></label>`;
+    <i class="sv${value(d, id) && saved(d) ? ' ok' : ''}" data-sv="${id}" aria-live="polite">${value(d, id) && saved(d) ? (window.ACCOUNT.local() ? '✓ Saved on this phone' : '✓ Saved') : ''}</i></label>`;
 
   // Under a number: "Saving…", then "✓ Saved" only once the account has it, or an error.
   function showSave(id, state) {
     const el = document.querySelector(`[data-sv="${id.replace(/"/g, '\\"')}"]`); if (!el) return;
     el.className = 'sv' + (state ? ' ' + state : '');
-    el.textContent = { busy: 'Saving…', ok: '✓ Saved', err: 'Not saved. Check your signal, then tap the box to try again' }[state] || '';
+    el.textContent = { busy: 'Saving…', ok: window.ACCOUNT.local() ? '✓ Saved on this phone' : '✓ Saved', err: 'Not saved. Check your signal, then tap the box to try again' }[state] || '';
   }
 
   // Sunday: the week's numbers in one place, ready for David's form.
