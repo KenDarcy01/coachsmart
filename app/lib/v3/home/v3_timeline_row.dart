@@ -77,7 +77,7 @@ class V3TimelineRow extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+              padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
               child: _body(cancelled),
             ),
           ),
@@ -115,39 +115,35 @@ class V3TimelineRow extends StatelessWidget {
             ],
           ],
         ),
+        // Room between the rows (Ken, 2026-12-11: too tight beside the
+        // roomier event page).
         if (_hasSquad) ...[
-          const SizedBox(height: 7),
+          const SizedBox(height: 10),
           _squadPill(cancelled),
         ],
-        const SizedBox(height: 5),
+        const SizedBox(height: 9),
         _title(cancelled),
-        const SizedBox(height: 4),
+        const SizedBox(height: 8),
         _times(cancelled),
         if (_venueOwnLine(cancelled)) ...[
-          const SizedBox(height: 3),
+          const SizedBox(height: 7),
           _location(),
         ],
         if (asksReplies) ...[
-          const SizedBox(height: 11),
+          const SizedBox(height: 15),
           _footer(),
         ],
       ],
     );
   }
 
-  // The title with its tags flowing after it: Match (ties in with the
-  // white calendar dot), Paid, Cancelled. A very long title is shortened
+  // The title with its tags flowing after it: Paid, Cancelled (no Match
+  // tag: Ken, 2026-12-11). A very long title is shortened
   // here rather than with maxLines, which could cut a tag off with it.
   Widget _title(bool cancelled) {
     final full = e.eventTitle.trim();
     final title = full.length > 64 ? '${full.substring(0, 63).trim()}…' : full;
     final tags = [
-      if (isMatchEvent(e))
-        _Tag(
-          'Match',
-          color: cancelled ? _faint : V3.text,
-          line: cancelled ? V3.barGrey : const Color(0xFF6A707B),
-        ),
       if (!cancelled && e.paymentRequired && e.eventPaid)
         const _Tag('Paid', color: V3.green, line: Color(0xFF5D8A22)),
       if (cancelled)
@@ -584,7 +580,7 @@ class _RailRow extends StatelessWidget {
               width: kRailDotWidth,
               child: Padding(
                 // Level with the crest and team line of the card.
-                padding: const EdgeInsets.only(top: 16),
+                padding: const EdgeInsets.only(top: 18),
                 child: Center(child: dot),
               ),
             ),
@@ -635,7 +631,7 @@ class _DayMarker extends StatelessWidget {
     // Weekday over the number, both green on the next event's day (option
     // A, Ken 2026-12-11).
     return Padding(
-      padding: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.only(top: 12),
       child: Column(
         children: [
           Text(

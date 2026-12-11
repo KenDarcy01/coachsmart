@@ -188,13 +188,10 @@ void main() {
     expect(find.text('in 2h'), findsOneWidget);
   });
 
-  testWidgets('a match gets the Match tag, training does not', (tester) async {
+  testWidgets('a match gets no Match tag', (tester) async {
     await tester.pumpWidget(host(row(
       ev(1, now.add(const Duration(hours: 2)), type: 'Match'),
     )));
-    expect(find.text('MATCH'), findsOneWidget);
-    await tester
-        .pumpWidget(host(row(ev(1, now.add(const Duration(hours: 2))))));
     expect(find.text('MATCH'), findsNothing);
   });
 
@@ -221,7 +218,6 @@ void main() {
     );
     await tester.pumpWidget(host(row(e)));
     expect(tester.takeException(), isNull);
-    expect(find.text('MATCH'), findsOneWidget);
     expect(find.text('PAID'), findsOneWidget);
     await tester.pumpWidget(host(row(
       ev(2, now.add(const Duration(hours: 2)),
