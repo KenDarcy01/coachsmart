@@ -4,6 +4,6 @@
 update public.games
    set game_image = 'https://coachsmart.app/clontarf-gaa/games/backs-and-forwards.png',
        game_video = 'https://coachsmart.app/drills/play.html?game=635'
- where id = 635;
+ where game_id = 635;
 
 select public.game_image_to_storage_wake(635);
