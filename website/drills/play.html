@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Animated drill</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Animated drill player. Branding follows the game card PDF rule: the viewer's default club
+   (?club=<id>&name=&c=&c2=&c3= from the app), CoachSmart when there is none. "Made with CoachSmart" on all. */
+:root{--acc:#87c232;--accT:#4f8a14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,sans-serif;color:#14181b}
+.wrap{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.hd{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 6px}
+.hd img{width:52px;height:52px;object-fit:contain;flex:none}
+.hd img.cs{border-radius:12px}
+.hd b{display:block;font-size:23px;line-height:1.1}
+.hd span{display:block;font-size:14px;color:var(--accT);font-weight:600;margin-top:2px}
+.tabs{display:flex;gap:6px;padding:6px 16px 0}.tabs:empty{display:none}
+.tabs button{flex:1;min-height:38px;border-radius:19px;border:1px solid #dfe3ea;background:#fff;font:600 14px "DM Sans",system-ui;color:#14181b}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.pw{flex:1;display:flex;align-items:center;justify-content:center;perspective:1100px;padding:8px 14px 14px;min-height:0;overflow:hidden}
+.pw svg{height:auto;width:auto;max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 12px 26px #0003;transition:transform .5s ease;transform-origin:50% 60%}
+.tilt .pw svg{transform:rotateX(22deg) scale(1.03)}
+.cap{margin:0 14px;background:#f1f4f8;border-radius:16px;padding:10px 14px;display:flex;gap:12px;align-items:center;height:96px}
+.cap i{font-style:normal;flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px}
+.cap div{font-weight:700;font-size:17px;line-height:1.25}
+.cap small{display:block;font-size:14px;color:var(--accT);margin-top:3px}.cap small:empty{display:none}
+.bars{display:flex;gap:5px;padding:10px 16px 4px}.bars s{flex:1;height:4px;border-radius:2px;background:#e3e6ec}.bars s.on{background:var(--acc)}
+.ctl{display:flex;gap:8px;justify-content:center;padding:8px 14px 4px}
+.ctl button{flex:1;min-height:44px;border-radius:22px;border:1px solid #dfe3ea;background:#fff;font:600 15px "DM Sans",system-ui;color:#14181b}
+.ctl button[aria-pressed=true]{background:#14181b;border-color:#14181b;color:#fff}
+.ft{display:flex;justify-content:space-between;align-items:center;padding:6px 18px 12px;font-size:13px;color:#6b7078}
+.ft em{font-style:normal;display:flex;align-items:center;gap:7px;font-weight:600;color:#14181b}.ft em img{width:20px;height:20px;border-radius:5px}
+.x{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:#f1f4f8;font:400 30px/1 system-ui;color:#14181b}
+.err{padding:40px 24px;font-size:17px}
+</style>
+</head>
+<body>
+<div class="wrap" id="wrap">
+  <div class="hd"><img id="crest" alt=""><div style="flex:1"><b id="title"></b><span id="sub"></span></div><button id="close" class="x" aria-label="Close" hidden>&times;</button></div>
+  <div class="tabs" id="tabs"></div>
+  <div class="pw"><svg id="pitch" role="img" aria-label="Animated drill"></svg></div>
+  <div class="cap"><i id="capn">1</i><div><span id="capt"></span><small id="capd"></small></div></div>
+  <div class="bars" id="bars"></div>
+  <div class="ctl">
+    <button id="prev" aria-label="Previous step">&#9664;</button>
+    <button id="play" aria-pressed="true">Pause</button>
+    <button id="next" aria-label="Next step">&#9654;</button>
+    <button id="slow" aria-pressed="false">Slow</button>
+    <button id="tilt" aria-pressed="false">Tilt</button>
+  </div>
+  <div class="ft"><span id="club"></span><em><img src="cs.png" alt="">Made with CoachSmart</em></div>
+</div>
+<script>
+{
+  const q = new URLSearchParams(location.search);
+  const game = q.get('game') || '';
+  // Club branding from the app; pick the first club colour dark enough to read on white.
+  const lum = (h) => { const m = /^#?([0-9a-f]{6})$/i.exec(h || ''); if (!m) return 1; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
+  const club = /^\d+$/.test(q.get('club') || '') ? q.get('club') : '';
+  const cols = ['c', 'c2', 'c3'].map((k) => q.get(k)).filter(Boolean).map((c) => (c[0] === '#' ? c : '#' + c));
+  const acc = (club && cols.find((c) => lum(c) < 0.35)) || '#87c232';
+  const accT = club ? acc : '#4f8a14';
+  document.documentElement.style.setProperty('--acc', acc);
+  document.documentElement.style.setProperty('--accT', accT);
+  const crest = document.getElementById('crest');
+  const useCs = () => { crest.src = 'cs.png'; crest.className = 'cs'; };
+  if (club) { crest.src = `https://gyfporsbdftvtakdvukt.supabase.co/storage/v1/object/public/crests/club-${club}-e.png`; crest.onerror = useCs; } else useCs();
+  document.getElementById('club').textContent = club ? (q.get('name') || '') : 'CoachSmart drills';
+
+  // Inside the app the page closes itself through the FlutterBridge.
+  if (window.FlutterBridge) { const x = document.getElementById('close'); x.hidden = false; x.onclick = () => window.FlutterBridge.postMessage('close'); }
+  const wrap = document.getElementById('wrap');
+  const load = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.appendChild(s); });
+  const start = () => {
+    const E = window.DrillEngines[game];
+    document.title = E.title;
+    document.getElementById('title').textContent = E.title;
+    const svg = document.getElementById('pitch'), bars = document.getElementById('bars'), tabs = document.getElementById('tabs');
+    const capn = document.getElementById('capn'), capt = document.getElementById('capt'), capd = document.getElementById('capd');
+    let d, t = 0, playing = true, speed = 1, last = null, phase = E.phases[0].n;
+    const show = (tt) => {
+      t = tt;
+      const r = d.renderAt(tt), s = typeof r === 'number' ? r : r.s, k = Math.max(0, s);
+      capn.textContent = (r && r.num) || k + 1; capt.textContent = d.steps[k]; capd.textContent = (r && r.note) || '';
+      [...bars.children].forEach((b, i) => b.classList.toggle('on', i <= s && tt >= d.stepStart[0]));
+    };
+    const setPhase = (n) => {
+      phase = n; const p = E.phases.find((x) => x.n === n);
+      document.getElementById('sub').textContent = p.sub;
+      d = E.build(svg, { accent: acc }, n);
+      bars.innerHTML = d.steps.map(() => '<s></s>').join('');
+      [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === n));
+      show(0);
+    };
+    if (E.phases.length > 1) {
+      tabs.innerHTML = E.phases.map((p) => `<button data-n="${p.n}">${p.label}</button>`).join('');
+      tabs.onclick = (e) => { const b = e.target.closest('button'); if (b) setPhase(+b.dataset.n); };
+    }
+    const playB = document.getElementById('play');
+    const setPlay = (p) => { playing = p; playB.textContent = p ? 'Pause' : 'Play'; playB.setAttribute('aria-pressed', p); };
+    playB.onclick = () => setPlay(!playing);
+    const cur = () => { let s = -1; d.stepStart.forEach((st, i) => { if (t >= st - 0.01) s = i; }); return s; };
+    document.getElementById('next').onclick = () => { setPlay(false); const s = cur(); show(s + 2 < d.stepStart.length ? d.stepStart[s + 2] - 0.01 : d.duration - 0.3); };
+    document.getElementById('prev').onclick = () => { setPlay(false); const s = cur(); show(s <= 0 ? 0 : d.stepStart[s - 1] + 0.01); };
+    const slow = document.getElementById('slow');
+    slow.onclick = () => { speed = speed === 1 ? 0.5 : 1; slow.setAttribute('aria-pressed', speed !== 1); };
+    const tilt = document.getElementById('tilt');
+    tilt.onclick = () => { const on = !wrap.classList.contains('tilt'); wrap.classList.toggle('tilt', on); tilt.setAttribute('aria-pressed', on); };
+    const loop = (now) => {
+      if (playing && last != null) { let n = t + ((now - last) / 1000) * speed; if (n > d.duration) n = 0; show(n); }
+      last = now; requestAnimationFrame(loop);
+    };
+    setPhase(phase);
+    // Hook for recording a clip frame by frame (Share video later).
+    window.drillApi = { show, setPhase, phases: E.phases.map((p) => p.n), duration: () => d.duration, stop: () => setPlay(false) };
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlay(false); show(d.duration - 0.3); }
+    requestAnimationFrame(loop);
+  };
+  if (!/^\d+$/.test(game)) wrap.innerHTML = '<p class="err">This drill has no animation yet.</p>';
+  else load(`engine-${game}.js`).then(start).catch(() => { wrap.innerHTML = '<p class="err">This drill has no animation yet.</p>'; });
+}
+</script>
+</body>
+</html>

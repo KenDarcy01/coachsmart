@@ -253,3 +253,14 @@ a.gbtn { text-align: center; text-decoration: none; }
 html, body { overflow-x: clip; }
 input, textarea, select { font-size: 16px; }
 .tx, .num span, .pd, .note, .aim { overflow-wrap: anywhere; }
+
+/* Club diary: team picker, switcher, no plan yet */
+.teams { list-style: none; margin: 4px 0 0; padding: 0; text-align: left; }
+.teams li { margin-bottom: 10px; }
+.teams button { width: 100%; display: flex; align-items: center; gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #fff; color: var(--ink); font: inherit; text-align: left; cursor: pointer; }
+.teams button b { display: block; font-weight: 600; }
+.teams button small { display: block; color: var(--muted); font-size: 13px; }
+.teams button i { margin-left: auto; font-style: normal; color: var(--navy); font-size: 20px; }
+body.noplan .strip, body.noplan .plan-only, body.noplan .count { display: none; }
+.page.empty { text-align: center; padding: 28px 18px; }
+.page.empty .pm { font-size: 15px; margin-top: 10px; }

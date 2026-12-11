@@ -1,7 +1,11 @@
-// Senior team diary: sign-in with the CoachSmart login, the player's details,
-// and ticks saved to their account (so they follow them to any phone).
-// diary.js waits on ACCOUNT.ready before drawing. Also loads the plan published
-// from the coaches' Google Sheet, and this player's own days and notes.
+// Club training diary: sign-in with the CoachSmart login, which diary team to
+// show, the player's details, and ticks saved to their account per team.
+// diary.js waits on ACCOUNT.ready before drawing.
+//
+// Teams: only CoachSmart teams with the diary switched on (teams.diary), that the
+// player is an active member of (or a diary admin for). One team: straight in.
+// More than one: pick once (remembered on the phone), then switch from the header.
+// The team's newest published plan and its CoachSmart events are loaded here.
 window.ACCOUNT = (function () {
   const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
@@ -17,12 +21,15 @@ window.ACCOUNT = (function () {
   ];
 
   let sb = null, user = null, profile = null, store = {}, published = null, synced = false, done;
+  let teams = [], team = null, events = [];
   const ready = new Promise(r => { done = r; });
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const cacheKey = () => 'senior-diary:' + user.id;
+  const cacheKey = () => `diary:${user.id}:${team.team_id}`;
+  const pickKey = () => 'diary-team:' + user.id;
+  const CREST = '../images/clontarf-crest.png';
 
-  // ---- the sign-in / details screen, drawn over the page ----
+  // ---- screens drawn over the page ----
   function gate(html) {
     let g = $('#gate');
     if (!g) { g = document.createElement('div'); g.id = 'gate'; document.body.appendChild(g); }
@@ -34,10 +41,11 @@ window.ACCOUNT = (function () {
     const g = $('#gate'); if (g) g.hidden = true;
     document.body.classList.remove('gated');
   }
+  const signOutButton = (label = 'Sign out', cls = 'gbtn') => `<button class="${cls}" data-signout type="button">${label}</button>`;
 
   function showSignIn(msg = '') {
-    gate(`<img src="../images/clontarf-crest.png" alt="">
-      <h2>Sign in</h2>
+    gate(`<img src="${CREST}" alt="">
+      <h2>Clontarf Training Diary</h2>
       <p class="gm">Use your CoachSmart email and password.</p>
       ${msg ? `<p class="gerr">${esc(msg)}</p>` : ''}
       <form id="signin">
@@ -71,7 +79,7 @@ window.ACCOUNT = (function () {
           : `<input name="${f.k}" type="${f.type || 'text'}" value="${esc(p[f.k])}" ${f.ac ? `autocomplete="${f.ac}"` : ''} ${f.req ? 'required' : ''}>`}</label>`).join('')}
         <button class="gbtn" type="submit">Save</button>
       </form>
-      ${first ? '' : '<button class="glink" id="close" type="button">Back to the diary</button><button class="glink" id="signout" type="button">Sign out</button>'}`);
+      ${first ? '' : `<button class="glink" id="close" type="button">Back to the diary</button>${signOutButton('Sign out', 'glink')}`}`);
     $('#profile').onsubmit = async e => {
       e.preventDefault();
       const f = e.target, b = f.querySelector('button[type=submit]');
@@ -82,49 +90,81 @@ window.ACCOUNT = (function () {
       if (error) { b.disabled = false; b.textContent = 'Save'; alert('Could not save: ' + error.message); return; }
       profile = row; who(); ungate(); done();
     };
-    if (!first) {
-      $('#close').onclick = ungate;
-      $('#signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
-    }
+    if (!first) $('#close').onclick = ungate;
   }
 
-  function notOnTeam() {
-    gate(`<img src="../images/clontarf-crest.png" alt="">
-      <h2>Not on this team</h2>
-      <p class="gm">This diary is for the Clontarf Senior Footballers. ${esc(user.email)} isn't on that team in CoachSmart.</p>
-      <p class="gm">If you should be, ask a coach to add you, then sign in again.</p>
-      <button class="gbtn" id="signout" type="button">Sign out</button>`);
-    $('#signout').onclick = async () => { await sb.auth.signOut(); location.reload(); };
+  // On no diary team. A custom option: nothing to request, so just say so.
+  function noDiary() {
+    gate(`<img src="${CREST}" alt="">
+      <h2>No training diary</h2>
+      <p class="gm">There's no training diary for your team.</p>
+      ${signOutButton()}`);
+  }
+
+  // Two or more diary teams: pick one. Remembered on this phone.
+  const teamLine = t => t.programme ? `${esc(t.programme)}${t.plan_to && t.plan_to < today() ? ' · finished' : ''}` : 'No plan yet';
+  function showPicker(first) {
+    gate(`<img src="${CREST}" alt="">
+      <h2>${first ? 'Your teams' : 'Switch team'}</h2>
+      ${first ? `<p class="gm">You're on ${teams.length} teams with a diary. Pick one; you can switch at any time from the top of the page.</p>` : ''}
+      <ul class="teams">${teams.map(t => `<li><button type="button" data-team="${t.team_id}">
+        <span><b>${esc(String(t.team_name).replace(/^clontarf\s+/i, ''))}</b><small>${teamLine(t)}</small></span>
+        <i>${team && team.team_id === t.team_id ? '✓' : '›'}</i></button></li>`).join('')}</ul>
+      ${first ? '' : '<button class="glink" id="close" type="button">Back to the diary</button>'}`);
+    if (!first) $('#close').onclick = ungate;
+  }
+  function choose(id) {
+    try { localStorage.setItem(pickKey(), String(id)); } catch (e) {}
+    const url = new URL(location.href); url.searchParams.delete('team');
+    location.replace(url.pathname + url.search);   // a fresh start for the new team
   }
 
   function who() {
     const el = $('#who'); if (!el || !profile) return;
     el.textContent = profile.first_name || 'Account';
     el.hidden = false;
+    const sw = $('#switch'); if (sw) sw.hidden = teams.length < 2;
   }
 
-  // ---- after sign-in: details and ticks ----
+  const today = () => { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())).toISOString().slice(0, 10); };
+  const addDays = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+
+  // ---- after sign-in: which team, then its plan, events, ticks ----
   async function signedIn(u) {
     if (user && user.id === u.id) return;
     user = u;
-    try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
     gate('<p class="gm">Loading your diary…</p>');
-    // Only the senior team (and diary admins) get in; the database enforces it too.
-    const { data: allowed, error: accessError } = await sb.rpc('diary_is_member');
-    if (!accessError && allowed === false) { notOnTeam(); return; }
+    const { data: list, error: listError } = await sb.rpc('diary_my_teams');
+    if (listError) { gate(`<p class="gerr">Could not load your teams: ${esc(listError.message)}</p>${signOutButton()}`); return; }
+    teams = list || [];
+    if (!teams.length) { noDiary(); return; }
+    const asked = new URLSearchParams(location.search).get('team');
+    let saved = null; try { saved = localStorage.getItem(pickKey()); } catch (e) {}
+    team = teams.find(t => String(t.team_id) === asked) || teams.find(t => String(t.team_id) === saved) || (teams.length === 1 ? teams[0] : null);
+    if (!team) { showPicker(true); return; }
+    try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
+
     const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }] = await Promise.all([
       sb.from('diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-      sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id),
-      // The plan as last published from the coaches' Google Sheet (none yet = plan.js).
-      sb.from('diary_plan').select('plan').order('id', { ascending: false }).limit(1).maybeSingle(),
-      // This player's own days, coach notes, events and activities (RLS returns only their email's rows).
-      sb.from('diary_player_days').select('*')
+      sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id).eq('team_id', team.team_id),
+      // The plan as last published from the club sheet (none yet = "No plan yet").
+      sb.from('diary_plan').select('plan').eq('team_id', team.team_id).order('id', { ascending: false }).limit(1).maybeSingle(),
+      // This player's own days from the old senior sheet (RLS: only their email's rows).
+      sb.from('diary_player_days').select('*').eq('team_id', team.team_id)
     ]);
     if (!error) { store = {}; (rows || []).forEach(r => { store[r.day] = r.ticks; }); keep(); synced = true; }
     if (pub && pub.plan && pub.plan.blocks && pub.plan.blocks.length) {
       const own = {};
       (mine || []).forEach(r => { own[r.day] = { slots: r.slots, notes: r.notes || [], extras: r.extras || [] }; });
       published = { ...pub.plan, own };
+      // The team's CoachSmart events across the plan (all types; information only).
+      const froms = pub.plan.blocks.map(b => b.from).sort(), tos = pub.plan.blocks.map(b => b.to).sort();
+      const { data: ev } = await sb.rpc('diary_team_events', { p_team: team.team_id, p_from: froms[0], p_to: tos[tos.length - 1] });
+      events = ev || [];
+    } else {
+      // No plan yet: still show what's coming up in CoachSmart.
+      const { data: ev } = await sb.rpc('diary_team_events', { p_team: team.team_id, p_from: today(), p_to: addDays(today(), 28) });
+      events = ev || [];
     }
     profile = p;
     if (!profile) {
@@ -151,7 +191,7 @@ window.ACCOUNT = (function () {
       pending.delete(d);
       let error;
       try {
-        ({ error } = await sb.from('diary_ticks').upsert({ user_id: user.id, day: d, ticks: store[d] || {}, updated_at: new Date().toISOString() }));
+        ({ error } = await sb.from('diary_ticks').upsert({ user_id: user.id, team_id: team.team_id, day: d, ticks: store[d] || {}, updated_at: new Date().toISOString() }));
       } catch (e) { error = e; }
       if (error) console.warn('Not saved to account', error);
       else if (!pending.has(d)) unsaved.delete(d);
@@ -202,7 +242,16 @@ window.ACCOUNT = (function () {
     };
   }
 
-  document.addEventListener('click', e => { if (e.target.closest('#who')) showProfile(false); });
+  document.addEventListener('click', async e => {
+    if (e.target.closest('#who')) showProfile(false);
+    if (e.target.closest('#switch')) showPicker(false);
+    const pick = e.target.closest('[data-team]');
+    if (pick) choose(pick.dataset.team);
+    if (e.target.closest('[data-signout]')) { await sb.auth.signOut(); location.reload(); }
+  });
   boot();
-  return { ready, ticked, toggle, value, setValue, saved, published: () => published };
+  return {
+    ready, ticked, toggle, value, setValue, saved,
+    published: () => published, team: () => team, events: () => events
+  };
 })();
