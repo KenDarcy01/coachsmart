@@ -1,55 +1,68 @@
 (window.DrillEngines = window.DrillEngines || {})['599'] = (() => {
 
-  // Backs and Forwards (kids' football, CoachSmart library). Two teams of 4 numbered 1-4 in lines either side
-  // of the coach. The coach calls one or two numbers; those players race out round their team's cone and play
-  // it out: attackers (club colour) must pass before they shoot, defenders (white) push up to stop them.
-  // Round 1: "1 and 3!" - pass, return pass, point. Round 2: "2 and 4!" - the defender pushes right up and wins it.
+  // Backs and Forwards (kids' football, CoachSmart library). Six cones make a rectangle in front of the goal.
+  // Two teams of 4, numbered 1-4, wait outside the middle cones. The coach calls numbers: the defenders round
+  // the cone nearest the goal, the attackers the cone furthest away; the coach plays the ball to the attackers,
+  // who pass and work it round to score. Phase 2 swaps roles (mirror image).
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const X0 = 40, X1 = 720, YE = 110;
-  const CONE_A = { x: 190, y: 610 }, CONE_D = { x: 570, y: 610 };
+  // Six cones in a rectangle in front of the goal: left and right columns, near / middle / far rows.
+  const CL = 230, CR = 530, RN = 310, RM = 480, RF = 650;
+  const cones = [[CL, RN], [CL, RM], [CL, RF], [CR, RN], [CR, RM], [CR, RF]];
+  // Club colour team waits outside the left middle cone, white team outside the right one (as in the old card).
   const players = {
-    A1: ['red', 255, 885, 1], A2: ['red', 197, 885, 2], A3: ['red', 139, 885, 3], A4: ['red', 81, 885, 4],
-    D1: ['white', 505, 885, 1], D2: ['white', 563, 885, 2], D3: ['white', 621, 885, 3], D4: ['white', 679, 885, 4],
-    C: ['coach', 380, 790, 'C'],
+    L1: ['red', 95, 452, 1], L2: ['red', 153, 452, 2], L3: ['red', 95, 510, 3], L4: ['red', 153, 510, 4],
+    R3: ['white', 607, 452, 3], R4: ['white', 665, 452, 4], R1: ['white', 607, 510, 1], R2: ['white', 665, 510, 2],
+    C: ['coach', 380, 215, 'C'],
   };
-  // Round the cone: out on the outside, over the top, back down the inside, then away into play.
-  const loopA = [];
-  for (let a = 160; a <= 380; a += 20) loopA.push([Math.round(CONE_A.x + 52 * Math.cos(a * Math.PI / 180)), Math.round(CONE_A.y + 52 * Math.sin(a * Math.PI / 180))]);
-  const loopD = loopA.map(([x, y]) => [W - x, y]);
-  const segs = {
-    // Round 1: 1 and 3.
-    A1: [['m', 0.7, 2.7, [255, 780], ...loopA, [300, 520]], ['m', 2.7, 5.0, [325, 420], [345, 330], [352, 300]], ['m', 5.2, 7.6, [300, 520], [262, 760], [255, 885]]],
-    A3: [['m', 1.35, 3.2, [139, 780], ...loopA, [255, 520]], ['m', 3.2, 4.6, [205, 420], [215, 330]], ['m', 5.2, 7.8, [150, 520], [139, 760], [139, 885]]],
-    D1: [['m', 1.0, 3.0, [505, 780], ...loopD, [470, 520]], ['m', 3.0, 4.7, [430, 400], [415, 300]], ['m', 5.3, 7.7, [470, 520], [505, 760], [505, 885]]],
-    D3: [['m', 1.75, 3.6, [621, 780], ...loopD, [520, 500]], ['m', 3.6, 4.9, [490, 430], [470, 400]], ['m', 5.3, 8.0, [570, 560], [621, 760], [621, 885]]],
-    // Round 2: 2 and 4.
-    A2: [['m', 8.9, 10.9, [197, 780], ...loopA, [300, 520]], ['m', 10.9, 12.2, [320, 440], [312, 400]], ['m', 13.6, 16.0, [262, 600], [205, 760], [197, 885]]],
-    A4: [['m', 9.45, 11.4, [81, 780], ...loopA, [262, 520]], ['m', 11.4, 12.6, [220, 440], [195, 370]], ['m', 13.6, 16.2, [120, 600], [81, 760], [81, 885]]],
-    D2: [['m', 9.0, 10.8, [563, 780], ...loopD, [460, 520]], ['m', 10.8, 11.6, [375, 440]], ['m', 11.6, 12.8, [372, 490], [360, 560]], ['m', 13.7, 16.0, [470, 640], [563, 760], [563, 885]]],
-    D4: [['m', 9.4, 11.2, [679, 780], ...loopD, [470, 520]], ['m', 11.2, 12.9, [470, 440], [400, 330], [270, 320]], ['m', 13.7, 16.4, [420, 560], [650, 720], [679, 885]]],
+  // Defenders round the cone nearest the goal, attackers round the one furthest from it.
+  const near = (cx) => [[cx - 60, 380], [cx - 62, 300], [cx - 30, 255], [cx + 15, 248], [cx + 55, 270], [cx + 70, 310]];
+  const far = (cx) => [[cx + 62, 590], [cx + 64, 670], [cx + 30, 712], [cx - 15, 716], [cx - 55, 692], [cx - 72, 650]];
+  // Phase 1 ("1 and 2!"): club colour 1 and 2 defend, white 1 and 2 attack.
+  const segs1 = {
+    L1: [['m', 0.6, 2.4, [95, 400], ...near(CL).slice(1)], ['m', 2.4, 3.2, [285, 362], [268, 388]], ['m', 3.2, 4.8, [270, 384]], ['m', 5.6, 8.0, [190, 385], [95, 452]]],
+    L2: [['m', 1.3, 3.1, [153, 400], ...near(CL)], ['m', 3.1, 4.7, [350, 290], [400, 275]], ['m', 5.8, 8.4, [300, 300], [200, 330], [153, 400], [153, 452]]],
+    R1: [['m', 0.6, 2.4, [607, 560], ...far(CR).slice(1)], ['m', 2.4, 4.9, [450, 560], [445, 460], [440, 390], [450, 345]], ['m', 5.6, 8.2, [500, 470], [540, 580], [607, 560], [607, 510]]],
+    R2: [['m', 1.1, 2.9, [665, 560], ...far(CR)], ['m', 2.9, 4.8, [400, 600], [320, 540], [292, 480], [302, 432]], ['m', 6.0, 8.6, [300, 540], [420, 640], [580, 660], [665, 580], [665, 510]]],
   };
-  // Ball: [ball, from, to (or null), t0, t1, kind, at]. Each round has its own ball from the coach.
+  // Spread the layout down the pitch: everything above was laid out on a tighter grid.
+  const SY = (y) => Math.round(230 + (y - 215) * 1.3);
+  for (const id in players) players[id][2] = SY(players[id][2]);
+  for (const c of cones) c[1] = SY(c[1]);
+  for (const id in segs1) for (const sg of segs1[id]) for (let i = 3; i < sg.length; i++) sg[i] = [sg[i][0], SY(sg[i][1])];
   const PT = { x: 380, y: 50 };
-  const passes = [
-    [0, 'C', 'A1', 2.0, 2.9, "Coach's pass"], [0, 'A1', 'A3', 3.2, 3.6, 'Hand pass'], [0, 'A3', 'A1', 3.85, 4.25, 'Return pass'], [0, 'A1', null, 4.45, 5.3, 'Point', PT],
-    [1, 'C', 'A2', 10.2, 11.1, "Coach's pass"], [1, 'A2', 'D2', 11.5, 11.75, 'Turnover'], [1, 'D2', 'C', 12.1, 13.1, 'Back to the coach'],
+  const passes1 = [
+    [0, 'C', 'R1', 2.0, 2.9, "Coach's pass"], [0, 'R1', 'R2', 3.2, 3.6, 'Hand pass'], [0, 'R2', null, 4.45, 5.3, 'Point', PT],
   ];
-  const LOFT = { Point: 1, "Coach's pass": 0.6, 'Back to the coach': 0.7 };
-  const DASH = { 'Hand pass': 1, 'Return pass': 1, Turnover: 1 };
-  const steps = ['Coach calls "1 and 3!": they race out round their cone',
-    'Attackers must pass before they shoot: pass, go again for the return',
-    'Shoot once the ball has been passed',
-    'Coach calls "2 and 4!": next players race out',
-    "Defenders push right up on the attackers, don't wait",
-    'Win it back and give it to the coach'];
-  const lineNo = [1, 2, 2, 1, 3, 3];
-  const stepStart = [0, 2.9, 4.3, 8.4, 11.0, 11.75];
-  const notes = [[0.7, 'Round your own cone, then into play'], [2.0, 'Coach feeds the first one out'], [3.2, 'Hand pass to 3, keep running'],
-    [3.85, 'Pass and go again: 3 gives it back'], [4.45, 'Strike on the run'], [5.3, 'Point!'], [5.6, 'Back to your line'],
-    [8.9, 'Same again: round the cone'], [10.2, 'Coach feeds 2'], [10.8, 'Defender 2 pushes up, no waiting'], [11.5, 'Tackle: ball won!'],
-    [12.1, 'Kick it back to the coach'], [13.6, 'Back to your line: next call']];
-  const FLASH = [[0.15, '1 and 3!'], [5.3, 'Point!'], [8.5, '2 and 4!'], [11.75, 'Turnover!']], DUR = 16.6;
+  // Phase 2 is the mirror image with roles swapped: white 3 and 4 defend (near right cone), club colour 3 and 4 attack.
+  const MID = { L1: 'R4', L2: 'R3', R1: 'L4', R2: 'L3', C: 'C' };
+  const mir = (sg) => sg.map(([k, t0, t1, ...path]) => [k, t0, t1, ...path.map(([x, y]) => [W - x, y])]);
+  const segs2 = {}; for (const id in segs1) segs2[MID[id]] = mir(segs1[id]);
+  const passes2 = passes1.map(([b, a, z, t0, t1, k, at]) => [b, MID[a], z && MID[z], t0, t1, k, at]);
+  const PH = {
+    1: { segs: segs1, passes: passes1, call: '1 and 2!',
+      steps: ['Coach calls "1 and 2!": both teams send those numbers',
+        'Defenders round the cone nearest the goal, attackers the one furthest away',
+        'Coach plays the ball in to the attackers',
+        'Attackers pass and work it round to get a score',
+        'Back to your group: next call'],
+      notes: [[0.6, 'White attack, club colour defend'], [2.0, 'Ball in to the first attacker'], [3.2, 'Hand pass to 2 on the run'],
+        [3.7, '2 carries it on, 1 keeps running in support'], [4.45, 'Strike on the run'], [5.3, 'Point!'], [5.8, 'Jog back, next pair ready']] },
+    2: { segs: segs2, passes: passes2, call: '3 and 4!',
+      steps: ['Swap roles: coach calls "3 and 4!"',
+        'Defenders round the cone nearest the goal, attackers the one furthest away',
+        'Coach plays the ball in to the attackers',
+        'Attackers pass and work it round to get a score',
+        'Back to your group: keep rotating'],
+      notes: [[0.6, 'Now club colour attack, white defend'], [2.0, 'Ball in to the first attacker'], [3.2, 'Hand pass to 3 on the run'],
+        [3.7, '3 carries it on, 4 keeps running in support'], [4.45, 'Strike on the run'], [5.3, 'Point!'], [5.8, 'Jog back, rotate again']] },
+  };
+  const lineNo = [1, 1, 2, 2, 1];
+  const stepStart = [0, 0.6, 2.0, 3.2, 5.6];
+  const DUR = 8.8;
+  const LOFT = { Point: 1, "Coach's pass": 0.6 };
+  const DASH = { 'Hand pass': 1, 'Return pass': 1 };
 
   const c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
@@ -67,9 +80,9 @@
     if (u > 1 - ao) return 1 - ((1 - u) * (1 - u)) / (2 * ao) / n;
     return (u - ai / 2) / n;
   };
-  const posAt = (id, t) => {
+  const posAt = (id, t, ph) => {
     let p = { x: players[id][1], y: players[id][2] };
-    const ss = segs[id] || [];
+    const ss = PH[ph || 1].segs[id] || [];
     for (let i = 0; i < ss.length; i++) {
       const [, t0, t1, ...path] = ss[i]; if (t < t0) break;
       const prev = ss[i - 1], next = ss[i + 1];
@@ -94,25 +107,18 @@
     }
     el('rect', { x: -100, y: -100, width: W + 200, height: H + 200, fill: '#2E7D32' }, svg);
     for (let i = 0; i < 12; i++) if (i % 2) el('rect', { x: -100, y: i * H / 12, width: W + 200, height: H / 12, fill: '#2a7430' }, svg);
-    // Small-sided pitch: endline, small rectangle, 13m line with arc, a dashed line where the teams wait.
+    // Small-sided pitch: endline, small rectangle and goal.
     const ln = { stroke: '#fff', 'stroke-width': 3, fill: 'none' };
     el('path', { d: `M${X0},${H + 20} L${X0},${YE} L${X1},${YE} L${X1},${H + 20}`, ...ln }, svg);
     el('rect', { x: 320, y: YE, width: 120, height: 50, ...ln }, svg);
-    el('line', { x1: X0, y1: 290, x2: X1, y2: 290, ...ln }, svg);
-    el('path', { d: 'M300,290 A80,80 0 0 0 460,290', ...ln }, svg);
-    el('line', { x1: X0, y1: 835, x2: X1, y2: 835, stroke: '#ffffff88', 'stroke-width': 3, 'stroke-dasharray': '14 12' }, svg);
-    const tl = el('text', { x: X0 + 10, y: 282, 'font-size': 18, 'font-weight': 700, fill: '#ffffff88', 'font-family': 'DM Sans, sans-serif' }, svg); tl.textContent = '13m';
     // Goal: net behind the line, crossbar, posts.
     el('rect', { x: 350, y: YE - 26, width: 60, height: 26, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 2 }, svg);
     el('line', { x1: 350, y1: YE, x2: 410, y2: YE, stroke: '#fff', 'stroke-width': 8, 'stroke-linecap': 'round' }, svg);
     for (const x of [350, 410]) el('circle', { cx: x, cy: YE, r: 9, fill: '#fff', stroke: '#14181b', 'stroke-width': 3 }, svg);
-    // Each team's cone, with a label.
-    for (const [c, txt] of [[CONE_A, 'Attackers'], [CONE_D, 'Defenders']]) {
-      el('path', { d: `M${c.x - 17},${c.y + 14} L${c.x},${c.y - 20} L${c.x + 17},${c.y + 14} Z`, fill: '#FF8A00', stroke: '#14181b', 'stroke-width': 2.5 }, svg);
-      const t = el('text', { x: c.x, y: c.y + 42, 'text-anchor': 'middle', 'font-size': 17, 'font-weight': 700, fill: '#ffffffcc', 'font-family': 'DM Sans, sans-serif' }, svg); t.textContent = txt;
-    }
+    // The six cones.
+    for (const [x, y] of cones) el('path', { d: `M${x - 17},${y + 14} L${x},${y - 20} L${x + 17},${y + 14} Z`, fill: '#FF8A00', stroke: '#14181b', 'stroke-width': 2.5 }, svg);
     // Spare balls beside the coach.
-    for (const [x, y] of [[342, 845], [366, 858], [394, 858], [418, 845]]) el('circle', { cx: x, cy: y, r: 10, fill: '#fff', stroke: '#444', 'stroke-width': 2 }, svg);
+    for (const [x, y] of [[318, 215], [330, 247], [442, 215], [430, 247]]) el('circle', { cx: x, cy: y, r: 10, fill: '#fff', stroke: '#444', 'stroke-width': 2 }, svg);
     const trails = el('g', { fill: 'none', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
     const people = el('g', {}, svg);
     const ballG = el('g', {}, svg);
@@ -127,7 +133,9 @@
       nt.textContent = players[id][3];
       tok[id] = g;
     }
-    const place = (t) => { for (const id in tok) { const p = posAt(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
+    const ph = PH[phase] ? +phase : 1, P = PH[ph], passes = P.passes;
+    const pos = (id, t) => posAt(id, t, ph);
+    const place = (t) => { for (const id in tok) { const p = pos(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
     const arc = (A, Z, u, bow) => {
       const mx = (A.x + Z.x) / 2, my = (A.y + Z.y) / 2, dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy) || 1;
       const C = { x: mx - (dy / L) * bow, y: my + (dx / L) * bow };
@@ -137,26 +145,35 @@
     };
 
     if (opt.still) {
-      // The game's picture: both lines and the coach, round 1's runs round the cones and the ball's path.
+      // The phase picture: both groups and the coach, the two runs round the cones, and the ball's path to a score.
       place(0);
-      const run = (id, t0, t1, z) => {
-        let d = ''; for (let i = 0; i <= 60; i++) { const p = posAt(id, t0 + (t1 - t0) * i / 60); d += (i ? ' L' : 'M') + p.x + ',' + p.y; }
-        el('path', { d, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': z ? '2 10' : null, 'marker-end': 'url(#hw)', opacity: .95 }, trails);
+      const atk = ph === 1 ? ['R1', 'R2'] : ['L4', 'L3'], def = ph === 1 ? ['L1', 'L2'] : ['R4', 'R3'];
+      const run = (id, t0, t1) => {
+        let d = ''; for (let i = 0; i <= 80; i++) { const p = pos(id, t0 + (t1 - t0) * i / 80); d += (i ? ' L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1); }
+        el('path', { d, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
       };
+      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 2.4);
       const line = (A, Z, o) => {
         const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy), a = o.a || 30, z = o.z || 30;
         const A2 = { x: A.x + dx / L * a, y: A.y + dy / L * a }, Z2 = { x: Z.x - dx / L * z, y: Z.y - dy / L * z };
         el('path', { d: o.bow ? arc(A2, Z2, 1, o.bow).d : `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': 'url(#h)' }, trails);
       };
-      run('A1', 0.9, 4.4); run('D1', 1.2, 4.6);
-      const c1 = posAt('A1', 2.9), c3 = posAt('A3', 3.6), c1b = posAt('A1', 4.25);
-      line(posAt('C', 0), c1, { bow: -40, z: 24 });
-      line(c1, c3, { dash: '16 11', a: 26, z: 24 }); line(c3, c1b, { dash: '16 11', a: 24, z: 26 });
-      line(c1b, PT, { bow: 30, a: 30, z: 20 });
-      for (const q of [c1, c3, c1b]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      const c1 = pos(atk[0], 2.9), c2 = pos(atk[1], 3.6), c3 = pos(atk[1], 4.45);
+      line(pos('C', 0), c1, { z: 24 });
+      line(c1, c2, { dash: '16 11', a: 26, z: 24 });
+      el('path', { d: `M${c2.x},${c2.y} L${c3.x},${c3.y}`, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
+      line(c3, PT, { bow: ph === 1 ? -30 : 30, a: 30, z: 20 });
+      for (const q of [c1, c2]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      // Labels: who attacks and who defends in this phase.
+      const tag = (x, y, txt) => {
+        const g = el('g', {}, svg), w = txt.length * 11 + 28;
+        el('rect', { x: x - w / 2, y: y - 20, width: w, height: 38, rx: 19, fill: '#14181b', opacity: .88 }, g);
+        const t = el('text', { x, y: y + 7, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, g); t.textContent = txt;
+      };
+      tag(124, 700, ph === 1 ? 'Defend' : 'Attack'); tag(636, 700, ph === 1 ? 'Attack' : 'Defend');
       const call = el('g', {}, svg);
-      el('rect', { x: 400, y: 712, width: 150, height: 44, rx: 22, fill: '#FFD400', stroke: '#14181b', 'stroke-width': 3 }, call);
-      const ct = el('text', { x: 475, y: 742, 'text-anchor': 'middle', 'font-size': 24, 'font-weight': 700, fill: '#14181b', 'font-family': 'DM Sans, sans-serif' }, call); ct.textContent = '"1 and 3!"';
+      el('rect', { x: 455, y: 207, width: 150, height: 44, rx: 22, fill: '#FFD400', stroke: '#14181b', 'stroke-width': 3 }, call);
+      const ct = el('text', { x: 530, y: 237, 'text-anchor': 'middle', 'font-size': 23, 'font-weight': 700, fill: '#14181b', 'font-family': 'DM Sans, sans-serif' }, call); ct.textContent = `"${P.call}"`;
       return {};
     }
 
@@ -169,6 +186,7 @@
     const kindG = el('g', { opacity: 0 }, svg);
     const kindR = el('rect', { height: 40, rx: 20, fill: '#14181b', opacity: .9 }, kindG);
     const kindT = el('text', { 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#FFD400', 'font-family': 'DM Sans, sans-serif' }, kindG);
+    const FLASH = [[0.15, P.call], [5.3, 'Point!']];
 
     const renderAt = (t) => {
       place(t);
@@ -176,22 +194,18 @@
       passes.forEach(([bi, a, z, t0, t1, k, at], i) => {
         const e = passEls[i];
         if (t < t0) { e.setAttribute('opacity', 0); return; }
-        const A = hand(posAt(a, t0)), Z = z ? hand(posAt(z, t1)) : at, u = c01((t - t0) / (t1 - t0));
+        const A = hand(pos(a, t0)), Z = z ? hand(pos(z, t1)) : at, u = c01((t - t0) / (t1 - t0));
         const lo = LOFT[k] || 0;
         let pt;
         if (lo) { const r = arc(A, Z, u, 26 * lo); pt = r.at; e.setAttribute('d', r.d); if (u < 1) lift = Math.sin(Math.PI * u) * lo; }
         else { pt = lerp(A, Z, u); e.setAttribute('d', `M${A.x},${A.y} L${pt.x},${pt.y}`); }
-        const last = !passes.slice(i + 1).some((q) => q[0] === bi);
-        if (u < 1) b = pt; else if (!last) b = hand(posAt(z, t)); else if (t < t1 + 0.6) b = z ? hand(posAt(z, t)) : Z;
-        if (t <= t1 + 0.35 && k !== 'Turnover') kind = { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
-        e.setAttribute('opacity', k === 'Turnover' ? 0 : c01(1 - (t - t1 - 0.9) / 0.5));
+        const last = i === passes.length - 1;
+        if (u < 1) b = pt; else if (!last) b = hand(pos(z, t)); else if (t < t1 + 0.6) b = z ? hand(pos(z, t)) : Z;
+        if (t <= t1 + 0.35) kind = { k, x: (A.x + Z.x) / 2, y: (A.y + Z.y) / 2 };
+        e.setAttribute('opacity', c01(1 - (t - t1 - 0.9) / 0.5));
       });
-      // Before a round's first pass, the ball waits in the coach's hands.
-      if (!b) for (const bi of [0, 1]) {
-        const f = passes.find((q) => q[0] === bi);
-        const prevEnd = Math.max(-1, ...passes.filter((q) => q[0] === bi - 1).map((q) => q[4] + 0.6));
-        if (t >= prevEnd && t < f[3] && t >= f[3] - 1.6) b = hand(posAt(f[1], t));
-      }
+      // Before the first pass the ball waits in the coach's hands.
+      if (!b && t < passes[0][3]) b = hand(pos('C', t));
       if (kind && kind.k !== 'Point') {
         kindT.textContent = kind.k; const w = kind.k.length * 12 + 30;
         kindR.setAttribute('x', kind.x - w / 2); kindR.setAttribute('y', kind.y - 72); kindR.setAttribute('width', w);
@@ -208,11 +222,12 @@
       if (txt) { ft.textContent = txt; const w = txt.length * 22 + 50; fr.setAttribute('x', W / 2 - w / 2); fr.setAttribute('width', w); }
       flash.setAttribute('opacity', f);
       let s = 0; stepStart.forEach((st, i) => { if (t >= st) s = i; });
-      let n = ''; notes.forEach(([st, x]) => { if (t >= st) n = x; });
+      let n = ''; P.notes.forEach(([st, x]) => { if (t >= st) n = x; });
       return { s, note: n, num: lineNo[s] };
     };
-    return { renderAt, duration: DUR, steps, stepStart };
+    return { renderAt, duration: DUR, steps: P.steps, stepStart };
   }
-  return { title: 'Backs and Forwards', sub: 'Numbers called: race out, pass, then shoot', code: 'Football',
-    phases: [{ n: 1, label: '', sub: 'Numbers called: race out, pass, then shoot' }], build, posAt, players };
+  return { title: 'Backs and Forwards', sub: 'Numbers called: attack, defend, then swap', code: 'Football',
+    phases: [{ n: 1, label: 'Phase 1', sub: 'White attack, club colour defend' }, { n: 2, label: 'Phase 2: swap', sub: 'Swap roles: club colour attack' }],
+    build, posAt, players };
 })();
