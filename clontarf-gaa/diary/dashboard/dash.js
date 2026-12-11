@@ -264,6 +264,7 @@
   }
 
   function render() {
+    if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
     if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} from the club sheet yet. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();
     else if (view === 'admins') adminsView();

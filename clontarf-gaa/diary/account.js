@@ -22,6 +22,9 @@ window.ACCOUNT = (function () {
 
   let sb = null, user = null, profile = null, store = {}, published = null, synced = false, done;
   let teams = [], team = null, events = [];
+  // Juvenile teams use the diary as information only: ticks and numbers stay on
+  // this phone and no details are asked for (the database refuses both too).
+  const local = () => !!(team && team.juvenile);
   const ready = new Promise(r => { done = r; });
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -70,6 +73,13 @@ window.ACCOUNT = (function () {
   }
 
   function showProfile(first) {
+    if (local()) {
+      gate(`<h2>Your account</h2><p class="gm">${esc(user.email)}</p>
+        <p class="gm">This is a juvenile team, so the diary is for information only. Your ticks stay on this phone and no details are collected.</p>
+        <button class="glink" id="close" type="button">Back to the diary</button>${signOutButton('Sign out', 'glink')}`);
+      $('#close').onclick = ungate;
+      return;
+    }
     const p = profile || {};
     gate(`<h2>${first ? 'Your details' : 'Your account'}</h2>
       <p class="gm">${first ? 'Just once, so the coaches have what they need.' : esc(user.email)}</p>
@@ -144,15 +154,17 @@ window.ACCOUNT = (function () {
     if (!team) { showPicker(true); return; }
     try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
 
+    const none = Promise.resolve({ data: null, error: null });
     const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }] = await Promise.all([
-      sb.from('diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
-      sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id).eq('team_id', team.team_id),
+      local() ? none : sb.from('diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      local() ? none : sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id).eq('team_id', team.team_id),
       // The plan as last published from the club sheet (none yet = "No plan yet").
       sb.from('diary_plan').select('plan').eq('team_id', team.team_id).order('id', { ascending: false }).limit(1).maybeSingle(),
       // This player's own days from the old senior sheet (RLS: only their email's rows).
       sb.from('diary_player_days').select('*').eq('team_id', team.team_id)
     ]);
-    if (!error) { store = {}; (rows || []).forEach(r => { store[r.day] = r.ticks; }); keep(); synced = true; }
+    if (local()) synced = true;
+    else if (!error) { store = {}; (rows || []).forEach(r => { store[r.day] = r.ticks; }); keep(); synced = true; }
     if (pub && pub.plan && pub.plan.blocks && pub.plan.blocks.length) {
       const own = {};
       (mine || []).forEach(r => { own[r.day] = { slots: r.slots, notes: r.notes || [], extras: r.extras || [] }; });
@@ -167,6 +179,13 @@ window.ACCOUNT = (function () {
       events = ev || [];
     }
     profile = p;
+    if (local()) {
+      // Nothing stored for juveniles: just the name CoachSmart already has, for the header.
+      const { data: cs } = await sb.from('users').select('first_name').eq('user_id', user.id).maybeSingle();
+      profile = { first_name: (cs && cs.first_name) || 'Account' };
+      setFoot(); who(); ungate(); done();
+      return;
+    }
     if (!profile) {
       // First visit: start from the name and phone CoachSmart already has.
       const { data: cs } = await sb.from('users').select('first_name, last_name, phone_number').eq('user_id', user.id).maybeSingle();
@@ -175,7 +194,11 @@ window.ACCOUNT = (function () {
       profile = null;
       return;
     }
-    who(); ungate(); done();
+    setFoot(); who(); ungate(); done();
+  }
+  function setFoot() {
+    const f = $('#saved-where');
+    if (f && local()) f.textContent = 'Ticks and numbers stay on this phone only. Nothing is sent to the club.';
   }
 
   // ---- ticks: kept on the phone for speed, saved to the account a moment later ----
@@ -184,6 +207,7 @@ window.ACCOUNT = (function () {
   // days loaded from the account start out saved. Waiters hear how each save went.
   const pending = new Map(), unsaved = new Set(), waiters = new Map();
   function push(d) {
+    if (local()) return Promise.resolve(true);
     unsaved.add(d);
     clearTimeout(pending.get(d));
     const result = new Promise(r => { (waiters.get(d) || waiters.set(d, []).get(d)).push(r); });
@@ -252,6 +276,6 @@ window.ACCOUNT = (function () {
   boot();
   return {
     ready, ticked, toggle, value, setValue, saved,
-    published: () => published, team: () => team, events: () => events
+    published: () => published, team: () => team, events: () => events, local
   };
 })();

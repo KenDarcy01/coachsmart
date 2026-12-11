@@ -42,7 +42,7 @@ serve(async (req) => {
     if (mineErr) throw mineErr;
     const allTeams = (mine || []).some((a: any) => a.team_id === null);
     if (!mine || !mine.length) throw new HttpError(403, "The diary dashboard is for diary admins only. Ask an admin to add your email.");
-    let q = sb.from("teams").select("team_id, team_name, club_id").eq("diary", true).order("team_name");
+    let q = sb.from("teams").select("team_id, team_name, club_id, team_juvenile").eq("diary", true).order("team_name");
     if (!allTeams) q = q.in("team_id", (mine || []).map((a: any) => a.team_id));
     const { data: teams, error: teamsErr } = await q;
     if (teamsErr) throw teamsErr;
@@ -78,9 +78,11 @@ serve(async (req) => {
     }
     if (action !== "load") throw new HttpError(400, "Unknown action");
 
+    // Juvenile teams: information only. No ticks or player details are shown (none are stored).
+    const juvenile = team.team_juvenile === true;
     const [players, ticks, plan, days, list] = await Promise.all([
-      sb.rpc("diary_dashboard_players", { p_team: team.team_id }),
-      all(sb, "diary_ticks", "user_id, day, ticks, updated_at", ["user_id", "day"], team.team_id),
+      juvenile ? Promise.resolve({ data: [], error: null }) : sb.rpc("diary_dashboard_players", { p_team: team.team_id }),
+      juvenile ? Promise.resolve([]) : all(sb, "diary_ticks", "user_id, day, ticks, updated_at", ["user_id", "day"], team.team_id),
       sb.from("diary_plan").select("plan, published_at, published_by").eq("team_id", team.team_id).order("id", { ascending: false }).limit(1).maybeSingle(),
       all(sb, "diary_player_days", "email, day, slots, extras", ["email", "day"], team.team_id),
       admins(sb, team.team_id),
@@ -91,7 +93,7 @@ serve(async (req) => {
       me,
       all_teams: allTeams,
       teams: teams.map((t: any) => ({ team_id: t.team_id, team_name: t.team_name })),
-      team: { team_id: team.team_id, team_name: team.team_name },
+      team: { team_id: team.team_id, team_name: team.team_name, juvenile },
       admins: list,
       players: players.data || [],
       ticks,
