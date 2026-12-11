@@ -21,10 +21,14 @@
   const far = (cx) => [[cx + 62, 590], [cx + 64, 670], [cx + 30, 712], [cx - 15, 716], [cx - 55, 692], [cx - 72, 650]];
   // Phase 1 ("1 and 2!"): club colour 1 and 2 defend, white 1 and 2 attack.
   const segs1 = {
-    L1: [['m', 0.6, 2.4, [95, 400], ...near(CL).slice(1)], ['m', 2.4, 3.2, [285, 362], [268, 388]], ['m', 3.2, 4.8, [270, 384]], ['m', 5.6, 8.0, [190, 385], [95, 452]]],
-    L2: [['m', 1.3, 3.1, [153, 400], ...near(CL)], ['m', 3.1, 4.7, [350, 290], [400, 275]], ['m', 5.8, 8.4, [300, 300], [200, 330], [153, 400], [153, 452]]],
-    R1: [['m', 0.6, 2.4, [607, 560], ...far(CR).slice(1)], ['m', 2.4, 4.9, [450, 560], [445, 460], [440, 390], [450, 345]], ['m', 5.6, 8.2, [500, 470], [540, 580], [607, 560], [607, 510]]],
-    R2: [['m', 1.1, 2.9, [665, 560], ...far(CR)], ['m', 2.9, 4.8, [400, 600], [320, 540], [292, 480], [302, 432]], ['m', 6.0, 8.6, [300, 540], [420, 640], [580, 660], [665, 580], [665, 510]]],
+    // Defender 1 steps up to the first attacker, is beaten by the give and go, then tracks back.
+    L1: [['m', 0.6, 2.4, [95, 400], ...near(CL).slice(1)], ['m', 2.4, 3.3, [360, 400], [410, 470]], ['m', 3.3, 4.8, [395, 440], [380, 420]], ['m', 7.0, 9.6, [250, 420], [150, 420], [95, 452]]],
+    // Defender 2 closes the attacker near goal and is beaten by the second give and go.
+    L2: [['m', 1.3, 3.1, [153, 400], ...near(CL)], ['m', 3.1, 4.4, [360, 320], [440, 335]], ['m', 4.7, 5.4, [425, 342]], ['m', 7.35, 9.9, [370, 272], [260, 290], [160, 380], [153, 452]]],
+    R1: [['m', 0.6, 2.4, [607, 560], ...far(CR).slice(1)], ['m', 2.4, 3.3, [452, 575], [445, 525]], ['m', 3.3, 4.4, [492, 470], [498, 420], [480, 385]],
+      ['m', 4.4, 5.7, [495, 350], [510, 315], [495, 280]], ['m', 5.7, 6.7, [470, 258]], ['m', 7.0, 9.6, [540, 400], [555, 560], [607, 585], [607, 510]]],
+    R2: [['m', 1.1, 2.9, [665, 560], ...far(CR)], ['m', 2.9, 4.0, [400, 600], [350, 550], [330, 510]], ['m', 4.0, 5.4, [320, 450], [315, 400], [320, 370]],
+      ['m', 5.4, 6.4, [345, 320]], ['m', 7.6, 10.4, [440, 420], [500, 610], [665, 600], [665, 510]]],
   };
   // Spread the layout down the pitch: everything above was laid out on a tighter grid.
   const SY = (y) => Math.round(230 + (y - 215) * 1.3);
@@ -33,7 +37,8 @@
   for (const id in segs1) for (const sg of segs1[id]) for (let i = 3; i < sg.length; i++) sg[i] = [sg[i][0], SY(sg[i][1])];
   const PT = { x: 380, y: 50 };
   const passes1 = [
-    [0, 'C', 'R1', 2.0, 2.9, "Coach's pass"], [0, 'R1', 'R2', 3.2, 3.6, 'Hand pass'], [0, 'R2', null, 4.45, 5.3, 'Point', PT],
+    [0, 'C', 'R1', 2.0, 2.9, "Coach's pass"], [0, 'R1', 'R2', 3.3, 3.7, 'Hand pass'], [0, 'R2', 'R1', 4.0, 4.45, 'Give and go'],
+    [0, 'R1', 'R2', 4.7, 5.1, 'Hand pass'], [0, 'R2', 'R1', 5.35, 5.8, 'Give and go'], [0, 'R1', null, 6.0, 6.8, 'Point', PT],
   ];
   // Phase 2 is the mirror image with roles swapped: white 3 and 4 defend (near right cone), club colour 3 and 4 attack.
   const MID = { L1: 'R4', L2: 'R3', R1: 'L4', R2: 'L3', C: 'C' };
@@ -45,24 +50,28 @@
       steps: ['Coach calls "1 and 2!": both teams send those numbers',
         'Defenders round the cone nearest the goal, attackers the one furthest away',
         'Coach plays the ball in to the attackers',
-        'Attackers pass and work it round to get a score',
+        'Pass and keep moving: no shooting yet',
+        'Give and go: pass, sprint past your defender, take it back',
+        'Beat them, then shoot',
         'Back to your group: next call'],
-      notes: [[0.6, 'White attack, club colour defend'], [2.0, 'Ball in to the first attacker'], [3.2, 'Hand pass to 2 on the run'],
-        [3.7, '2 carries it on, 1 keeps running in support'], [4.45, 'Strike on the run'], [5.3, 'Point!'], [5.8, 'Jog back, next pair ready']] },
+      notes: [[0.6, 'White attack, club colour defend'], [2.0, 'Ball in to the first attacker'], [3.3, 'Pass to 2 and go'], [4.0, 'Sprint past the defender: 2 gives it back'],
+        [4.7, 'Again: pass and go round the next defender'], [5.35, 'Give and go: in behind'], [6.0, 'Strike on the run'], [6.8, 'Point!'], [7.2, 'Jog back, next pair ready']] },
     2: { segs: segs2, passes: passes2, call: '3 and 4!',
       steps: ['Swap roles: coach calls "3 and 4!"',
         'Defenders round the cone nearest the goal, attackers the one furthest away',
         'Coach plays the ball in to the attackers',
-        'Attackers pass and work it round to get a score',
+        'Pass and keep moving: no shooting yet',
+        'Give and go: pass, sprint past your defender, take it back',
+        'Beat them, then shoot',
         'Back to your group: keep rotating'],
-      notes: [[0.6, 'Now club colour attack, white defend'], [2.0, 'Ball in to the first attacker'], [3.2, 'Hand pass to 3 on the run'],
-        [3.7, '3 carries it on, 4 keeps running in support'], [4.45, 'Strike on the run'], [5.3, 'Point!'], [5.8, 'Jog back, rotate again']] },
+      notes: [[0.6, 'Now club colour attack, white defend'], [2.0, 'Ball in to the first attacker'], [3.3, 'Pass to 3 and go'], [4.0, 'Sprint past the defender: 3 gives it back'],
+        [4.7, 'Again: pass and go round the next defender'], [5.35, 'Give and go: in behind'], [6.0, 'Strike on the run'], [6.8, 'Point!'], [7.2, 'Jog back, rotate again']] },
   };
-  const lineNo = [1, 1, 2, 2, 1];
-  const stepStart = [0, 0.6, 2.0, 3.2, 5.6];
-  const DUR = 8.8;
+  const lineNo = [1, 1, 2, 2, 2, 2, 1];
+  const stepStart = [0, 0.6, 2.0, 3.3, 4.0, 6.0, 7.0];
+  const DUR = 10.8;
   const LOFT = { Point: 1, "Coach's pass": 0.6 };
-  const DASH = { 'Hand pass': 1, 'Return pass': 1 };
+  const DASH = { 'Hand pass': 1, 'Give and go': 1 };
 
   const c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });
@@ -152,18 +161,19 @@
         let d = ''; for (let i = 0; i <= 80; i++) { const p = pos(id, t0 + (t1 - t0) * i / 80); d += (i ? ' L' : 'M') + p.x.toFixed(1) + ',' + p.y.toFixed(1); }
         el('path', { d, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
       };
-      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 2.4);
+      // Runs: both defenders round the near cone, both attackers round the far cone and on through the moves.
+      run(def[0], 0.65, 2.4); run(atk[0], 0.65, 6.0); run(atk[1], 2.9, 5.35);
       const line = (A, Z, o) => {
         const dx = Z.x - A.x, dy = Z.y - A.y, L = Math.hypot(dx, dy), a = o.a || 30, z = o.z || 30;
         const A2 = { x: A.x + dx / L * a, y: A.y + dy / L * a }, Z2 = { x: Z.x - dx / L * z, y: Z.y - dy / L * z };
         el('path', { d: o.bow ? arc(A2, Z2, 1, o.bow).d : `M${A2.x},${A2.y} L${Z2.x},${Z2.y}`, stroke: '#FFD400', 'stroke-width': o.w || 5.5, 'stroke-dasharray': o.dash, 'marker-end': 'url(#h)' }, trails);
       };
-      const c1 = pos(atk[0], 2.9), c2 = pos(atk[1], 3.6), c3 = pos(atk[1], 4.45);
-      line(pos('C', 0), c1, { z: 24 });
-      line(c1, c2, { dash: '16 11', a: 26, z: 24 });
-      el('path', { d: `M${c2.x},${c2.y} L${c3.x},${c3.y}`, stroke: '#fff', 'stroke-width': 4.5, 'stroke-dasharray': '3 11', 'marker-end': 'url(#hw)' }, trails);
-      line(c3, PT, { bow: ph === 1 ? -30 : 30, a: 30, z: 20 });
-      for (const q of [c1, c2]) el('circle', { cx: q.x, cy: q.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      // Every pass, from where it is played to where it is caught, then the point.
+      passes.forEach(([, a, z, t0, t1, k]) => {
+        const A = pos(a, t0), Z = z ? pos(z, t1) : PT;
+        line(A, Z, { dash: DASH[k] ? '16 11' : null, bow: a === 'C' ? 0 : z ? 0 : (ph === 1 ? -30 : 30), a: a === 'C' ? 30 : 26, z: z ? 26 : 20 });
+        if (z && a !== 'C') el('circle', { cx: Z.x, cy: Z.y, r: 21, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 3, 'stroke-dasharray': '6 5' }, trails);
+      });
       // Labels: who attacks and who defends in this phase.
       const tag = (x, y, txt) => {
         const g = el('g', {}, svg), w = txt.length * 11 + 28;
@@ -186,7 +196,7 @@
     const kindG = el('g', { opacity: 0 }, svg);
     const kindR = el('rect', { height: 40, rx: 20, fill: '#14181b', opacity: .9 }, kindG);
     const kindT = el('text', { 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#FFD400', 'font-family': 'DM Sans, sans-serif' }, kindG);
-    const FLASH = [[0.15, P.call], [5.3, 'Point!']];
+    const FLASH = [[0.15, P.call], [6.8, 'Point!']];
 
     const renderAt = (t) => {
       place(t);
