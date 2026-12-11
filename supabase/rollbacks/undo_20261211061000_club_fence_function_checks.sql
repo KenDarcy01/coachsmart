@@ -1,4 +1,4 @@
--- ROLLBACK for migration 20261211060000_club_fence_function_checks (not applied).
+-- ROLLBACK for migration 20261211061000_club_fence_function_checks (not applied).
 -- To undo: copy into supabase/migrations/ with a new timestamp later than every file
 -- there, and push to main. Drops the checking wrappers and moves the untouched originals
 -- (with their original grants and settings) back into public.

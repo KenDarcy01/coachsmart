@@ -4,7 +4,7 @@
 -- may see the event, team, member or user asked for (club fence from part A), then calls
 -- the original. Calls with no signed-in user (auth.uid() NULL: edge functions, crons,
 -- the old PWA's signed-out calls) pass unchanged.
--- Undo: supabase/rollbacks/undo_20261211060000_club_fence_function_checks.sql
+-- Undo: supabase/rollbacks/undo_20261211061000_club_fence_function_checks.sql
 
 CREATE SCHEMA IF NOT EXISTS fence_inner;
 REVOKE ALL ON SCHEMA fence_inner FROM PUBLIC, anon, authenticated;
