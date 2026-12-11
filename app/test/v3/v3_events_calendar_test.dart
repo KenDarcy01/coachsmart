@@ -141,7 +141,7 @@ void main() {
     expect(find.text('This week'), findsOneWidget);
     expect(find.text('7 – 13 Dec'), findsOneWidget);
     expect(find.text('All'), findsOneWidget);
-    expect(find.text('week'), findsOneWidget);
+    expect(find.text('events'), findsOneWidget);
     for (final d in ['7', '8', '9', '10', '11', '12', '13']) {
       expect(find.text(d), findsOneWidget);
     }
@@ -216,7 +216,7 @@ void main() {
         host(monthMode: true, onDay: picked.add, onToggle: toggles.add));
     expect(find.text('December'), findsOneWidget);
     expect(find.text('2026'), findsOneWidget);
-    expect(find.text('month'), findsOneWidget);
+    expect(find.text('events'), findsOneWidget);
     expect(find.text('31'), findsOneWidget);
     expect(find.text('Match'), findsOneWidget);
     expect(find.text('Training and other'), findsOneWidget);

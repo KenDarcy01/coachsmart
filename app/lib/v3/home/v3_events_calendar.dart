@@ -294,7 +294,7 @@ class V3EventsCalendar extends StatelessWidget {
       child: Semantics(
         button: true,
         selected: on,
-        label: monthMode ? 'All month' : 'All week',
+        label: 'All events',
         child: Material(
           color: on ? V3.green : V3.card,
           borderRadius: BorderRadius.circular(13),
@@ -311,7 +311,7 @@ class V3EventsCalendar extends StatelessWidget {
                           color: on ? V3.bg : V3.text,
                           height: 1.1)),
                   const SizedBox(height: 2),
-                  Text(monthMode ? 'month' : 'week',
+                  Text('events',
                       style: V3.inter(10,
                           weight: FontWeight.w600,
                           color: on ? const Color(0xFF2C3D12) : V3.muted,

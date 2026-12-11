@@ -81,13 +81,14 @@ class _V3HomePageState extends State<V3HomePage>
   DateTime? get _day =>
       _calDay != null && _calDay!.isBefore(_today) ? null : _calDay;
 
-  /// The days the events list covers: the picked day, else the whole week
-  /// or month on screen.
-  (DateTime, DateTime) get _calRange {
+  /// The days the events list covers: the picked day, or under All every
+  /// event from the week or month on screen onwards, which on this week is
+  /// every upcoming event (Ken, 2026-12-11: "All should be all events not
+  /// just all this week"). Null for no end.
+  (DateTime, DateTime?) get _calRange {
     final d = _day;
     if (d != null) return (d, d);
-    if (_calMonthOpen) return (_month, monthEnd(_month));
-    return (_week, addDays(_week, 6));
+    return (_calMonthOpen ? _month : _week, null);
   }
 
   void _calPick(DateTime d) {
@@ -1035,14 +1036,16 @@ class _V3HomePageState extends State<V3HomePage>
   // ---- timeline (design §5.3 to §6.8) -------------------------------------
 
   Widget _timeline(double bottomInset) {
-    // The calendar picks what is listed: one day, or the whole week or
-    // month on screen (Ken, 2026-12-11). The next event keeps its pulsing
-    // dot wherever it is, and "Nothing on today" only shows with today.
+    // The calendar picks what is listed: one day, or with All everything
+    // from the week or month on screen onwards (Ken, 2026-12-11). The next
+    // event keeps its pulsing dot wherever it is, and "Nothing on today"
+    // only shows with today.
     final all = _events;
     final (from, to) = _calRange;
-    final showsToday = !_today.isBefore(from) && !_today.isAfter(to);
+    final showsToday =
+        !_today.isBefore(from) && (to == null || !_today.isAfter(to));
     final items = buildTimeline(
-      eventsBetween(all, from, to),
+      eventsBetween(all, from, to ?? DateTime(9999)),
       _now,
       quietToday: showsToday,
       nextEventId: nextEventIdOf(all) ?? 0,
@@ -1093,7 +1096,6 @@ class _V3HomePageState extends State<V3HomePage>
       );
     }
     if (items.isEmpty) children.add(_calEmptyNote());
-    if (_day == null) children.add(_calNextButton(all));
     // Room for the floating menu pill: extendBody passes its height on as
     // bottom padding to contexts inside the Scaffold (Ken, 2026-11-23: the
     // last card sat behind the pill).
@@ -1140,75 +1142,17 @@ class _V3HomePageState extends State<V3HomePage>
     );
   }
 
-  /// Said in place of the list when the day, week or month has no events.
+  /// Said in place of the list when the picked day has no events, or when
+  /// All is on a later week or month with nothing from there on.
   Widget _calEmptyNote() {
     final d = _day;
-    final String text;
-    if (d != null) {
-      text = 'Nothing on ${DateFormat('EEEE d MMMM').format(d)}';
-    } else if (_calMonthOpen) {
-      text = 'Nothing on in ${DateFormat('MMMM').format(_month)}';
-    } else {
-      text = 'Nothing on that week';
-    }
+    final text = d != null
+        ? 'Nothing on ${DateFormat('EEEE d MMMM').format(d)}'
+        : 'Nothing further on yet';
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 28, 8, 12),
       child: Text(text,
           textAlign: TextAlign.center, style: V3.inter(16, color: V3.muted)),
-    );
-  }
-
-  /// Under All: one tap on to the next week (or month), saying how many
-  /// events are in it, since the list stops at the end of the one on screen.
-  Widget _calNextButton(List<EventsStruct> all) {
-    final DateTime from, to;
-    final String label;
-    if (_calMonthOpen) {
-      from = DateTime(_month.year, _month.month + 1);
-      to = monthEnd(from);
-      label = DateFormat('MMMM').format(from);
-    } else {
-      from = addDays(_week, 7);
-      to = addDays(from, 6);
-      label = sameDay(_week, weekStart(_today)) ? 'Next week' : 'Week after';
-    }
-    final n = eventsBetween(all, from, to).length;
-    final count =
-        n == 0 ? 'nothing on yet' : (n == 1 ? '1 event' : '$n events');
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(60, 14, 0, 0),
-      child: Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: V3.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _calStep(1),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text.rich(
-                    TextSpan(children: [
-                      TextSpan(
-                          text: label,
-                          style: V3.inter(15, weight: FontWeight.w700)),
-                      TextSpan(
-                          text: '  ·  $count',
-                          style: V3.inter(14, color: V3.muted)),
-                    ]),
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded,
-                    size: 24, color: V3.green),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 
