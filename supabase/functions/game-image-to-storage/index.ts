@@ -9,7 +9,10 @@
 //
 // Service role only (the Authorization header must carry a service_role JWT); a
 // migration wakes it through pg_net the way gaa_sync_wake wakes gaa-sync.
-// POST { game_id } -> { game_id, moved: { game_image?, game_details_image?, game_images? }, skipped: [...], failed: [...] }
+// A game shared with other clubs (Ken 2026-12-12) has a game_clubs row per club with that club's own
+// picture set (game_image + game_images in the club's colour): those move too, to
+// games/<game_id>-c<club_id>-image.<ext> and games/<game_id>-c<club_id>-p<n>.<ext>.
+// POST { game_id } -> { game_id, moved: { game_image?, game_details_image?, game_images? }, clubs: { <club_id>: [...] }, skipped: [...], failed: [...] }
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 
@@ -100,8 +103,42 @@ serve(async (req) => {
     const { error: updErr } = await sb.from("games").update(moved).eq("game_id", gameId);
     if (updErr) failed.push(`update: ${updErr.message}`);
   }
-  console.log(JSON.stringify({ game_id: gameId, moved: Object.keys(moved), skipped, failed }));
-  return new Response(JSON.stringify({ game_id: gameId, moved, skipped, failed }), {
+  // Each sharing club's own picture set (game_clubs).
+  const clubs: Record<string, string[]> = {};
+  const { data: shares } = await sb.from("game_clubs")
+    .select("club_id, game_image, game_images").eq("game_id", gameId);
+  for (const sh of (shares ?? []) as any[]) {
+    const c = sh.club_id, upd: Record<string, unknown> = {};
+    const cover: string = sh.game_image || "";
+    if (cover && !IN_STORAGE.test(cover)) {
+      try { upd.game_image = (await toStorage(sb, cover, `games/${gameId}-c${c}-image`)).url; }
+      catch (e: any) { failed.push(`club ${c} game_image: ${e?.message ?? e}`); }
+    }
+    const list: any[] = Array.isArray(sh.game_images) ? sh.game_images : [];
+    let n = 0;
+    const out: any[] = [];
+    for (const [i, p] of list.entries()) {
+      const url = typeof p?.url === "string" ? p.url : "";
+      if (!url || IN_STORAGE.test(url)) { out.push(p); continue; }
+      try {
+        const st = await toStorage(sb, url, `games/${gameId}-c${c}-p${i + 1}`);
+        out.push({ ...p, url: st.url, ...(st.w && st.h ? { w: st.w, h: st.h } : {}) });
+        n++;
+      } catch (e: any) {
+        failed.push(`club ${c} game_images[${i}]: ${e?.message ?? e}`);
+        out.push(p);
+      }
+    }
+    if (n) upd.game_images = out;
+    if (Object.keys(upd).length) {
+      const { error: e2 } = await sb.from("game_clubs").update(upd).eq("game_id", gameId).eq("club_id", c);
+      if (e2) failed.push(`club ${c} update: ${e2.message}`);
+      else clubs[c] = Object.keys(upd);
+    }
+  }
+
+  console.log(JSON.stringify({ game_id: gameId, moved: Object.keys(moved), clubs, skipped, failed }));
+  return new Response(JSON.stringify({ game_id: gameId, moved, clubs, skipped, failed }), {
     headers: { "content-type": "application/json" },
   });
 });

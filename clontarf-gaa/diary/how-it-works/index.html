@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clontarf training diary: how it works</title>
+<meta name="description" content="How the Clontarf GAA training diary works: join your team on CoachSmart, sign in, add it to your home screen and tick off each session.">
+<meta property="og:title" content="Clontarf training diary: how it works">
+<meta property="og:description" content="Step-by-step for players and coaches. Everyone needs to be on their team in CoachSmart.">
+<meta property="og:image" content="https://coachsmart.app/clontarf-gaa/images/clontarf-crest.png">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#1B3A6B">
+<link rel="icon" href="../../images/clontarf-crest.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+  --navy:#1B3A6B;--deep:#0f2447;--red:#e31b23;
+  --bg:light-dark(#ffffff,#0d1a30);--alt:light-dark(#f2f5fa,#13233f);--card:light-dark(#ffffff,#182c4d);
+  --ink:light-dark(#14213a,#eef2f8);--muted:light-dark(#566079,#a9b5c9);--line:light-dark(#dde3ee,#2a3f63);
+  --head:light-dark(#1B3A6B,#ffffff);--warnbg:light-dark(#fff1f1,#3a1620);--okbg:light-dark(#eaf6ee,#153526);--ok:light-dark(#1f7a44,#7fd6a2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16.5px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+h1,h2,h3{font-family:Anton,Impact,sans-serif;font-weight:400;line-height:1.05;margin:0;color:var(--head);letter-spacing:.01em}
+h2{font-size:clamp(32px,5vw,46px)}h3{font-size:clamp(24px,3.2vw,30px)}
+p{margin:0 0 .8em}a{color:inherit}
+.in{max-width:1180px;margin:0 auto;padding:0 20px}
+b,strong{font-weight:700}
+/* hero */
+.hero{background:linear-gradient(160deg,var(--navy),var(--deep));color:#fff;border-bottom:8px solid var(--red)}
+.hero .in{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:40px;align-items:center;padding-top:48px;padding-bottom:0}
+.brand{display:flex;gap:14px;align-items:center;font:600 15px/1.2 Oswald,sans-serif;letter-spacing:.06em;color:#c9d6ee;margin-bottom:22px}
+.brand img{width:58px;height:58px}
+.hero h1{color:#fff;font-size:clamp(42px,7vw,76px)}
+.hero .lead{font-size:19px;color:#dbe5f6;max-width:34em;margin:18px 0 26px}
+.url{display:inline-flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff;color:var(--navy);border-radius:14px;padding:12px 16px;font:600 18px/1.2 Oswald,sans-serif;text-decoration:none}
+.url span{background:var(--red);color:#fff;border-radius:8px;padding:4px 9px;font-size:14px}
+.hero .phone{align-self:end;justify-self:center;width:min(100%,340px);margin-bottom:-8px}
+.hero .phone img{border-radius:34px 34px 0 0;border:10px solid #0b1628;border-bottom:0;display:block;width:100%;box-shadow:0 20px 60px rgba(0,0,0,.4)}
+.jump{display:flex;flex-wrap:wrap;gap:8px;margin:26px 0 40px}
+.jump a{color:#fff;text-decoration:none;border:1.5px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 14px;font-size:14.5px;font-weight:600}
+.jump a:hover,.jump a:focus-visible{background:rgba(255,255,255,.12)}
+/* must-know */
+.must{background:var(--red);color:#fff}
+.must .in{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start;padding-top:34px;padding-bottom:34px}
+.must .lock{width:68px;height:68px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.must h2{color:#fff;font-size:clamp(28px,4.2vw,40px);margin-bottom:10px}
+.must p{font-size:17.5px;max-width:62em;margin:0 0 .6em}
+.must ul{margin:.4em 0 0;padding-left:1.2em;font-size:17px}
+/* sections */
+section{padding:64px 0}
+section.alt{background:var(--alt)}
+.kick{font:600 15px/1 Oswald,sans-serif;letter-spacing:.08em;color:var(--red);margin-bottom:10px}
+.intro{font-size:18px;color:var(--muted);max-width:44em;margin:14px 0 0}
+.step{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:44px;align-items:start;padding:52px 0;border-top:1px solid var(--line)}
+.step:first-of-type{border-top:0}
+.step.one{grid-template-columns:minmax(0,1fr);gap:26px}.step.one .txt{max-width:60em}
+.step .txt{max-width:36em}
+.num{display:inline-grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--navy);color:#fff;font:400 26px/1 Anton,sans-serif;margin-bottom:14px}
+.step h3{margin-bottom:14px}
+.step.one .shots{order:2}
+.step ol,.step ul{padding-left:1.25em;margin:.2em 0 1em}.step li{margin-bottom:.35em}
+.shots{display:flex;gap:18px;justify-content:center;flex-wrap:wrap}
+figure{margin:0;flex:1 1 220px;max-width:300px}
+figure img{width:100%;display:block;border-radius:22px;border:7px solid #0b1628;box-shadow:0 12px 34px rgba(15,36,71,.18)}
+figure.wide{max-width:none;flex-basis:100%}
+figure.wide img{border-radius:12px;border:1px solid var(--line);box-shadow:0 12px 34px rgba(15,36,71,.14)}
+figcaption{font-size:14px;color:var(--muted);margin-top:10px;text-align:center}
+.tip,.warn,.good{border-radius:14px;padding:14px 16px;margin:14px 0;font-size:15.5px}
+.tip{background:var(--alt);border:1px solid var(--line)}
+section.alt .tip{background:var(--card)}
+.warn{background:var(--warnbg);border:1px solid color-mix(in srgb,var(--red) 35%,transparent)}
+.good{background:var(--okbg);border:1px solid color-mix(in srgb,var(--ok) 35%,transparent)}
+.stores{display:flex;flex-wrap:wrap;gap:10px;margin:6px 0 14px}
+.stores a{background:var(--navy);color:#fff;text-decoration:none;border-radius:12px;padding:11px 16px;font-weight:700;font-size:15px;min-height:44px;display:inline-flex;align-items:center}
+.key{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+.key span{border-radius:999px;padding:4px 12px;font:500 14px/1.4 Oswald,sans-serif;letter-spacing:.03em;border:1px solid}
+.k1{color:#c8102e;border-color:#f3b8c0!important}.k2{color:#b7791f;border-color:#f1d9a8!important}.k3{color:#2b6cb0;border-color:#bcd3ef!important}.k4{color:#718096;border-color:#d5dbe3!important}.k5{color:#2f855a;border-color:#b8e0c8!important}
+/* who sees what */
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;margin-top:30px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px}
+.box h3{font-size:24px;margin-bottom:10px}
+.box p{font-size:15.5px;color:var(--muted);margin:0}
+/* sheet mock */
+.sheet{background:#fff;color:#202124;border:1px solid #dadce0;border-radius:12px;overflow:hidden;font:13.5px/1.3 Arial,sans-serif;box-shadow:0 12px 34px rgba(15,36,71,.14)}
+.sheet .bar{display:flex;gap:16px;align-items:center;padding:10px 14px;border-bottom:1px solid #e3e3e3;flex-wrap:wrap}
+.sheet .bar b{font-size:16px;font-weight:400}
+.sheet .menu{position:relative;font-size:13.5px;color:#444}
+.sheet .menu i{font-style:normal;background:#e8f0fe;border-radius:4px;padding:3px 8px;color:#1a4fb4;font-weight:700}
+.sheet .drop{position:absolute;top:26px;left:0;background:#fff;border:1px solid #dadce0;border-radius:6px;box-shadow:0 4px 14px rgba(0,0,0,.18);padding:6px 0;width:270px;z-index:2}
+.sheet .drop div{padding:7px 14px}.sheet .drop div.hl{background:#f1f3f4;font-weight:700}
+.sheet .drop hr{border:0;border-top:1px solid #e3e3e3;margin:5px 0}
+.sheet table{border-collapse:collapse;width:100%}
+.sheet td,.sheet th{border:1px solid #e3e3e3;padding:6px 8px;text-align:left;white-space:nowrap}
+.sheet th{background:#f8f9fa;color:#5f6368;font-weight:400;text-align:center}
+.sheet tr:nth-child(2) td{font-weight:700;background:#eef3fb}
+.sheet .tabs{display:flex;gap:2px;background:#f1f3f4;padding:6px 8px 0;border-top:1px solid #e3e3e3;overflow-x:auto}
+.sheet .tabs span{padding:7px 14px;border-radius:6px 6px 0 0;color:#444;white-space:nowrap}
+.sheet .tabs span.on{background:#fff;color:#1a73e8;font-weight:700}
+.live{color:#137333;font-weight:700}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:26px 0 8px;counter-reset:f}
+.flow div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 16px;font-size:15px;position:relative}
+.flow div b{display:block;font:400 20px/1.1 Anton,sans-serif;color:var(--head);margin-bottom:6px}
+/* faq */
+details{border-top:1px solid var(--line);padding:16px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";font:700 26px/1 Inter,sans-serif;color:var(--red)}
+details[open] summary::after{content:"–"}
+details p{margin:10px 0 0;color:var(--muted);max-width:52em}
+footer{background:var(--deep);color:#c9d6ee;padding:34px 0;font-size:14.5px}
+footer .in{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;align-items:center}
+.sample{font-size:13.5px;color:var(--muted);margin-top:8px}
+:focus-visible{outline:3px solid #ffbf47;outline-offset:2px}
+@media(max-width:860px){
+  .hero .in,.step{grid-template-columns:minmax(0,1fr);gap:26px}
+  .hero .phone{width:min(78%,300px)}
+  .grid3{grid-template-columns:minmax(0,1fr)}
+  .flow{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .step .shots{order:2}
+}
+@media(max-width:520px){.must .in{grid-template-columns:minmax(0,1fr)}.must .lock{width:54px;height:54px}figure{flex-basis:44%}}
+</style>
+</head>
+<body>
+
+<header class="hero">
+  <div class="in">
+    <div>
+      <div class="brand"><img src="img/crest.png" alt="Clontarf GAA crest">CLONTARF GAA · TRAINING DIARY</div>
+      <h1>Your training plan, on your phone</h1>
+      <p class="lead">The club training diary shows each player exactly what to do today: gym, speed, runs and rest, plus your team's CoachSmart events. Tick each session as you finish it, and your coaches can see how the week is going.</p>
+      <a class="url" href="https://coachsmart.app/clontarf-gaa/diary/">coachsmart.app/clontarf-gaa/diary <span>One link for every team</span></a>
+      <nav class="jump" aria-label="On this page">
+        <a href="#before">Before you start</a><a href="#players">Players: 6 steps</a><a href="#daily">Using it every day</a><a href="#juvenile">Juvenile teams</a><a href="#coaches">Coaches</a><a href="#faq">Questions</a>
+      </nav>
+    </div>
+    <div class="phone"><img src="img/today.jpg" alt="The diary on a phone: today's sessions with tick boxes, the week strip and a training event"></div>
+  </div>
+</header>
+
+<div class="must" id="before">
+  <div class="in">
+    <div class="lock" aria-hidden="true"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#e31b23" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10.5" width="16" height="10.5" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/></svg></div>
+    <div>
+      <h2>Everyone needs to be a CoachSmart member, on their team</h2>
+      <p>To keep the diary locked down, it only opens for people who sign in with a <b>CoachSmart account</b> and are an <b>active member of their team in CoachSmart</b>. That is how the diary knows who you are, which team's plan to show you, and that nobody outside the squad can see the plan or anyone's logs.</p>
+      <ul>
+        <li><b>Already on your team in CoachSmart?</b> Nothing to do. Use the same email and password.</li>
+        <li><b>Not on CoachSmart yet?</b> Download the app, create an account and join your team with the team code from your coach (step 1 below). The team admin approves you.</li>
+        <li><b>Coaches too:</b> you need to be on the team in CoachSmart to open the diary, and set up as a diary admin to see the dashboard.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<section id="players">
+  <div class="in">
+    <div class="kick">FOR PLAYERS</div>
+    <h2>Getting set up: six steps, about five minutes</h2>
+    <p class="intro">You only do this once. After that, the diary opens from an icon on your phone like any other app.</p>
+
+    <div class="step">
+      <div class="txt">
+        <div class="num">1</div>
+        <h3>Join CoachSmart and your team</h3>
+        <p>Skip this step if you already use CoachSmart for your team.</p>
+        <ol>
+          <li>Download CoachSmart. It's free.</li>
+          <li>Create your account with your email and a password. <b>Remember these:</b> they are also your diary login.</li>
+          <li>Ask your coach for the <b>team joining code</b>, enter it and tap <b>Request to Join</b>.</li>
+          <li>The team admin approves your request. Until then the diary won't open for you.</li>
+        </ol>
+        <div class="stores"><a href="https://apps.apple.com/ie/app/coachsmart/id6747903007">App Store</a><a href="https://play.google.com/store/apps/details?id=my.coachsmartV2">Google Play</a></div>
+        <div class="tip"><b>Juvenile players:</b> a parent can register their child on the team from their own CoachSmart account ("Register someone else"). The diary then opens with that parent's login.</div>
+      </div>
+      <div class="shots"><figure><img src="img/no-diary.jpg" alt="Message: No training diary. There's no training diary for your team." loading="lazy"><figcaption>What you see if your login isn't on a team with a diary yet</figcaption></figure></div>
+    </div>
+
+    <div class="step">
+      <div class="txt">
+        <div class="num">2</div>
+        <h3>Open the one diary link</h3>
+        <p>Every team uses the same link. The diary works out your team from your CoachSmart membership, so there is nothing to choose.</p>
+        <p><a class="url" style="font-size:16px" href="https://coachsmart.app/clontarf-gaa/diary/">coachsmart.app/clontarf-gaa/diary</a></p>
+        <p>Open it on your phone, in <b>Safari</b> on an iPhone or <b>Chrome</b> on Android. If you tap it inside WhatsApp, the diary tells you how to open it in your proper browser first.</p>
+        <p>On two teams with a diary? You pick one the first time, and can switch any time with the <b>Team ▾</b> button at the top.</p>
+      </div>
+      <div class="shots"><figure><img src="img/picker.jpg" alt="Your teams: pick Junior Football or Minor Football" loading="lazy"><figcaption>Only shown if you're on more than one diary team</figcaption></figure></div>
+    </div>
+
+    <div class="step">
+      <div class="txt">
+        <div class="num">3</div>
+        <h3>Sign in with your CoachSmart login</h3>
+        <p>Use the same email and password you use in the CoachSmart app. There's no separate diary account.</p>
+        <p>Forgotten it? Type your email, then tap <b>Forgot your password?</b> and follow the link in the email.</p>
+        <div class="warn">"That email and password did not match a CoachSmart account" means the login is wrong, not that you're missing from the team. Try the password reset.</div>
+      </div>
+      <div class="shots"><figure><img src="img/signin.jpg" alt="Sign-in screen: email, password, Sign in" loading="lazy"></figure></div>
+    </div>
+
+    <div class="step">
+      <div class="txt">
+        <div class="num">4</div>
+        <h3>Add your details, just once</h3>
+        <p>The first time, the diary asks for a few details so the coaches have what they need. Your name and phone are filled in from CoachSmart.</p>
+        <p>Only first and last name are required. Emergency contact and injury notes are optional, and only the team's diary admins can see them. Change them any time by tapping your name at the top.</p>
+        <div class="tip">Juvenile teams skip this step: no details are collected.</div>
+      </div>
+      <div class="shots"><figure><img src="img/details.jpg" alt="Your details form: name, phone, date of birth, emergency contact, medical notes" loading="lazy"></figure></div>
+    </div>
+
+    <div class="step">
+      <div class="txt">
+        <div class="num">5</div>
+        <h3>Add it to your home screen</h3>
+        <p>Until you do, a red <b>Diary not installed</b> bar sits at the bottom. Tap <b>Show me how</b> and the diary shows the steps for your exact phone and browser.</p>
+        <p><b>iPhone (Safari):</b> tap <b>···</b> or the Share button, then <b>Add to Home Screen</b>, then <b>Add</b>.<br>
+        <b>Android (Chrome):</b> tap <b>⋮</b>, then <b>Add to home screen</b> or <b>Install app</b>. Some phones just show an <b>Install</b> button.</p>
+        <p>From then on, open the diary from the <img src="img/icon.png" alt="" width="22" height="22" style="vertical-align:-5px;border-radius:5px"> <b>Diary</b> icon. It opens full screen, straight to today.</p>
+        <div class="tip">On an iPhone the home-screen app keeps its own login, so you sign in once more the first time you open it from the icon.</div>
+      </div>
+      <div class="shots">
+        <figure><img src="img/not-installed.jpg" alt="Red 'Diary not installed' bar at the bottom of the diary" loading="lazy"><figcaption>The red bar until it's installed</figcaption></figure>
+        <figure><img src="img/steps-iphone.jpg" alt="Steps to add the diary to an iPhone home screen" loading="lazy"><figcaption>Steps for iPhone</figcaption></figure>
+        <figure><img src="img/steps-android.jpg" alt="Steps to add the diary to an Android home screen" loading="lazy"><figcaption>Steps for Android</figcaption></figure>
+      </div>
+    </div>
+
+    <div class="step" id="daily">
+      <div class="txt">
+        <div class="num">6</div>
+        <h3>Use it every day</h3>
+        <p>The diary always opens on <b>today</b>. The top shows your block and which week you're in.</p>
+        <ul>
+          <li><b>Week strip:</b> tap any day, or swipe left and right. A green tick on a day means everything was done.</li>
+          <li><b>Show what to do:</b> opens the session: warm-up, sets, reps, rest and coaching cues, with <b>▶ Watch</b> videos where the coaches added them.</li>
+          <li><b>Tick the box</b> when you've fully finished a session. The score (e.g. 1/2) counts the day's sessions.</li>
+          <li><b>From your coach:</b> notes for that day appear under the plan.</li>
+          <li><b>This week:</b> the whole week at a glance, further down.</li>
+        </ul>
+        <div class="key"><span class="k1">◆ Gym</span><span class="k2">⚡ Speed</span><span class="k3">➜ Run</span><span class="k4">☾ Off</span><span class="k5">● Event</span></div>
+        <div class="good"><b>CoachSmart events show automatically.</b> Training, matches and meetings from your team's CoachSmart calendar appear in green on the right day, with time and place. They're for information only: there's no tick box, and you still reply to events in the CoachSmart app as normal.</div>
+      </div>
+      <div class="shots">
+        <figure><img src="img/session-open.jpg" alt="A gym session opened, showing warm-up and main lifts with tick boxes and a Watch video link" loading="lazy"><figcaption>A session opened with "Show what to do"</figcaption></figure>
+        <figure><img src="img/event-day.jpg" alt="A rest day with a challenge match event from CoachSmart" loading="lazy"><figcaption>A match from CoachSmart: info only, no tick</figcaption></figure>
+      </div>
+    </div>
+    <p class="sample">Screenshots use sample players and a sample plan.</p>
+  </div>
+</section>
+
+<section class="alt" id="juvenile">
+  <div class="in">
+    <div class="step" style="padding-top:0">
+      <div class="txt">
+        <div class="kick">JUVENILE TEAMS</div>
+        <h2>Information only. Nothing is recorded.</h2>
+        <p class="intro" style="margin-bottom:18px">For juvenile teams the diary is a plan to follow, not a log.</p>
+        <ul>
+          <li>Players see the same plan, sessions and CoachSmart events.</li>
+          <li>Ticks stay <b>on the player's own phone only</b>. They are never sent to the club, and the database refuses them even if something tries.</li>
+          <li>No personal details are asked for or stored.</li>
+          <li>The bottom of the page says so: <i>"Ticks and numbers stay on this phone only. Nothing is sent to the club."</i></li>
+          <li>Coaches see an "information only" note on the dashboard instead of a squad grid.</li>
+        </ul>
+        <div class="tip">You still need to be on the team in CoachSmart (or a parent with the player linked) to open it. That's what keeps the plan inside the squad.</div>
+      </div>
+      <div class="shots"><figure><img src="img/juvenile.jpg" alt="A juvenile team's diary, with the footer saying ticks stay on this phone only" loading="lazy"></figure></div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="in">
+    <div class="kick">WHO SEES WHAT</div>
+    <h2>Locked to the squad, end to end</h2>
+    <div class="grid3">
+      <div class="box"><h3>The plan</h3><p>Only signed-in CoachSmart members of that team, and the team's diary admins. Anyone else gets "No training diary".</p></div>
+      <div class="box"><h3>Your ticks and details</h3><p>Saved to your CoachSmart account (adult teams). Players see only their own. The team's diary admins see the squad on the dashboard. Juvenile: nothing saved at all.</p></div>
+      <div class="box"><h3>Which teams have a diary</h3><p>A team only gets the diary when the club switches it on for that team. There's no button to request one.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="coaches">
+  <div class="in">
+    <div class="kick">FOR COACHES</div>
+    <h2>The coach dashboard</h2>
+    <p class="intro">A separate page for diary admins, best on a laptop or tablet: <a href="https://coachsmart.app/clontarf-gaa/diary/dashboard/"><b>coachsmart.app/clontarf-gaa/diary/dashboard</b></a>. Sign in with your CoachSmart login. If you're not a diary admin for the team, it says "Admins only".</p>
+    <div class="step one">
+      <div class="txt">
+        <h3>Squad this week</h3>
+        <ul>
+          <li>Each player's sessions, day by day: <b>green</b> all done, <b>amber</b> some, <b>red</b> none and the day has passed.</li>
+          <li>Tiles for players signed up, players active this week, and the share of sessions ticked.</li>
+          <li>Sort by name, most done, least done or last saved. Move week by week.</li>
+          <li>A red <b>✚</b> beside a name means the player added injury or medical notes.</li>
+          <li><b>⤓ PDF</b> downloads or shares the week as a PDF.</li>
+        </ul>
+        <p>Tap a player for their details, week-by-week history and each day's sessions.</p>
+      </div>
+      <div class="shots"><figure class="wide"><img src="img/dash-squad.jpg" alt="Coach dashboard: squad grid of players by day with completion colours" loading="lazy"><figcaption>Squad view (sample players)</figcaption></figure></div>
+    </div>
+    <div class="step one">
+      <div class="txt">
+        <h3>Player page and admins</h3>
+        <p>The player page shows contact details they chose to give, and each week's sessions ticked.</p>
+        <p>The <b>Admins</b> tab lists who can see this team's dashboard. Add another coach by their CoachSmart email. Admins "for every team" (such as the Director of Sport) see every diary team and pick one from the team menu at the top.</p>
+      </div>
+      <div class="shots">
+        <figure class="wide"><img src="img/dash-player.jpg" alt="Dashboard player page with week by week history" loading="lazy"><figcaption>One player's history</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="sheet">
+  <div class="in">
+    <div class="kick">FOR THE PLAN WRITERS</div>
+    <h2>Where the plan comes from: one club Google Sheet</h2>
+    <p class="intro">The Director of Sport and the S&amp;C director write every team's plan in one shared Google Sheet, "Clontarf training diary plan". Team coaches don't edit it. Nothing reaches players until someone presses Publish.</p>
+
+    <div class="flow">
+      <div><b>Exercises</b>One library of exercises, with coaching cues and video links.</div>
+      <div><b>Sessions</b>Gym 1, Easy run, Intervals… built from the library, with a dose for each week (Wk 1 to Wk 8; blank means same as last week).</div>
+      <div><b>Team tab</b>One tab per team: the weekly pattern, one-off changes, and notes or events for players.</div>
+      <div><b>Teams</b>Each team's CoachSmart team code, programme, start Monday, number of weeks, and Draft or Live.</div>
+    </div>
+
+    <div class="step" style="padding-top:28px">
+      <div class="txt">
+        <h3>Publishing</h3>
+        <ol>
+          <li>Make your changes on the sheet.</li>
+          <li>Open the <b>Diary</b> menu and choose <b>Check for problems</b>. It lists anything wrong, by tab and row, and publishes nothing.</li>
+          <li>On the team's tab, choose <b>Diary › Publish this team</b> (or <b>Publish all Live teams</b>).</li>
+          <li>Players see the new plan the next time they open the diary. Earlier blocks stay, so players can scroll back.</li>
+        </ol>
+        <p>Only teams marked <span class="live">Live</span> on the Teams tab publish. <b>Add a team</b> sets up a new tab, but players only see it once the club has switched the diary on for that CoachSmart team.</p>
+        <div class="tip">On match days the gym session still shows. If it shouldn't, add a change for that date on the team's tab.</div>
+      </div>
+      <div class="sheet" role="img" aria-label="Illustration of the club Google Sheet with the Diary menu open on Publish this team">
+        <div class="bar"><b>Clontarf training diary plan</b>
+          <span class="menu">File&nbsp;&nbsp;Edit&nbsp;&nbsp;View&nbsp;&nbsp;<i>Diary</i>
+            <span class="drop"><div class="hl">Publish this team</div><div>Publish all Live teams</div><div>Check for problems (publishes nothing)</div><hr><div>Add a team</div><div>Repair dropdowns</div></span>
+          </span>
+        </div>
+        <div style="overflow-x:auto;padding-top:150px">
+        <table>
+          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
+          <tr><td>1</td><td>Day</td><td>Time</td><td>Session</td><td>Note</td><td></td></tr>
+          <tr><td>2</td><td>Monday</td><td>Any time</td><td>Gym 1</td><td></td><td></td></tr>
+          <tr><td>3</td><td>Tuesday</td><td>Morning</td><td>Speed</td><td></td><td></td></tr>
+          <tr><td>4</td><td>Tuesday</td><td>Any time</td><td>Easy run</td><td>Conversational pace</td><td></td></tr>
+          <tr><td>5</td><td>Wednesday</td><td>Any time</td><td>Gym 2</td><td></td><td></td></tr>
+          <tr><td>6</td><td>Friday</td><td>Any time</td><td>Intervals</td><td></td><td></td></tr>
+        </table></div>
+        <div class="tabs"><span>Read me</span><span>Teams</span><span>Exercises</span><span>Sessions</span><span class="on">Junior Football</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="alt" id="faq">
+  <div class="in">
+    <h2>Questions</h2>
+    <div style="margin-top:22px">
+      <details><summary>Why do I need a CoachSmart account? I only want the diary.</summary><p>It's what keeps the diary private. Your CoachSmart login proves who you are, and your team membership decides which plan you see. Without it, anyone with the link could read the team's plan and nobody could tell whose ticks were whose.</p></details>
+      <details><summary>I signed in but it says "No training diary".</summary><p>Your login isn't an active member of a team that has the diary switched on. Check in the CoachSmart app that you've joined the right team and the request was approved. If a parent registered you, use the parent's login, or ask your coach to link your own account to your player record.</p></details>
+      <details><summary>Do I need to tick the exercises inside a session?</summary><p>No. Those small ticks are just to keep your place. The coaches only see the big tick for the whole session, so tick it once you've fully finished.</p></details>
+      <details><summary>I ticked on my phone. Will it show on my tablet?</summary><p>On adult teams, yes: ticks save to your CoachSmart account and follow you to any device you sign in on. On juvenile teams ticks stay on the phone they were made on.</p></details>
+      <details><summary>Does it work without signal?</summary><p>It needs a connection to load your plan and to save your ticks, so tick when you have signal. If a number you type can't be saved, it shows "Not saved"; tap the box again to retry.</p></details>
+      <details><summary>Do I still reply to training in CoachSmart?</summary><p>Yes. Events in the diary are a copy of your team's CoachSmart calendar for information. Going or not going is still done in the CoachSmart app.</p></details>
+      <details><summary>Who do I ask if something looks wrong in my plan?</summary><p>Your coach, or the Director of Sport, who writes the plan. For injuries or rehab, follow your agreed plan and talk to your coach or the physio.</p></details>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="in">
+    <span>Clontarf GAA training diary · runs on CoachSmart</span>
+    <a href="https://coachsmart.app/clontarf-gaa/diary/">Open the diary</a>
+  </div>
+</footer>
+</body>
+</html>
