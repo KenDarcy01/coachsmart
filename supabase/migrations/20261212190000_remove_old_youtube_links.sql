@@ -1,0 +1,52 @@
+-- Ken 2026-12-12: remove the old YouTube videos from the reworked games (every one now has a hand-made animation in
+-- game_video). Only active games; 702 Clontarf Athletic Warm Up keeps its YouTube video. Hidden games untouched.
+-- Links removed (game_id, old game_link), kept here so any can be put back:
+-- 451 https://youtu.be/z_FGdryDK0E
+-- 452 https://youtu.be/xt8SNj8bGdo
+-- 453 https://youtu.be/dxAvN080Hgo
+-- 454 https://youtu.be/jiBzE4fZeT0
+-- 455 https://youtu.be/w_JjbvB-Iy0
+-- 456 https://youtu.be/Vt-e3LRFWh0
+-- 457 https://youtu.be/0oso-Ad68vI
+-- 458 https://youtu.be/eYTkTLBl2VI
+-- 459 https://youtu.be/RlbmBFhka_A
+-- 460 https://youtu.be/v0_vqA2BnTA
+-- 461 https://youtu.be/LxmGwyUcaF8
+-- 462 https://youtu.be/mWFmnF8G4Rc
+-- 463 https://youtu.be/snQAdbkcE_Q
+-- 464 https://youtu.be/qJlysCYJVxA
+-- 465 https://youtu.be/SgBPoy60K6k
+-- 466 https://youtu.be/3oCQ48X2HyY
+-- 471 https://youtu.be/8ixKydAsOiI
+-- 472 https://youtu.be/rHcReIiTyqM
+-- 473 https://youtu.be/ib1qO1SA_Jc
+-- 474 https://youtu.be/jd6jfTgZD1I
+-- 476 https://youtu.be/9Z_19BEqP5g
+-- 477 https://youtu.be/7zFpzlTMFUo
+-- 478 https://youtu.be/iA3mgv8wZ6U
+-- 479 https://youtu.be/oe0Zd27kQfQ
+-- 480 https://youtu.be/p_gXN6grnCQ
+-- 481 https://youtu.be/WhWZVGqbnKM
+-- 482 https://youtu.be/tQArDpMTgyI
+-- 483 https://youtu.be/XPKb0r3feu4
+-- 484 https://youtu.be/L-zMPwTX_jY
+-- 485 https://youtu.be/shRWs_DYhcM
+-- 486 https://youtu.be/Vliyn10j8fY
+-- 487 https://youtu.be/4R1Ck_YUUf4
+-- 488 https://youtu.be/hPcdC3lwriw
+-- 489 https://youtu.be/DPvqKeYQPLs
+-- 490 https://youtu.be/OMrBa3jCJic
+-- 491 https://youtu.be/opaX04lrGv0
+-- 492 https://youtu.be/QwvgEoglVmg
+-- 493 https://youtu.be/_sP7L1ndlOo
+-- 494 https://youtu.be/d4Eq8gP0ITg
+-- 495 https://youtu.be/AwzQgPExB2k
+-- 496 https://youtu.be/T_QfB8fnImk
+-- 497 https://youtu.be/kspLZteuckw
+-- 498 https://youtu.be/kbgG5sKKwr0
+-- 499 https://youtu.be/BxCpFezAcE4
+-- 500 https://youtu.be/GgJIWISAqhQ
+-- 501 https://youtu.be/BQAftoONN38
+-- 589 https://youtu.be/LMajLt7BfsQ
+update public.games set game_link = null
+ where is_active and game_id <> 702 and game_link ~* 'youtu' and game_video like '%play.html%';
