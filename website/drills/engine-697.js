@@ -1,84 +1,97 @@
-// Agility Jab and Strike (game 697): three lanes; sprint, backpedal to the diagonal cone, accelerate,
-// jab lift on the move, strike on the run. Phase 2 (Ken 2026-12-10): a defender in front of each lane
-// after the jab lift; beat them off either side and score; attacker and defender then swap.
+// Agility Jab and Strike (game 697): three lanes; sprint, backpedal to the diagonal cone, accelerate, jab lift on the
+// move, strike on the run. Phase 2 (Ken 2026-12-10): a defender in front of each lane after the jab lift; beat them off
+// either side and score; attacker and defender then swap. Redone 2026-12-12 to the drill rules: continuous reps (the next
+// player goes while the one in front is still working), no stops on the run, set-up pictures without arrows.
 // Positions from the game's own diagram (700 px grid).
 (window.DrillEngines = window.DrillEngines || {})['697'] = (() => {
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   const LANES = [0, 142, 285], LAG = [0, 0.1, 0.2], SIDE = [-1, 1, 1];
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
+  // Keyframes [t, x, y, mode]: mode 'e' eases into that point (a plant or turn), otherwise the move is linear (no stop).
   const at = (kf, t) => {
     if (t <= kf[0][0]) return { x: kf[0][1], y: kf[0][2] };
     for (let i = 1; i < kf.length; i++) if (t <= kf[i][0]) {
-      const [t0, x0, y0] = kf[i - 1], [t1, x1, y1] = kf[i], u = ease(c01((t - t0) / (t1 - t0 || 1)));
+      const [t0, x0, y0] = kf[i - 1], [t1, x1, y1, m] = kf[i], v = c01((t - t0) / (t1 - t0 || 1)), u = m === 'e' ? ease(v) : v;
       return { x: x0 + (x1 - x0) * u, y: y0 + (y1 - y0) * u };
     }
     const l = kf[kf.length - 1]; return { x: l[1], y: l[2] };
   };
-  const start = [[0, 175, 600], [0.6, 175, 600], [1.5, 175, 442], [1.6, 175, 442], [2.5, 230, 490], [2.6, 230, 490], [3.3, 245, 380]];
-  const q1 = [[0, 175, 656], [1.0, 175, 656], [1.6, 175, 600]];
-  const q2 = [[0, 175, 712], [1.0, 175, 712], [1.6, 175, 656]];
-  const back = (t, x, y) => [[t, x, y], [t + 0.5, 265, 330], [t + 1.5, 265, 650], [t + 2.1, 175, 712]];
-
-  const P1 = {
-    steps: ['On the signal, sprint to the cone straight ahead', 'Backpedal diagonally to the second cone on the right',
-      'Accelerate forward out of the turn towards the sliotar', 'Jab lift the sliotar on the move',
-      'Strike on the run towards the posts', 'Retrieve the sliotar and jog back to the end of the line'],
-    stepStart: [0.6, 1.6, 2.6, 3.25, 3.9, 4.8],
-    notes: [[0.6, ''], [1.6, 'Stay low, fast feet going backwards'], [2.6, 'Drive out of the turn'],
-      [3.25, 'Hurley head flat to the ground'], [3.9, 'Follow through, don’t slow before the strike'], [4.8, 'Next player is ready to go']],
-    END: 7.0, DUR: 9.0, strikeT: 3.95, flashT: 4.75,
-    runner: () => [...start, [3.9, 245, 292], ...back(4.8, 247, 286)],
-    defender: null, strikeFrom: () => ({ x: 257, y: 276 }),
-    trails: () => [
-      { kind: 'run', t0: 0.6, t1: 1.5, pts: [[175, 590], [175, 450]] },
-      { kind: 'back', t0: 1.6, t1: 2.5, pts: [[180, 452], [226, 486]] },
-      { kind: 'run', t0: 2.6, t1: 3.9, pts: [[245, 478], [245, 300]] },
-      { kind: 'strike', t0: 3.95, t1: 4.6, pts: [[248, 282], [350, 62]] },
-    ],
+  const SLOT = (i) => [175, 622 + 50 * i];
+  const REP = 3.0, NR = 4, BALL = [233, 365], POSTS = [350, 52];
+  const home = (t, x, y) => [[t, x, y], [t + 0.55, 138, Math.max(y, 300)], [t + 2.2, 138, 760]];  // then into the line's last spot
+  // One rep, relative to its start, from the front spot.
+  const ATT1 = [[0, 175, 600], [0.9, 175, 442, 'e'], [1.0, 176, 440], [1.9, 230, 490, 'e'], [2.0, 232, 490],
+    [2.6, 233, 440], [3.25, 233, 372], [3.9, 233, 292], [4.3, 234, 258]];
+  const att2 = (s) => [[0, 175, 600], [0.9, 175, 442, 'e'], [1.0, 176, 440], [1.9, 230, 490, 'e'], [2.0, 232, 490],
+    [2.6, 233, 440], [3.25, 233, 372], [3.6, 233, 338], [3.95, 233 + s * 44, 300], [4.25, 233 + s * 38, 268], [4.65, 233 + s * 30, 246]];
+  const def2 = (s) => [[3.2, 233, 240], [3.6, 233, 282], [3.95, 233 - s * 16, 298], [4.4, 233 - s * 8, 286, 'e']];
+  const PH = {
+    1: { strike: 3.9, from: () => [246, 282], END: 0.6 + (NR - 1) * REP + 7.0,
+      steps: ['On the signal, sprint to the cone straight ahead', 'Backpedal diagonally to the second cone on the right',
+        'Accelerate forward out of the turn towards the sliotar', 'Jab lift the sliotar on the move',
+        'Strike on the run towards the posts', 'The next player goes as soon as you backpedal; jog back round the outside'],
+      at: [0.6, 1.6, 2.6, 3.75, 4.4, 4.9],
+      notes: [[0.6, 'Explode off the line'], [1.6, 'Stay low, fast feet going backwards'], [2.6, 'Drive out of the turn'],
+        [3.75, 'Hurley head flat to the ground, never slow down'], [4.4, 'Follow through, strike on the run'], [4.9, 'Keep the lanes busy']] },
+    2: { strike: 4.25, from: (s) => [233 + s * 38 + 12, 256], END: 0.6 + (NR - 1) * REP + 7.0,
+      steps: ['Same start: sprint, backpedal, drive to the sliotar', 'Jab lift on the move', 'Beat the defender off either side',
+        'Strike on the run and score', 'Swap: the attacker defends next, the defender jogs back to the line'],
+      at: [0.6, 3.75, 4.05, 4.75, 5.4],
+      notes: [[0.6, 'A defender waits in front of each lane'], [3.75, 'Hurley head flat to the ground'], [4.05, 'Sell the dummy one way, go the other'],
+        [4.75, 'Strike before the defender recovers'], [5.4, '3 attackers, 3 defenders: everyone gets a go']] },
   };
-  const P2 = {
-    steps: ['Same start: sprint, backpedal, drive to the sliotar', 'Jab lift on the move', 'Beat the defender off either side',
-      'Strike on the run and score', 'Swap: the attacker defends next, the defender joins the line'],
-    stepStart: [0.6, 3.25, 3.55, 4.2, 5.0],
-    notes: [[0.6, 'A defender waits in front of each lane'], [3.25, 'Hurley head flat to the ground'], [3.55, 'Sell the dummy one way, go the other'],
-      [4.2, 'Strike before the defender recovers'], [5.0, '3 attackers, 3 defenders: everyone gets a go']],
-    END: 7.3, DUR: 9.4, strikeT: 4.25, flashT: 4.95, swapA: 5.35, swapD: 6.7,
-    runner: (s) => [...start, [3.6, 245, 352], [3.95, 245 + s * 48, 306], [4.2, 245 + s * 42, 268], [4.7, 245 + s * 34, 250],
-      [5.0, 245 + s * 34, 250], [5.6, 245, 240]],
-    defender: (s) => [[0, 245, 240], [3.2, 245, 240], [3.6, 245, 290], [3.95, 245 - s * 16, 300], [4.4, 245 - s * 6, 286],
-      ...back(5.0, 245 - s * 6, 286)],
-    strikeFrom: (s) => ({ x: 245 + s * 42 + 12, y: 256 }),
-    trails: (s) => [
-      { kind: 'run', t0: 0.6, t1: 1.5, pts: [[175, 590], [175, 450]] },
-      { kind: 'back', t0: 1.6, t1: 2.5, pts: [[180, 452], [226, 486]] },
-      { kind: 'run', t0: 2.6, t1: 4.2, pts: [[245, 478], [245, 352], [245 + s * 48, 306], [245 + s * 42, 276]] },
-      { kind: 'strike', t0: 4.25, t1: 4.9, pts: [[245 + s * 42 + 6, 264], [350, 62]] },
-    ],
-  };
-
-  const pathAt = (pts, u) => {
-    const L = []; let tot = 0;
-    for (let i = 1; i < pts.length; i++) { const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); L.push(d); tot += d; }
-    let d = u * tot; const out = [pts[0]];
-    for (let i = 0; i < L.length; i++) {
-      if (d >= L[i]) { out.push(pts[i + 1]); d -= L[i]; continue; }
-      const f = d / L[i]; out.push([pts[i][0] + (pts[i + 1][0] - pts[i][0]) * f, pts[i][1] + (pts[i + 1][1] - pts[i][1]) * f]); break;
+  // Build every player's keyframes for one lane: a queue at the start cone, reps every REP seconds.
+  const lane = (n, s) => {
+    const N = n === 2 ? 4 : 3, kf = [], kit = [], q = [];
+    for (let i = 0; i < 3; i++) { kf.push([[0, ...SLOT(i)]]); kit.push([[0, 0]]); q.push(i); }
+    let def = null;
+    if (n === 2) { kf.push([[0, 233, 240]]); kit.push([[0, 1]]); def = 3; }
+    const ev = [];
+    for (let k = 0; k < NR; k++) ev.push({ t: 0.6 + k * REP, k });
+    const reps = [];
+    while (ev.length) {
+      ev.sort((a, b) => a.t - b.t); const e = ev.shift();
+      if (e.join != null) { kf[e.join].push([e.t + 0.45, ...SLOT(q.length)]); q.push(e.join); continue; }
+      const t0 = e.t, r = q.shift(), last = e.k === NR - 1;
+      q.forEach((id, i) => { kf[id].push([t0 + 0.5, ...SLOT(i + 1)], [t0 + 1.1, ...SLOT(i), 'e']); });
+      const A = (n === 2 ? att2(s) : ATT1).map(([t, x, y, m]) => [t0 + t, x, y, m]);
+      kf[r].push([t0, ...SLOT(0)], ...A.slice(1));
+      reps.push({ t0, r });
+      const tEnd = A[A.length - 1][0], [ex, ey] = A[A.length - 1].slice(1);
+      if (n === 1) {
+        if (!last) { kf[r].push(...home(tEnd, ex, ey).slice(1)); ev.push({ t: tEnd + 2.2, join: r }); }
+      } else {
+        // The attacker takes over as defender; the old defender steps in, then jogs back to the end of the line.
+        const D = def2(s).map(([t, x, y, m]) => [t0 + t, x, y, m]);
+        kf[def].push(...D);
+        if (!last) {
+          kf[def].push(...home(t0 + 4.6, 233 - s * 8, 286).slice(1)); kit[def].push([t0 + 4.6, 1], [t0 + 5.0, 0]);
+          ev.push({ t: t0 + 6.8, join: def });
+          kf[r].push([tEnd + 0.7, 233, 240, 'e']); kit[r].push([tEnd + 0.1, 0], [tEnd + 0.5, 1]);
+          def = r;
+        }
+      }
     }
-    return out;
+    return { kf, kit, reps, N };
   };
+  const kitAt = (k, t) => { let v = k[0][1]; for (let i = 1; i < k.length; i++) { if (t >= k[i][0]) v = k[i][1]; else { const [t0, v0] = k[i - 1], [t1, v1] = k[i]; if (t > t0) v = v0 + (v1 - v0) * c01((t - t0) / (t1 - t0)); break; } } return v; };
+  const SIMS = {};
+  const sim = (n) => SIMS[n] || (SIMS[n] = LANES.map((dx, i) => lane(n, SIDE[i])));
+  const posAt = (id, t) => { const [n, l, p] = id.split('-').map(Number), L = sim(n)[l]; const q = at(L.kf[p], t - LAG[l]); return { x: q.x + LANES[l], y: q.y }; };
+  const players = {};
+  for (const n of [1, 2]) for (let l = 0; l < 3; l++) for (let p = 0; p < (n === 2 ? 4 : 3); p++) players[`${n}-${l}-${p}`] = ['red'];
 
-  function build(svg, B, phase) {
-    const P = phase === 2 ? P2 : P1;
+  function build(svg, B, phase, opt) {
+    opt = opt || {};
+    const n = phase === 2 ? 2 : 1, P = PH[n], S = sim(n);
     svg.innerHTML = '';
-    svg.setAttribute('viewBox', '70 18 570 730');
+    svg.setAttribute('viewBox', opt.square ? '-10 28 720 720' : '70 18 570 730');
     const defs = el('defs', {}, svg);
     const gr = el('radialGradient', { id: 'pg697', cx: '50%', cy: '40%', r: '65%' }, defs);
     el('stop', { offset: 0, 'stop-color': '#fff', 'stop-opacity': .28 }, gr); el('stop', { offset: 1, 'stop-color': '#fff', 'stop-opacity': 0 }, gr);
-    for (const [k, c] of [['run', '#fff'], ['back', '#fff'], ['strike', '#FFD400']]) {
-      const m = el('marker', { id: 'h697' + k, viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 4, markerHeight: 4, orient: 'auto' }, defs);
-      el('path', { d: 'M0,0 L10,5 L0,10 z', fill: c }, m);
-    }
+    const m = el('marker', { id: 'h697s', viewBox: '0 0 10 10', refX: 6, refY: 5, markerWidth: 4, markerHeight: 4, orient: 'auto' }, defs);
+    el('path', { d: 'M0,0 L10,5 L0,10 z', fill: '#FFD400' }, m);
     el('rect', { x: 0, y: 0, width: 720, height: 780, fill: '#2E7D32' }, svg);
     for (let i = 0; i < 13; i++) if (i % 2) el('rect', { x: 0, y: i * 60, width: 720, height: 60, fill: '#2a7430' }, svg);
     el('path', { d: 'M117,760 L117,85 L583,85 L583,760', fill: 'none', stroke: '#fff', 'stroke-width': 2.5 }, svg);
@@ -93,68 +106,66 @@
       el('path', { d: `M${cx},${y - 19} L${cx + 15},${y + 13} L${cx - 15},${y + 13} z`, fill: '#FF7A00', stroke: '#c85400', 'stroke-width': 2, 'stroke-linejoin': 'round' }, svg);
     }
     const trailG = el('g', { fill: 'none', 'stroke-linecap': 'round' }, svg);
-    const people = el('g', {}, svg);
     const balls = el('g', {}, svg);
+    const people = el('g', {}, svg);
     el('rect', { x: 0, y: 0, width: 720, height: 780, fill: 'url(#pg697)' }, svg);
     const flash = el('g', { opacity: 0 }, svg);
     el('rect', { x: 260, y: 120, width: 180, height: 64, rx: 32, fill: '#FFD400' }, flash);
     const ft = el('text', { x: 350, y: 163, 'text-anchor': 'middle', 'font-size': 32, 'font-weight': 700, fill: '#14181b', 'font-family': 'DM Sans, sans-serif' }, flash); ft.textContent = 'Point!';
-
-    // A token is drawn in both kits; the swap crossfades attacker (club colour) and defender (bib white).
+    // A token is drawn in both kits; the swap crossfades attacker (club colour) and defender (white).
     const token = () => {
       const t = el('g', {}, people);
       el('ellipse', { cx: 2, cy: 6, rx: 21, ry: 21, fill: '#000', opacity: .22 }, t);
       const a = el('circle', { r: 21, fill: B.accent, stroke: '#fff', 'stroke-width': 3.5 }, t);
       const d = el('circle', { r: 21, fill: '#f1f4f8', stroke: '#14181b', 'stroke-width': 3.5, opacity: 0 }, t);
-      return { g: t, kit: (def) => { d.setAttribute('opacity', def); a.setAttribute('opacity', 1 - def); } };
+      return { g: t, kit: (v) => { d.setAttribute('opacity', v); a.setAttribute('opacity', 1 - v); } };
     };
-    const lanes = LANES.map((dx, i) => {
-      const s = SIDE[i], L = { dx, s, lag: LAG[i], run: P.runner(s), def: P.defender ? P.defender(s) : null, tr: P.trails(s) };
-      L.who = [token(), token(), token()];
-      if (L.def) L.who.push(token());
-      L.trEls = L.tr.map((tr) => el('path', { stroke: tr.kind === 'strike' ? '#FFD400' : '#fff', 'stroke-width': tr.kind === 'strike' ? 4.5 : 3.5, 'stroke-dasharray': tr.kind === 'back' ? '6 7' : 'none', 'marker-end': `url(#h697${tr.kind})`, opacity: 0 }, trailG));
-      L.shadow = el('ellipse', { rx: 9, ry: 5, fill: '#000', opacity: .3 }, balls);
-      L.ball = el('circle', { r: 10, fill: '#fff', stroke: '#333', 'stroke-width': 2 }, balls);
-      L.ball2 = el('circle', { r: 10, cx: 245 + dx, cy: 365, fill: '#fff', stroke: '#333', 'stroke-width': 2, opacity: 0 }, balls);
-      return L;
-    });
-
+    const L = S.map((ln, li) => ({ ln, li, dx: LANES[li], tok: ln.kf.map(() => token()),
+      rb: ln.reps.map(() => ({ sh: el('ellipse', { rx: 9, ry: 5, fill: '#000', opacity: .3 }, balls), b: el('circle', { r: 10, fill: '#fff', stroke: '#333', 'stroke-width': 2 }, balls),
+        tr: el('path', { stroke: '#FFD400', 'stroke-width': 4.5, 'marker-end': 'url(#h697s)', opacity: 0 }, trailG) })) }));
+    const place = (T) => {
+      for (const l of L) {
+        const t = T - LAG[l.li];
+        l.ln.kf.forEach((kf, i) => { const p = at(kf, t); l.tok[i].g.setAttribute('transform', `translate(${p.x + l.dx},${p.y})`); l.tok[i].kit(kitAt(l.ln.kit[i], t)); });
+      }
+    };
+    if (opt.still) {
+      place(0);
+      for (const l of L) { const r = l.rb[0]; r.b.setAttribute('cx', BALL[0] + l.dx); r.b.setAttribute('cy', BALL[1]); r.sh.setAttribute('cx', BALL[0] + l.dx + 2); r.sh.setAttribute('cy', BALL[1] + 7); l.rb.slice(1).forEach((x) => { x.b.setAttribute('opacity', 0); x.sh.setAttribute('opacity', 0); }); }
+      return {};
+    }
     const renderAt = (T) => {
-      for (const L of lanes) {
-        const t = T - L.lag, kfs = [L.run, q1, q2, ...(L.def ? [L.def] : [])];
-        const p = kfs.map((kf) => at(kf, t));
-        L.who.forEach((w, i) => w.g.setAttribute('transform', `translate(${p[i].x + L.dx},${p[i].y})`));
-        if (L.def) { L.who[0].kit(c01((t - P.swapA) / 0.3)); L.who[3].kit(1 - c01((t - P.swapD) / 0.3)); }
-        let b = { x: 245 + L.dx, y: 365 }, lift = 0, show = 1;
-        if (t >= 3.25 && t < P.strikeT) {
-          const r = { x: p[0].x + L.dx, y: p[0].y }, u = c01((t - 3.25) / 0.2);
-          b = { x: b.x + (r.x + 12 - b.x) * u, y: 365 + (r.y - 16 - 365) * u }; lift = Math.sin(Math.PI * u) * 0.5;
-        } else if (t >= P.strikeT) {
-          const u = c01((t - P.strikeT) / 0.65), f = P.strikeFrom(L.s), s0 = { x: f.x + L.dx, y: f.y }, z = { x: 350, y: 52 };
-          b = { x: s0.x + (z.x - s0.x) * u, y: s0.y + (z.y - s0.y) * u }; lift = Math.sin(Math.PI * u) * 0.8; show = u < 1 ? 1 : 0;
-        }
-        L.ball.setAttribute('cx', b.x); L.ball.setAttribute('cy', b.y - lift * 40);
-        L.ball.setAttribute('r', 10 + lift * 6); L.ball.setAttribute('opacity', show);
-        L.shadow.setAttribute('cx', b.x + 2); L.shadow.setAttribute('cy', b.y + 7); L.shadow.setAttribute('opacity', show * .3);
-        L.ball2.setAttribute('opacity', c01((t - P.END + 1.0) / 0.4));
-        L.tr.forEach((tr, i) => {
-          const e = L.trEls[i], u = c01((t - tr.t0) / (tr.t1 - tr.t0));
-          if (u <= 0.02) { e.setAttribute('opacity', 0); return; }
-          const pts = tr.kind === 'strike' ? tr.pts.map(([x, y], k) => (k ? [x, y] : [x + L.dx, y])) : tr.pts.map(([x, y]) => [x + L.dx, y]);
-          const part = pathAt(pts, tr.kind === 'strike' ? u : ease(u));
-          e.setAttribute('d', 'M' + part.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' L'));
-          e.setAttribute('opacity', T > P.END + 1.0 ? c01(1 - (T - P.END - 1.0) / 0.6) : 1);
+      place(T);
+      let fl = 0;
+      for (const l of L) {
+        const t = T - LAG[l.li];
+        l.ln.reps.forEach((rep, k) => {
+          const o = l.rb[k], t0 = rep.t0, ts = t0 + P.strike;
+          let b = { x: BALL[0] + l.dx, y: BALL[1] }, lift = 0, vis = k === 0 ? 1 : c01((t - (t0 - 1.6)) / 0.4);
+          const jab = t0 + 3.25;
+          if (t >= jab && t < ts) {
+            const rp = at(l.ln.kf[rep.r], t), u = c01((t - jab) / 0.25);
+            b = { x: b.x + (rp.x + l.dx + 12 - b.x) * u, y: BALL[1] + (rp.y - 16 - BALL[1]) * u }; lift = Math.sin(Math.PI * u) * 0.5;
+          } else if (t >= ts) {
+            const u = c01((t - ts) / 0.65), f = P.from(SIDE[l.li]), s0 = { x: f[0] + l.dx, y: f[1] };
+            b = { x: s0.x + (POSTS[0] - s0.x) * u, y: s0.y + (POSTS[1] - s0.y) * u }; lift = Math.sin(Math.PI * u) * 0.8; vis = u < 1 ? 1 : 0;
+            o.tr.setAttribute('d', `M${s0.x},${s0.y} L${b.x},${b.y}`);
+            o.tr.setAttribute('opacity', c01(1 - (t - ts - 0.8) / 0.5));
+            if (l.li === 1) fl = Math.max(fl, t < ts + 2.0 ? Math.min(c01((t - ts - 0.6) / 0.2), c01((ts + 2.0 - t) / 0.3)) : 0);
+          }
+          if (t < ts) o.tr.setAttribute('opacity', 0);
+          o.b.setAttribute('cx', b.x); o.b.setAttribute('cy', b.y - lift * 40); o.b.setAttribute('r', 10 + lift * 6); o.b.setAttribute('opacity', vis);
+          o.sh.setAttribute('cx', b.x + 2); o.sh.setAttribute('cy', b.y + 7); o.sh.setAttribute('opacity', vis * .3);
         });
       }
-      const f = T >= P.flashT && T < P.flashT + 1.45 ? Math.min(c01((T - P.flashT) / 0.2), c01((P.flashT + 1.45 - T) / 0.3)) : 0;
-      flash.setAttribute('opacity', f);
-      let s = 0; P.stepStart.forEach((st, i) => { if (T >= st) s = i; });
-      let n = ''; P.notes.forEach(([st, x]) => { if (T >= st) n = x; });
-      return { s, note: n };
+      flash.setAttribute('opacity', fl);
+      let s = 0; P.at.forEach((st, i) => { if (T >= st) s = i; });
+      let nt = ''; P.notes.forEach(([st, x]) => { if (T >= st) nt = x; });
+      return { s, note: nt };
     };
-    return { renderAt, duration: P.DUR, steps: P.steps, stepStart: P.stepStart };
+    return { renderAt, duration: P.END, steps: P.steps, stepStart: P.at };
   }
   return { title: 'Agility Jab and Strike', sub: 'Sprint, backpedal, jab lift and strike', code: 'Hurling · Camogie',
     phases: [{ n: 1, label: 'Phase 1', sub: 'Phase 1 · Sprint, jab lift, strike' }, { n: 2, label: 'Phase 2', sub: 'Phase 2 · Beat the defender' }],
-    build: (svg, B, phase) => build(svg, B, phase) };
+    build, posAt, players, sim, get dur() { return PH[1].END; } };
 })();
