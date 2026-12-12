@@ -4,7 +4,7 @@
 // spec = {
 //   title, sub, code, view: [x, y, size] square crop for the picture,
 //   field: [{ rect: [x0,y0,x1,y1] } | { circle: [cx,cy,r] } | { line: [x0,y0,x1,y1] } | { text: [x,y,'txt'] }],
-//   discs: [[x,y]] flat corner cones, cones: [[x,y]] tall cones (index for knocks), goals: [[x,y,'up'|'down'|'left'|'right']],
+//   discs: [[x,y]] flat corner cones, cones: [[x,y]] tall cones (index for knocks), goals: [[x,y,'up'|'down'|'left'|'right', width?]] (width default 70),
 //   gates: [[x0,y0,x1,y1]] pairs of poles, spare: [[x,y]] loose balls lying still at the start,
 //   players: { id: ['red'|'white'|'coach'|'grey', x, y, label] },
 //   segs: { id: [[t0, t1, [x,y], ...], ...] }  runs; a run that starts as the last ends keeps its speed,
@@ -119,8 +119,8 @@ const KIT = (S0) => {
     }
     for (const [x, y] of S.discs || []) { el('ellipse', { cx: x, cy: y, rx: 15, ry: 9, fill: '#FF8A00', stroke: '#14181b', 'stroke-width': 2.5 }, svg); }
     for (const [x0, y0, x1, y1] of S.gates || []) for (const [x, y] of [[x0, y0], [x1, y1]]) { el('circle', { cx: x, cy: y, r: 9, fill: '#FFD400', stroke: '#14181b', 'stroke-width': 3 }, svg); }
-    for (const [x, y, d] of S.goals || []) {
-      const hor = d === 'up' || d === 'down', s = d === 'up' || d === 'left' ? -1 : 1, w = 70, dp = 24;
+    for (const [x, y, d, gw] of S.goals || []) {
+      const hor = d === 'up' || d === 'down', s = d === 'up' || d === 'left' ? -1 : 1, w = gw || 70, dp = Math.max(24, w * 0.22);
       if (hor) { el('rect', { x: x - w / 2, y: s < 0 ? y - dp : y, width: w, height: dp, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 2 }, svg); el('line', { x1: x - w / 2, y1: y, x2: x + w / 2, y2: y, stroke: '#fff', 'stroke-width': 8, 'stroke-linecap': 'round' }, svg); }
       else { el('rect', { x: s < 0 ? x - dp : x, y: y - w / 2, width: dp, height: w, fill: '#ffffff22', stroke: '#ffffffaa', 'stroke-width': 2 }, svg); el('line', { x1: x, y1: y - w / 2, x2: x, y2: y + w / 2, stroke: '#fff', 'stroke-width': 8, 'stroke-linecap': 'round' }, svg); }
     }
