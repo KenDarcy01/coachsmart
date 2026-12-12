@@ -9,7 +9,8 @@
 //   players: { id: ['red'|'white'|'coach'|'grey', x, y, label] },
 //   segs: { id: [[t0, t1, [x,y], ...], ...] }  runs; a run that starts as the last ends keeps its speed,
 //   balls: [{ at: id | [x,y], moves: [[from, to, t0, t1, kind]] }]  to = id or [x,y]; kind 'hand' | 'kick' | 'shot' |
-//          'throw' | 'roll' | 'solo' (solo/carry moves with no line), label optional as 6th item,
+//          'throw' | 'roll' | 'pass' (along the ground, soccer/rugby) | 'solo' (solo/carry moves with no line), label optional as 6th item,
+//   feet: true  ball sits at the player's feet (soccer) instead of in the hand,
 //   knocks: [[coneIndex, t, upAgainAt]], dur, steps, stepStart, lineNo (optional), notes: [[t, 'txt']], flashes: [[t, 'txt']],
 //   phases (optional) [{ n, label, sub, ...overrides }]
 // }
@@ -145,7 +146,7 @@ const KIT = (S0) => {
       tok[id] = g;
     }
     const pos = (id, t) => posAt(id, t, phase);
-    const hand = (id, t) => { const p = pos(id, t); return players[id][0] === 'coach' ? { x: p.x, y: p.y - 38 } : { x: p.x + 20, y: p.y - 18 }; };
+    const hand = (id, t) => { const p = pos(id, t); return players[id][0] === 'coach' ? { x: p.x, y: p.y - 38 } : S.feet ? { x: p.x + 16, y: p.y + 24 } : { x: p.x + 20, y: p.y - 18 }; };
     const pt = (x, t) => (typeof x === 'string' ? hand(x, t) : { x: x[0], y: x[1] });
     const place = (t) => { for (const id in tok) { const p = pos(id, t); tok[id].setAttribute('transform', `translate(${p.x},${p.y})`); } };
     const knock = (t) => coneEls.forEach((c, i) => {
@@ -167,7 +168,7 @@ const KIT = (S0) => {
     const kindG = el('g', { opacity: 0 }, svg);
     const kindR = el('rect', { height: 40, rx: 20, fill: '#14181b', opacity: .9 }, kindG);
     const kindT = el('text', { 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#FFD400', 'font-family': 'DM Sans, sans-serif' }, kindG);
-    const NAMES = { hand: 'Hand pass', kick: 'Kick pass', shot: 'Shot', throw: 'Throw', roll: 'Roll it' };
+    const NAMES = { pass: 'Pass', hand: 'Hand pass', kick: 'Kick pass', shot: 'Shot', throw: 'Throw', roll: 'Roll it' };
     const renderBalls = (t, still) => {
       let kind = null;
       for (const o of BL) {
@@ -177,7 +178,7 @@ const KIT = (S0) => {
           if (t < t0) { if (e) e.setAttribute('opacity', 0); return; }
           const A = pt(a, t0), Z = pt(z, t1), u = c01((t - t0) / (t1 - t0));
           if (k === 'solo') { p = u < 1 ? (typeof z === 'string' ? hand(z, t) : lerp(A, Z, u)) : pt(z, t); lift = 0; return; }
-          const lo = k === 'kick' || k === 'throw' ? 1 : k === 'shot' ? 0.5 : k === 'roll' ? 0 : 0.3;
+          const lo = k === 'kick' || k === 'throw' ? 1 : k === 'shot' ? 0.5 : k === 'roll' || k === 'pass' ? 0 : 0.3;
           const q = lerp(A, Z, u);
           e.setAttribute('d', `M${A.x},${A.y} L${q.x},${q.y}`);
           e.setAttribute('opacity', still ? 0 : c01(1 - (t - t1 - 0.25) / 0.35));
