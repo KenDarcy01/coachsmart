@@ -7,7 +7,7 @@
 import type { Fonts, Theme, ClubData } from "../_shared/pdf-kit.ts";
 import {
   PDFDocument, Canvas, makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine,
-  drawCrest, drawStripes, drawFooters, drawContBand, label, sectionHead, videoRow, iconList, toPoints, splitIdeas, textW,
+  drawCrest, drawStripes, drawFooters, drawContBand, label, sectionHead, videoRow, iconList, toPoints, splitIdeas, splitPhases, textW,
   drawPill, pillW,
 } from "../_shared/pdf-kit.ts";
 
@@ -85,14 +85,14 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
   }
 
   // Measurable column pieces. Each returns height; draws only when c is given.
-  const steps = (c: Canvas | null, items: string[], x: number, top: number, w: number) => {
+  const steps = (c: Canvas | null, items: string[], x: number, top: number, w: number, from = 1) => {
     let y = top;
     const d = S.step * 1.8;
     items.forEach((it, i) => {
       const lines = wrap(it, f.reg, S.step, w - d - 8);
       if (c) {
         c.circle(x + d / 2, y + S.slh / 2, d / 2, th.s);
-        c.textCenter(String(i + 1), x + d / 2, y + S.slh / 2 - S.step * 0.42, S.step * 0.88, f.head, th.onS);
+        c.textCenter(String(i + from), x + d / 2, y + S.slh / 2 - S.step * 0.42, S.step * 0.88, f.head, th.onS);
         lines.forEach((l, k) => c.text(l, x + d + 8, y + k * S.slh + (S.slh - S.step) / 2, S.step, f.reg, fixed.body));
       }
       y += lines.length * S.slh + 5;
@@ -141,6 +141,39 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     return ph;
   };
 
+  // "How to play" with phase headings (Ken, 2026-12-11): pill + title, grey timing note,
+  // then that phase's text and steps; numbers start again at 1 in each phase.
+  const playSection = (raw: string, labels: string[]) => {
+    const play = toPoints(raw);
+    const blocks = splitPhases(raw, labels);
+    return (c: Canvas | null, x: number, top: number, w: number) => {
+      if (!blocks) return section(c, "How to play", play, x, top, w);
+      const hs = isMobile ? 11 : 10, head = hs + 9 + 2;
+      if (c) sectionHead(c, "How to play", x, top, w, f, hs);
+      let y = top + head;
+      const subS = S.step * 0.9, subLH = S.slh * 0.9;
+      blocks.forEach((b, bi) => {
+        if (b.tag) {
+          if (bi) y += 6;
+          y += phaseHead(c, `${b.tag}: ${b.title}`, bi, x, y, w) + 4;
+          if (b.sub) {
+            const ls = wrap(b.sub, f.reg, subS, w);
+            if (c) ls.forEach((l, k) => c.text(l, x, y + k * subLH + (subLH - subS) / 2, subS, f.reg, fixed.muted));
+            y += ls.length * subLH;
+          }
+          y += 5;
+        }
+        for (const t of b.intro) {
+          const ls = wrap(t, f.reg, S.step, w);
+          if (c) ls.forEach((l, k) => c.text(l, x, y + k * S.slh + (S.slh - S.step) / 2, S.step, f.reg, fixed.body));
+          y += ls.length * S.slh + 5;
+        }
+        y += steps(c, b.steps, x, y, w);
+      });
+      return y - top;
+    };
+  };
+
   // Fetch every diagram at once rather than one game at a time.
   const phases = games.map(phasePictures);
   const images = await Promise.all(games.map((g, i) => phases[i].length ? null : embedImage(doc, g.game_image || g.game_details_image)));
@@ -150,7 +183,7 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     const img = images[gi];
     // Pictures that loaded, with their labels (a drill with phases).
     const pics = phases[gi].map((p, i) => ({ label: p.label, img: phaseImages[gi][i] })).filter((p) => p.img) as { label: string; img: NonNullable<typeof img> }[];
-    const setup = toPoints(T(g.game_setup)), play = toPoints(T(g.game_how_to_play));
+    const setup = toPoints(T(g.game_setup)), playSec = playSection(T(g.game_how_to_play), (g.game_images ?? []).map((p) => T(p?.label ?? "")));
     const tps = toPoints(T(g.game_teaching_points)), vars = splitIdeas(T(g.game_variations));
     const vid = (g.game_video || "").trim();
     const contLeft = T(g.game_name || "Game card");
@@ -172,7 +205,7 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
         });
         const parts: [number, (cc: Canvas | null, t: number) => number][] = [
           [0, (cc, t) => section(cc, "How to set up", setup, M, t, CW)],
-          [0, (cc, t) => section(cc, "How to play", play, M, t, CW)],
+          [0, (cc, t) => playSec(cc, M, t, CW)],
           [0, (cc, t) => box(cc, "Teaching points", tps, M, t, CW, th.pTint, th.pText, th.p, "check", th.onP)],
           [0, (cc, t) => box(cc, "Variations", vars, M, t, CW, th.sTint, th.sText, th.s, "up", th.onS)],
           [0, (cc, t) => video(cc, vid, M, t, CW)],
@@ -190,7 +223,7 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     let y = hero(c, g) + 18;
     const bottom = PH - FOOT - 6;
     const lw = (CW - 16) * 0.545, rw = CW - lw - 16, rx = M + lw + 16;
-    const leftH = () => { const a = section(null, "How to set up", setup, 0, 0, lw), b = section(null, "How to play", play, 0, 0, lw); return a + (a && b ? 12 : 0) + b; };
+    const leftH = () => { const a = section(null, "How to set up", setup, 0, 0, lw), b = playSec(null, 0, 0, lw); return a + (a && b ? 12 : 0) + b; };
     const rightParts = [
       (cc: Canvas | null, t: number) => box(cc, "Teaching points", tps, rx, t, rw, th.pTint, th.pText, th.p, "check", th.onP),
       (cc: Canvas | null, t: number) => box(cc, "Variations", vars, rx, t, rw, th.sTint, th.sText, th.s, "up", th.onS),
@@ -220,7 +253,7 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     };
     const sideRight = (cc: Canvas | null, t: number) => {
       const a = section(cc, "How to set up", setup, sx2, t, sw2);
-      return a + (a ? 12 : 0) + section(cc, "How to play", play, sx2, t + a + (a ? 12 : 0), sw2);
+      return a + (a ? 12 : 0) + playSec(cc, sx2, t + a + (a ? 12 : 0), sw2);
     };
     // Phases side by side, as large as the page allows while the text still fits under them.
     const gap = 14, colW = pics.length ? (CW - gap * (pics.length - 1)) / pics.length : 0;
@@ -261,14 +294,14 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
       // Two columns side by side
       let ly = y;
       const a = section(c, "How to set up", setup, M, ly, lw); if (a) ly += a + 12;
-      section(c, "How to play", play, M, ly, lw);
+      playSec(c, M, ly, lw);
       let ry = y;
       for (const p of rightParts) { const h = p(c, ry); if (h) ry += h + 10; }
     } else {
       // Long game: single column flowing over pages
       const flow: ((cc: Canvas | null, t: number) => number)[] = [
         (cc, t) => section(cc, "How to set up", setup, M, t, CW),
-        (cc, t) => section(cc, "How to play", play, M, t, CW),
+        (cc, t) => playSec(cc, M, t, CW),
         (cc, t) => box(cc, "Teaching points", tps, M, t, CW, th.pTint, th.pText, th.p, "check", th.onP),
         (cc, t) => box(cc, "Variations", vars, M, t, CW, th.sTint, th.sText, th.s, "up", th.onS),
         (cc, t) => video(cc, vid, M, t, CW),

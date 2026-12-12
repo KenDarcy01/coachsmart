@@ -735,6 +735,80 @@ export function splitSteps(text: string): { intro: string[]; steps: string[] } {
   return { intro, steps };
 }
 
+/** One phase of "How to play": "Phase 2" tag, its title, a grey note (timing), then text and numbered steps. */
+export interface PhaseBlock { tag: string; title: string; sub: string; intro: string[]; steps: string[] }
+
+/**
+ * Splits "How to play" into phases when the text has "Phase N" in it, else null (then use
+ * splitSteps / toPoints as before). A phase can be its own line ("PHASE 1: RAISE, lift the
+ * heart rate (0:00 to 0:40). Out and back"), start a numbered step ("2. Phase 2: add a
+ * defender ...", "1. Phase 1 (anticlockwise): ...", "1. Phase 1, the pattern: ...") or a
+ * bullet. Steps before a "Phase 2" become Phase 1. A phase with no title of its own takes
+ * the title of its picture label ("Phase 2: Add defenders") when there is one.
+ * Same rules as phaseBlocks() in the v3 app (v3_game_models.dart).
+ */
+export function splitPhases(text: string, labels: string[] = []): PhaseBlock[] | null {
+  let t = String(text ?? "").trim();
+  if (/(^|\s)1[.)]\s/.test(t) && /\s2[.)]\s/.test(t)) t = t.replace(/\s+(?=\d{1,2}[.)]\s)/g, "\n");
+  const lines = t.split("\n").map((l) => l.trim()).filter(Boolean);
+  const PH = /^phase\s*(\d{1,2})\b\s*(.*)$/i;
+  const NUM = /^(\d{1,2})[.)]\s+(.*)$/, BUL = /^[•*\-–]\s*(.*)$/;
+  const bodyOf = (l: string) => (NUM.exec(l)?.[2] ?? BUL.exec(l)?.[1] ?? l).trim();
+  if (!lines.some((l) => PH.test(bodyOf(l)))) return null;
+  const numbered = lines.filter((l) => NUM.test(l)).length >= 2;
+  const cap = (s: string) => {
+    // "RUNNING MECHANICS, sharpen" -> "Running mechanics, sharpen" (shouted words of 4+ letters at the start).
+    const w = s.split(" ");
+    for (let i = 0; i < w.length && /^[A-Z]{4,}[,:.]?$/.test(w[i]); i++) w[i] = i ? w[i].toLowerCase() : w[i][0] + w[i].slice(1).toLowerCase();
+    const r = w.join(" ");
+    return r ? r[0].toUpperCase() + r.slice(1) : r;
+  };
+  const blocks: PhaseBlock[] = [];
+  let cur: PhaseBlock = { tag: "", title: "", sub: "", intro: [], steps: [] };
+  const push = () => { if (cur.tag || cur.intro.length || cur.steps.length) blocks.push(cur); };
+  for (const line of lines) {
+    const num = NUM.exec(line), bul = num ? null : BUL.exec(line);
+    let body = bodyOf(line);
+    const pm = PH.exec(body);
+    if (pm) {
+      push();
+      cur = { tag: `Phase ${Number(pm[1])}`, title: "", sub: "", intro: [], steps: [] };
+      let rest = pm[2].trim();
+      if (!num && !bul) {
+        // A heading line of its own: title, then "(timing)" and any note after the first full stop.
+        rest = rest.replace(/^[:,\-–.]\s*/, "");
+        const dot = rest.search(/\.\s/);
+        let head = dot >= 0 ? rest.slice(0, dot) : rest.replace(/\.$/, "");
+        const note = dot >= 0 ? rest.slice(dot + 1).trim() : "";
+        let time = "";
+        const tm = /\s*\(([^)]*)\)\s*$/.exec(head);
+        if (tm) { time = tm[1].trim(); head = head.slice(0, tm.index); }
+        cur.title = cap(head.trim());
+        cur.sub = [time, note].filter(Boolean).join(" · ");
+        continue;
+      }
+      let m: RegExpExecArray | null;
+      if ((m = /^\(([^)]{1,60})\)\s*[:,\-–.]?\s*(.*)$/.exec(rest))) { cur.title = cap(m[1].trim()); rest = m[2]; }
+      else if ((m = /^[,\-–]\s*([^:.]{1,40}):\s*(.*)$/.exec(rest))) { cur.title = cap(m[1].trim()); rest = m[2]; }
+      else rest = rest.replace(/^[:,\-–.]\s*/, "");
+      body = rest.trim();
+      if (!body) continue;
+    }
+    if (num && numbered) cur.steps.push(cap(body));
+    else if (!num && !bul && numbered && cur.steps.length) cur.steps[cur.steps.length - 1] += " " + body;
+    else cur.intro.push(bul ? `• ${cap(body)}` : cap(body));
+  }
+  push();
+  // Steps before "Phase 2" are Phase 1.
+  if (blocks.length > 1 && !blocks[0].tag && blocks[1].tag === "Phase 2") blocks[0].tag = "Phase 1";
+  for (const b of blocks) {
+    if (!b.tag || b.title) continue;
+    const l = labels.map((x) => /^phase\s*(\d+)\s*[:,\-–]?\s*(.*)$/i.exec(String(x ?? "").trim())).find((x) => x && `Phase ${Number(x[1])}` === b.tag);
+    if (l && l[2].trim()) b.title = cap(l[2].trim());
+  }
+  return blocks;
+}
+
 /** Parses a weather summary like "17°C · 1% rain · 22km/h wind — good conditions" into [main, rest]. */
 export function splitWeather(summary: string | null | undefined): [string, string] | null {
   const s = String(summary ?? "").replace(/[\s—\-]+$/, "").trim();
