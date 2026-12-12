@@ -19,11 +19,17 @@
   const longDate = d => `${DOW[dow(d) - 1]} ${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}`;
 
   // ---- team events: CoachSmart first, the planned week where none are set up ----
-  // CoachSmart events come from the team-diary edge function. Any week (Mon to
-  // Sun) with at least one CoachSmart event uses only those events; a week
-  // with none falls back to the planned pattern in plan.js, flagged "planned".
-  const FEED = `https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/team-diary?code=${F.TEAM_CODE}&from=${F.VIEW_START}&to=${F.FEILE_END}`;
+  // CoachSmart events come from the public team-diary edge function.
+  // Any week (Mon to Sun) with at least one CoachSmart event uses only those
+  // events; a week with none falls back to the planned pattern in plan.js,
+  // flagged "planned".
   const CACHE = 'feile27:cs';
+  // The plan published from the coaches' sheet (feile-diary-publish), saved on
+  // the phone for offline use. Until the first publish, plan.js is the plan.
+  const PKEY = 'feile27:plan';
+  let P = null;
+  try { P = JSON.parse(localStorage.getItem(PKEY)); } catch (e) {}
+  const R = window.FEILE_RULES;
   let cs = null; // { at, byDate: { date: [event] }, weeks: Set of Mondays }
   const monday = d => add(d, 1 - dow(d));
 
@@ -63,18 +69,33 @@
     return out.sort((a, b) => mins(a.start) - mins(b.start));
   }
 
+  // Team events from the public team-diary feed; the plan from the newest
+  // publish (feile_diary_plan, open to anyone with the link, like the diary).
+  const SB = 'https://gyfporsbdftvtakdvukt.supabase.co';
+  const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+  const FEED = `${SB}/functions/v1/team-diary?code=${F.TEAM_CODE}&from=${F.VIEW_START}&to=${F.FEILE_END}`;
   async function refreshFeed() {
-    try {
-      const r = await fetch(FEED, { cache: 'no-store' });
-      if (!r.ok) throw new Error(r.status);
-      const body = await r.json(), at = new Date().toISOString();
-      useFeed(body, at);
-      try { localStorage.setItem(CACHE, JSON.stringify({ body, at })); } catch (e) {}
-    } catch (e) { console.warn('CoachSmart feed unavailable, using the planned week', e); }
+    await Promise.all([
+      fetch(FEED, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(body => {
+        const at = new Date().toISOString();
+        useFeed(body, at);
+        try { localStorage.setItem(CACHE, JSON.stringify({ body, at })); } catch (e) {}
+      }).catch(e => console.warn('CoachSmart feed unavailable, using the planned week', e)),
+      fetch(`${SB}/rest/v1/rpc/feile_diary_plan`, { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(plan => {
+          P = plan && plan.days ? plan : null;
+          try { if (P) localStorage.setItem(PKEY, JSON.stringify(P)); else localStorage.removeItem(PKEY); } catch (e) {}
+        }).catch(e => console.warn('Published plan unavailable, using the saved copy', e))
+    ]);
     render();
   }
 
-  const phaseOf = d => F.PHASES.find(p => within(d, p.from, p.to)) || F.PHASES[0];
+  const phaseOf = d => {
+    if (!P) return F.PHASES.find(p => within(d, p.from, p.to)) || F.PHASES[0];
+    const p = P.phases.find(x => within(d, x.from, x.to)) || P.phases[0];
+    const w = F.WEEKENDS.find(x => within(d, x.from, x.to));
+    return { name: w ? w.name : p.name, aim: p.aim, key: w ? 'feile' : '', code: w && w.code };
+  };
   const holidayOf = d => F.HOLIDAYS.find(h => within(d, h.from, h.to));
   // The next Féile weekend still to come on day d (football first, then camogie).
   const nextWeekend = d => F.WEEKENDS.find(w => d <= w.to) || F.WEEKENDS[F.WEEKENDS.length - 1];
@@ -144,10 +165,14 @@
   // One 10-minute drill per picked group of that code, on that code's home nights,
   // until that code's Féile weekend is over.
   function groupWork(d, code) {
+    return groupWorkFor(d, CODES.filter(c => c.days.includes(code)).map(c => c.code));
+  }
+  // codes: 'football' and/or 'camogie', the codes of the day's home sessions.
+  function groupWorkFor(d, codes) {
     const week = Math.floor((parse(d) - parse(monday(F.PLAN_START))) / DAY / 7);
     const out = [];
     CODES.forEach(c => {
-      if (!c.days.includes(code)) return;
+      if (!codes.includes(c.code)) return;
       const wk = F.WEEKENDS.find(w => w.code === c.code);
       if (wk && d > wk.to) return;
       F.GROUPS.forEach(g => {
@@ -159,8 +184,47 @@
     return out;
   }
 
+  // ---- the day's timeline, from the plan published from the coaches' sheet ----
+  function planDayPublished(d) {
+    const phase = phaseOf(d), hol = holidayOf(d), team = loadTeamEvents(d);
+    const r = R.dayPlan(P, d, { weekends: F.WEEKENDS, teamOn: loadTeamEvents });
+    const items = [], tags = [];
+    if (r.feile) {
+      items.push({ t: '09:30', kind: 'match', title: phase.name + ' games', detail: 'Warm up with the team. Be proud of all the work you did.' });
+      return { d, phase, hol, team, items, tags: [{ k: 'match', t: phase.name }], notes: [] };
+    }
+    team.forEach(e => items.push({ t: e.start, end: e.end, kind: e.kind, title: e.title, detail: e.detail, planned: e.planned }));
+    let at = dow(d) >= 6 ? 10 * 60 + 30 : 18 * 60 + 30;
+    const codes = [];
+    (r.slots || []).forEach(s => {
+      const S = P.sessions[s.code];
+      const kind = S.kind === 'run' ? 'run' : 'home';
+      const t = /^\d\d:\d\d$/.test(s.t) ? s.t : hhmm(at);
+      const len = S.mins || 30;
+      items.push({ t, end: S.mins ? hhmm(mins(t) + S.mins) : null, kind, title: S.name, detail: [S.sub, s.note].filter(Boolean).join(' · '),
+        session: { name: S.name, sub: S.sub, mins: S.mins, blocks: S.blocks } });
+      at = Math.max(at, mins(t) + len + (kind === 'run' ? 10 : 5));
+      tags.push({ k: kind, t: S.name });
+      if (S.group && !codes.includes(S.group)) codes.push(S.group);
+    });
+    const groups = groupWorkFor(d, codes);
+    groups.forEach(g => { items.push({ t: hhmm(at), end: hhmm(at + g.mins), kind: 'group', title: g.name, detail: g.sub, session: g }); at += g.mins; });
+    if (groups.length) tags.push({ k: 'group', t: groups.length === 1 ? 'Group work' : `Group work x${groups.length}` });
+    if (r.fixedRest || r.rest) {
+      const off = r.rest && r.rest.detail;
+      items.push({ t: 'Any time', kind: 'rest', title: off ? 'Day off' : 'Rest day', detail: off || 'Recovery is training too. A walk or a cycle is fine.' });
+      tags.push({ k: 'rest', t: off ? 'Day off' : 'Rest' });
+    }
+    ((P.extras || {})[d] || []).forEach(x => items.push({ t: x.t, kind: 'event', title: x.title, detail: x.where }));
+    const order = t => /^\d\d:\d\d$/.test(t) ? mins(t) : t === 'Any time' ? -1 : 9999;
+    items.sort((a, b) => order(a.t) - order(b.t));
+    team.slice().reverse().forEach(e => tags.unshift({ k: e.kind, t: e.title }));
+    return { d, phase, hol, team, items, tags, notes: (P.notes || {})[d] || [] };
+  }
+
   // ---- the day's timeline ----
   function planDay(d) {
+    if (P) return planDayPublished(d);
     const phase = phaseOf(d), hol = holidayOf(d), team = loadTeamEvents(d);
     const code = homeFor(d, team);
     const sess = code && code !== 'rest' && code !== 'off' ? sessionFor(code, phase.key) : null;
@@ -218,7 +282,7 @@
   // ---- drawing ----
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const ICON = { team: '⚑', snc: '◆', match: '★', run: '➜', home: '⌂', group: '◎', rest: '☾' };
+  const ICON = { team: '⚑', snc: '◆', match: '★', run: '➜', home: '⌂', group: '◎', rest: '☾', event: 'i' };
   let current = clamp(new URLSearchParams(location.search).get('d') || todayIso());
   const openSessions = new Set();
 
@@ -256,15 +320,15 @@
     $('#next').disabled = add(mon, 7) > F.FEILE_END;
   }
 
-  function watchLink(name) {
-    const w = F.watch(name);
+  function watchLink(name, url) {
+    const w = url ? { url, by: /youtube/i.test(url) ? 'YouTube' : 'GAA Activate' } : F.watch(name);
     return w ? `<a class="watch" href="${esc(w.url)}" target="_blank" rel="noopener" title="${w.by === 'YouTube' ? 'YouTube videos' : 'GAA Activate videos'}">▶ Watch</a>` : '';
   }
 
   function sessionHtml(d, sess, idx) {
-    return sess.blocks.map((b, bi) => `<div class="block"><div class="bh"><b>${esc(b.title)}</b><span>${b.mins} min</span></div>
+    return sess.blocks.map((b, bi) => `<div class="block"><div class="bh"><b>${esc(b.title)}</b>${b.mins ? `<span>${b.mins} min</span>` : ''}</div>
       ${b.note ? `<p class="bn">${esc(b.note)}</p>` : ''}
-      <ul>${b.items.map((x, xi) => { const id = `x:${idx}:${bi}:${xi}`; return `<li><label><input type="checkbox" data-tick="${id}" ${ticked(d, id) ? 'checked' : ''}><span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span></label>${watchLink(x.n)}</li>`; }).join('')}</ul></div>`).join('');
+      <ul>${b.items.map((x, xi) => { const id = `x:${idx}:${bi}:${xi}`; return `<li><label><input type="checkbox" data-tick="${id}" ${ticked(d, id) ? 'checked' : ''}><span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span></label>${watchLink(x.n, x.v)}</li>`; }).join('')}</ul></div>`).join('');
   }
 
   function dayView() {
@@ -284,7 +348,7 @@
       return `<li class="row k-${it.kind}">
         <div class="tm">${esc(it.t)}${it.end ? `<small>${esc(it.end)}</small>` : ''}</div>
         <div class="ev"><div class="ic">${ICON[it.kind] || '•'}</div><div class="tx">
-          <div class="tt">${esc(it.title)}${it.planned ? ' <span class="pl">Planned</span>' : ''}${it.session ? ` <span class="mins">${it.session.mins} min</span>` : ''}</div>
+          <div class="tt">${esc(it.title)}${it.planned ? ' <span class="pl">Planned</span>' : ''}${it.session && it.session.mins ? ` <span class="mins">${it.session.mins} min</span>` : ''}</div>
           ${it.detail ? `<div class="td">${esc(it.detail)}</div>` : ''}
           ${it.session ? `<button class="more" data-open="${okey}">${open ? 'Hide' : 'Show what to do'}</button>` : ''}
         </div>
@@ -302,9 +366,10 @@
           <div class="score" aria-label="${t.done} of ${t.total} done"><b>${t.done}</b>/${t.total}</div>
         </div>
         <div class="tags">${plan.tags.map(x => `<span class="tag k-${x.k}">${esc(x.t)}</span>`).join('')}</div>
-        ${plan.phase.key === 'feile' ? '' : `<p class="aim">${esc(plan.phase.aim)}</p>`}
+        ${plan.phase.key === 'feile' || !plan.phase.aim ? '' : `<p class="aim">${esc(plan.phase.aim)}</p>`}
         <ol class="timeline">${rows}</ol>
       </div>
+      ${plan.notes && plan.notes.length ? `<section class="card coach"><h2>From your coaches</h2>${plan.notes.map(n => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
       ${challenge ? `<section class="card ch"><h2>12 Days of Touches · Day ${chIdx + 1}</h2><p>${esc(challenge)}</p><label class="hab"><input type="checkbox" data-tick="ch" ${ticked(d, 'ch') ? 'checked' : ''}><span>Done it</span></label></section>` : ''}
       ${groupsCard()}
       <section class="card"><h2>Every day</h2>
@@ -332,7 +397,7 @@
       const d = add(mon, i);
       if (!within(d, F.VIEW_START, F.FEILE_END)) continue;
       const p = planDay(d);
-      const main = p.items.filter(x => ['team', 'snc', 'match', 'run', 'home', 'group', 'rest'].includes(x.kind));
+      const main = p.items.filter(x => ['team', 'snc', 'match', 'run', 'home', 'group', 'rest', 'event'].includes(x.kind));
       html += `<button class="wk${d === current ? ' on' : ''}" data-d="${d}"><span class="wd">${DOW[i].slice(0, 3)} ${+d.slice(8)}</span><span class="wl">${main.map(x => `<span class="k-${x.kind}">${ICON[x.kind]} ${esc(x.title)}${/^\d/.test(x.t) ? ' · ' + x.t : ''}</span>`).join('') || '<span class="k-rest">Rest</span>'}</span></button>`;
     }
     $('#week').innerHTML = html;
@@ -340,9 +405,10 @@
 
   function feedNote() {
     const el = $('#feed'); if (!el) return;
-    if (!cs) { el.textContent = 'Team sessions shown are the planned week until CoachSmart loads.'; return; }
+    const pub = P && P.published_at ? ` Home plan from the coaches, published ${new Date(P.published_at).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}.` : '';
+    if (!cs) { el.textContent = 'Team sessions shown are the planned week until CoachSmart loads.' + pub; return; }
     const t = new Date(cs.at);
-    el.textContent = `Team sessions from CoachSmart, updated ${t.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })} at ${t.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}. Weeks with nothing set up yet show the planned week.`;
+    el.textContent = `Team sessions from CoachSmart, updated ${t.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })} at ${t.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}. Weeks with nothing set up yet show the planned week.${pub}`;
   }
 
   function render() {
