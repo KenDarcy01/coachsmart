@@ -1475,7 +1475,11 @@ Future<void> _handlePushTap(RemoteMessage message,
     final bool isLive =
         (message.data['live_event_id']?.toString() ?? '').isNotEmpty;
 
-    final String expected = isLive ? 'liveUpdate' : 'eventDetails';
+    final bool isVideo =
+        (message.data['drill_video_game']?.toString() ?? '').isNotEmpty;
+
+    final String expected =
+        isVideo ? '/g' : (isLive ? 'liveUpdate' : 'eventDetails');
 
     _logStep('ColdStart', 'Check | location=$location | expected=$expected');
 
@@ -1507,6 +1511,26 @@ Future<void> _openPushTarget(RemoteMessage message, String linkPage) async {
       }
     } catch (e) {
       _logError('[PushTap] Live page navigation failed, opening the event', e);
+    }
+  }
+
+  // "Your drill video is ready" (drill-video edge function): open the game,
+  // where Download video is now instant.
+  final String videoGame = message.data['drill_video_game']?.toString() ?? '';
+
+  if (videoGame.isNotEmpty && !kIsWeb) {
+    try {
+      _refreshNavigatorContext();
+
+      if (_navigatorContext != null && _navigatorContext!.mounted) {
+        _navigatorContext!.push('/g?id=$videoGame');
+
+        _log('[PushTap] Navigated to game $videoGame for its video ✓');
+
+        return;
+      }
+    } catch (e) {
+      _logError('[PushTap] Game page navigation failed', e);
     }
   }
 
