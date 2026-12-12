@@ -143,7 +143,7 @@
     key(d, 0, DEF[0], DEF[1]); col[d] = [[0, 'white']];
     SIDES.forEach((s, r) => {
       const T = T0 + r * REP, a = line[0], rest = line.slice(1), X = (dx) => CX + dx * s;
-      reps.push({ T, a, d, s });
+      reps.push({ T, a, d, s, next: rest[0] });
       [[0, CX, TOP], [0.55, CX, 236], [0.9, CX, 262], [1.3, X(-33), 328], [1.7, X(35), 398], [2.1, X(-29), 466], [2.4, X(25), 528],
         [2.75, X(60), 588], [3.2, X(66), 700], [3.55, X(60), 822], [3.8, X(90), 895], [4.15, X(245), 840], [4.6, X(240), 470],
         [4.85, X(209), 360], [5.1, X(99), 355], [5.3, CX, DEF[1]]].forEach(([u, x, y]) => key(a, T + u, x, y));
@@ -182,7 +182,36 @@
     [T0 + REP, 'Everyone attacks, everyone defends'], [DUR2 - 0.6, '']];
   const pills = [[0.0, 'Chest touch'], [0.9, 'Shuffle, body in the way'], [2.4, 'Shoulder dip']];
 
-  function build2(svg, B, opt) {
+  // ---- Phase 3 (Ken 2026-12-12): the same 1 v 1 with the attacker carrying the ball, held in the hand away from the
+  // defender. On the way back round the outside the attacker hand passes it to the next attacker, then steps in to defend.
+  const steps3 = ['Attacker on the line with the ball, defender 2m in front',
+    'The defender touches the attacker\u2019s chest to start',
+    'The attacker drives for the bottom cones, staying inside the grid',
+    'The defender shuffles over and back, side to side, body in the way',
+    'Bounce or solo going past: dip the shoulder and push through',
+    'Attack, then defend: run back round the outside, hand pass to the next attacker and step in to defend',
+    'Next attacker goes: and on it goes'];
+  const notes3 = [[0, 'Groups of 4 at most'], [T0 + 0.15, 'A touch, then go'], [T0 + 0.9, 'Stay inside the cones'],
+    [T0 + 1.3, 'Bounce on the way in, body in the way from the defender'], [T0 + 2.4, 'Solo past, ball in the far hand'], [T0 + 3.55, 'Pass it on, straight in to defend'],
+    [T0 + REP, 'Everyone attacks, everyone defends'], [DUR2 - 0.6, '']];
+  const pills3 = [[0.0, 'Chest touch'], [0.9, 'Drive at the defender'], [1.35, 'Bounce'], [1.9, 'Shuffle, body in the way'], [2.4, 'Shoulder dip'], [2.65, 'Solo past'], [3.1, 'Protect the ball']];
+  const TOUCH = [[1.45, 'Bounce'], [2.7, 'Solo']];
+  const ballAt = (t) => {
+    let r = reps[0], i = 0; reps.forEach((x, j) => { if (t >= x.T) { r = x; i = j; } });
+    const hand = (id, tt, side) => { const p = posAt2(id, tt); return { x: p.x + 17 * side, y: p.y - 12 }; };
+    const u = t - r.T;
+    if (t < r.T || u < 5.05) {
+      // Ken 2026-12-12: bounce on the way in, solo going past the defender: ball down to the foot or ground and back.
+      const h = hand(r.a, t, r.s), p = posAt2(r.a, t);
+      for (const [b0, dx] of TOUCH) { const k = (u - b0) / 0.32; if (k > 0 && k < 1) { const v = Math.sin(Math.PI * k); return { x: h.x + (p.x + 6 * r.s - h.x) * v, y: h.y + (p.y + 30 - h.y) * v, down: v }; } }
+      return h;
+    }
+    const A = hand(r.a, r.T + 5.05, r.s), Z = hand(r.next, r.T + 5.3, (reps[i + 1] || r).s), k = Math.min(1, (u - 5.05) / 0.25);
+    if (k < 1) return { x: A.x + (Z.x - A.x) * k, y: A.y + (Z.y - A.y) * k - 18 * Math.sin(Math.PI * k) };
+    return hand(r.next, t, (reps[i + 1] || r).s);
+  };
+  function build2(svg, B, opt, withBall) {
+    const ST = withBall ? steps3 : steps2, NT = withBall ? notes3 : notes2, PL = withBall ? pills3 : pills;
     svg.innerHTML = '';
     svg.setAttribute('viewBox', opt.square ? '0 80 760 760' : `0 0 ${W} ${H}`);
     const acc = (B && B.accent) || '#e61e28';
@@ -214,7 +243,9 @@
         txt[id].setAttribute('fill', w ? '#14181b' : '#fff');
       }
     };
-    if (opt.still) { place(0); return {}; }
+    const ball = withBall ? el('circle', { r: 11, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 }, people) : null;
+    const putBall = (t) => { if (ball) { const b = ballAt(t); ball.setAttribute('cx', b.x); ball.setAttribute('cy', b.y); ball.setAttribute('r', 11 - 2 * (b.down || 0)); } };
+    if (opt.still) { place(0); putBall(0); return {}; }
     const burst = el('g', { opacity: 0 }, fx);
     for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; el('line', { x1: 14 * Math.cos(a), y1: 14 * Math.sin(a), x2: 26 * Math.cos(a), y2: 26 * Math.sin(a), stroke: '#FFD400', 'stroke-width': 4, 'stroke-linecap': 'round' }, burst); }
     const kindG = el('g', { opacity: 0 }, svg);
@@ -227,7 +258,7 @@
       let bo = 0;
       if (r) {
         const u = t - r.T;
-        let pl = ''; for (const [st, v] of pills) if (u >= st) pl = v;
+        let pl = ''; for (const [st, v] of PL) if (u >= st) pl = v;
         kt.textContent = pl;
         for (const c of [0.3, 2.75]) {
           const v = 1 - Math.abs(u - c) / 0.18;
@@ -236,14 +267,15 @@
       }
       burst.setAttribute('opacity', bo);
       kindG.setAttribute('opacity', r && t - r.T < 3.55 ? 1 : 0);    // hidden while the attacker runs back under it
+      putBall(t);
       let s = 0; stepStart2.forEach((st, i) => { if (t >= st) s = i; });
-      let n = ''; notes2.forEach(([st, x]) => { if (t >= st) n = x; });
+      let n = ''; NT.forEach(([st, x]) => { if (t >= st) n = x; });
       return { s, note: n, num: s + 1 };
     };
-    return { renderAt, duration: DUR2, steps: steps2, stepStart: stepStart2 };
+    return { renderAt, duration: DUR2, steps: ST, stepStart: stepStart2 };
   }
 
   return { title: 'Tackle Drill Basics', sub: 'Backpedal the zigzag in a tackling stance, then sprint back', code: 'Football',
-    phases: [{ n: 1, label: 'Phase 1', sub: 'Phase 1 \u00b7 Backpedal the zigzag' }, { n: 2, label: 'Phase 2', sub: 'Phase 2 \u00b7 1 v 1 tackle, no ball' }],
-    build: (svg, B, phase, opt) => (+phase === 2 ? build2 : build1)(svg, B, opt || {}), posAt, posAt2, players, players2, dur: DUR, dur2: DUR2 };
+    phases: [{ n: 1, label: 'Phase 1', sub: 'Phase 1 \u00b7 Backpedal the zigzag' }, { n: 2, label: 'Phase 2', sub: 'Phase 2 \u00b7 1 v 1 tackle, no ball' }, { n: 3, label: 'Phase 3', sub: 'Phase 3 \u00b7 1 v 1 tackle with the ball' }],
+    build: (svg, B, phase, opt) => (+phase === 1 ? build1(svg, B, opt || {}) : build2(svg, B, opt || {}, +phase === 3)), posAt, posAt2, players, players2, dur: DUR, dur2: DUR2 };
 })();
