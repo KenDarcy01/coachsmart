@@ -2,7 +2,7 @@
 
   // Linear Kick Pass Chain (Clontarf football). Four cones in a line 20 m apart, a line of players at each.
   // Ken 2026-12-12: two at each end cone, one on each middle cone. Up: 1 kicks over 2 to 3 and takes cone 2.
-  // 2 runs past cone 3 for a pop pass from 3 (who stays on cone 3) and hand passes to the end player, joining that line. 4 catches on the move, loops and kicks long back down to 2: the same
+  // 2 runs past cone 3 for a pop pass from 3 (who stays on cone 3) and hand passes to the end player, joining that line. 4 catches and kicks straight back down to 2 on receipt: the same
   // pattern runs the other way (the down half is the up half mirrored, y -> 1000 - y).
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
@@ -19,10 +19,10 @@
   const ROUT = [[445, 262], [485, 195], [492, 115], [460, 72]], RVIA = [[200, 72]]; // runner follows to line 4
   const CRUN = [[360, 380], [390, 440]];
   const COUT = [[390, 440], [372, 420], [360, 385]], CVIA = [];  // 3 pops it and drops back to cone 3
-  const FRUN = [[360, 140], [395, 205]];
-  const FLOOP = [[395, 205], [445, 245], [490, 250], [505, 205], [480, 160], [440, 150], [415, 170], [420, 200]];
-  const FLAST = [[395, 205], [440, 240], [478, 215]], FLVIA = [[495, 120], [470, 72], [200, 72]];
-  const HALF = 4.0, NH = 6, DUR = (NH - 1) * HALF + 4.6, DT = 1 / 60, JOG = 210, STEP = 170;
+  const FRUN = [[360, 140], [392, 190]];
+  const FLOOP = [[392, 190], [420, 200]];  // no loop (Ken 2026-12-12): kick straight back on the catch
+  const FLAST = [[392, 190], [440, 240], [478, 215]], FLVIA = [[495, 120], [470, 72], [200, 72]];
+  const HALF = 3.1, NH = 8, DUR = (NH - 1) * HALF + 4.6, DT = 1 / 60, JOG = 210, STEP = 170;
   const mir = (h, pts) => (h % 2 ? M(pts) : pts);
   const L = (h, s) => String(h % 2 ? 5 - s : s);
 
@@ -36,7 +36,7 @@
     const last = h === NH - 1;
     const f = turns.push(last
       ? { s: L(h, 4), runs: [[a + 2.5, a + 3.25, mir(h, FRUN)], [a + 3.25, a + 3.9, mir(h, FLAST)]], dest: L(h, 4), via: mir(h, FLVIA) }
-      : { s: L(h, 4), runs: [[a + 2.5, a + 3.25, mir(h, FRUN)], [a + 3.25, a + 4.5, mir(h, FLOOP)], [a + 4.5, a + 5.2, mir(h + 1, KPOST)]], dest: L(h + 1, 2), via: mir(h + 1, KVIA) }) - 1;
+      : { s: L(h, 4), runs: [[a + 2.5, a + 3.25, mir(h, FRUN)], [a + 3.25, a + 3.6, mir(h, FLOOP)], [a + 3.6, a + 4.3, mir(h + 1, KPOST)]], dest: L(h + 1, 2), via: mir(h + 1, KVIA) }) - 1;
     passes.push({ from: kicker, to: c, t0: a + 0.5, t1: a + 1.95, k: 'Kick pass' });
     passes.push({ from: c, to: r, t0: a + 1.95, t1: a + 2.15, k: 'Hand pass' });
     passes.push({ from: r, to: f, t0: a + 2.9, t1: a + 3.25, k: 'Hand pass' });
@@ -48,13 +48,13 @@
     '2 lets the ball go over and runs past cone 3',
     '3 catches and pops a hand pass to the runner, then stays on cone 3',
     'The runner hand passes to the end player and joins that line',
-    'The end player catches on the move, kicks back over cone 3 and takes cone 3',
+    'The end player kicks straight back over cone 3, then takes cone 3',
     'Same again the other way'];
   const lineNo = [1, 2, 3, 4, 5, 6, null];
-  const stepStart = [0, 0.55, 0.8, 1.95, 2.9, 3.25, 4.6];
+  const stepStart = [0, 0.55, 0.8, 1.95, 2.9, 3.25, 3.7];
   const notes = [[0.1, 'Strike it long and true'], [0.55, 'Follow your kick'], [0.8, 'Time the run, don’t arrive early'],
     [1.95, 'Pop it into the runner’s path'], [2.15, 'Take it in stride, never stop'], [2.9, 'Follow your pass to that line'],
-    [3.25, 'Catch on the move and loop'], [4.6, 'Now back down the line'], [8.6, 'Keep it flowing, both ways'], [DUR - 1, '']];
+    [3.25, 'Go on receipt, kick it straight back'], [3.7, 'Now back down the line'], [6.8, 'Keep it flowing, both ways'], [DUR - 1, '']];
 
   const ease = (u) => (u < .5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2), c01 = (u) => Math.max(0, Math.min(1, u));
   const lerp = (a, b, u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u });

@@ -11,7 +11,7 @@ update public.games
 3. As the ball goes over their head, the player at Cone 2 runs on past Cone 3.
 4. The player at Cone 3 catches and gives a pop pass to the runner, then stays on Cone 3.
 5. The runner takes it in stride and hand passes to the end player at Cone 4, then joins the back of that line.
-6. The end player catches on the move and kick passes back over Cone 3 to the player at Cone 2, then takes Cone 3.
+6. No run round the cone: the end player catches and kick passes straight back over Cone 3 to the player at Cone 2, then takes Cone 3.
 7. The player at Cone 3 runs on past Cone 2, takes the pop pass and hand passes to the end player at Cone 1. Keep it going both ways.$t$
  where game_id = 629;
 select public.game_image_to_storage_wake(629);
