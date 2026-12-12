@@ -1,9 +1,8 @@
 (window.DrillEngines = window.DrillEngines || {})['629'] = (() => {
 
   // Linear Kick Pass Chain (Clontarf football). Four cones in a line 20 m apart, a line of players at each.
-  // Up: 1 kicks long over the middle to 3 and follows the kick to line 2. The front player at 2 runs past cone 3,
-  // 3 steps up to catch and pops a hand pass to the runner (then back to the end of line 3). The runner hand passes
-  // to 4 and follows the pass to line 4. 4 catches on the move, loops and kicks long back down to 2: the same
+  // Ken 2026-12-12: two at each end cone, one on each middle cone. Up: 1 kicks over 2 to 3 and takes cone 2.
+  // 2 runs past cone 3 for a pop pass from 3 (who stays on cone 3) and hand passes to the end player, joining that line. 4 catches on the move, loops and kicks long back down to 2: the same
   // pattern runs the other way (the down half is the up half mirrored, y -> 1000 - y).
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
@@ -15,11 +14,11 @@
   const CONES = { c1: [CX, 860], c2: [CX, 620], c3: [CX, 380], c4: [CX, 140] };
   // Up-half paths (the down half mirrors them).
   const KRUN = [[360, 860], [420, 800]];                                   // first kicker's run-up
-  const KPOST = [[420, 800], [425, 750], [400, 700]], KVIA = [[220, 690]];  // kicker follows to line 2
+  const KPOST = [[420, 800], [425, 750], [400, 700]], KVIA = [];  // kicker follows the kick and takes cone 2
   const RRUN = [[360, 620], [420, 575], [470, 500], [478, 420], [470, 330], [445, 262]];
   const ROUT = [[445, 262], [485, 195], [492, 115], [460, 72]], RVIA = [[200, 72]]; // runner follows to line 4
   const CRUN = [[360, 380], [390, 440]];
-  const COUT = [[390, 440], [340, 458], [290, 455]], CVIA = [[200, 455]];  // catcher to the end of line 3
+  const COUT = [[390, 440], [372, 420], [360, 385]], CVIA = [];  // 3 pops it and drops back to cone 3
   const FRUN = [[360, 140], [395, 205]];
   const FLOOP = [[395, 205], [445, 245], [490, 250], [505, 205], [480, 160], [440, 150], [415, 170], [420, 200]];
   const FLAST = [[395, 205], [440, 240], [478, 215]], FLVIA = [[495, 120], [470, 72], [200, 72]];
@@ -45,11 +44,11 @@
   }
 
   const steps = ['1 kick passes long over the middle to 3',
-    '1 follows the kick and joins line 2',
-    'The front player at 2 times a support run past 3',
-    '3 steps up, catches and pops a hand pass to the runner',
-    'The runner hand passes to 4 and follows the pass to line 4',
-    '4 catches on the move, loops and kicks long back to 2',
+    '1 follows the kick and takes cone 2',
+    '2 lets the ball go over and runs past cone 3',
+    '3 catches and pops a hand pass to the runner, then stays on cone 3',
+    'The runner hand passes to the end player and joins that line',
+    'The end player catches on the move, kicks back over cone 3 and takes cone 3',
     'Same again the other way'];
   const lineNo = [1, 2, 3, 4, 5, 6, null];
   const stepStart = [0, 0.55, 0.8, 1.95, 2.9, 3.25, 4.6];
@@ -73,7 +72,7 @@
   // Simulate: two players per line, a turn takes the line's front player out (the next steps up), and when their
   // runs end they jog to the back of the next line. Frames are cached so any moment can be shown.
   const ids = [], q0 = {};
-  for (const s in ST) { q0[s] = []; for (let i = 0; i < 2; i++) { const id = 'P' + s + i; ids.push(id); q0[s].push(id); } }
+  for (const s in ST) { q0[s] = []; for (let i = 0; i < (s === '1' || s === '4' ? 2 : 1); i++) { const id = 'P' + s + i; ids.push(id); q0[s].push(id); } }
   const players = Object.fromEntries(ids.map((id) => [id, ['red']]));
   const who = [], frames = [];
   {
