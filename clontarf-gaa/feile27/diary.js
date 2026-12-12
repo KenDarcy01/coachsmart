@@ -19,7 +19,7 @@
   const longDate = d => `${DOW[dow(d) - 1]} ${+d.slice(8)} ${MON[+d.slice(5, 7) - 1]}`;
 
   // ---- team events: CoachSmart first, the planned week where none are set up ----
-  // CoachSmart events come from feile_diary_events once signed in (account.js).
+  // CoachSmart events come from the public team-diary edge function.
   // Any week (Mon to Sun) with at least one CoachSmart event uses only those
   // events; a week with none falls back to the planned pattern in plan.js,
   // flagged "planned".
@@ -69,19 +69,24 @@
     return out.sort((a, b) => mins(a.start) - mins(b.start));
   }
 
+  // Team events from the public team-diary feed; the plan from the newest
+  // publish (feile_diary_plan, open to anyone with the link, like the diary).
+  const SB = 'https://gyfporsbdftvtakdvukt.supabase.co';
+  const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+  const FEED = `${SB}/functions/v1/team-diary?code=${F.TEAM_CODE}&from=${F.VIEW_START}&to=${F.FEILE_END}`;
   async function refreshFeed() {
-    const res = await window.FEILE_ACCOUNT.ready;
-    if (res) {
-      const at = new Date().toISOString();
-      const body = { events: res.events.map(e => ({ id: e.event_id, date: e.day, start: e.start, type: e.type, code: e.code, title: e.title,
-        squad: e.squad, opposition: e.opposition, meet: e.meet, location: e.location, cancelled: e.cancelled })) };
-      useFeed(body, at);
-      P = res.plan && res.plan.days ? res.plan : null;
-      try {
-        localStorage.setItem(CACHE, JSON.stringify({ body, at }));
-        if (P) localStorage.setItem(PKEY, JSON.stringify(P)); else localStorage.removeItem(PKEY);
-      } catch (e) {}
-    }
+    await Promise.all([
+      fetch(FEED, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(body => {
+        const at = new Date().toISOString();
+        useFeed(body, at);
+        try { localStorage.setItem(CACHE, JSON.stringify({ body, at })); } catch (e) {}
+      }).catch(e => console.warn('CoachSmart feed unavailable, using the planned week', e)),
+      fetch(`${SB}/rest/v1/rpc/feile_diary_plan`, { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(plan => {
+          P = plan && plan.days ? plan : null;
+          try { if (P) localStorage.setItem(PKEY, JSON.stringify(P)); else localStorage.removeItem(PKEY); } catch (e) {}
+        }).catch(e => console.warn('Published plan unavailable, using the saved copy', e))
+    ]);
     render();
   }
 
@@ -421,7 +426,6 @@
     if (e.target.closest('#prev')) { current = clamp(add(current, -7)); render(); }
     if (e.target.closest('#next')) { current = clamp(add(current, 7)); render(); }
     if (e.target.closest('#today')) { current = clamp(todayIso()); render(); }
-    if (e.target.closest('#signout')) window.FEILE_ACCOUNT.signOut();
   });
   document.addEventListener('change', e => {
     const id = e.target.dataset && e.target.dataset.tick;
