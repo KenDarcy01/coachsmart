@@ -6,10 +6,10 @@ update public.games set
     jsonb_build_object('url', 'https://coachsmart.app/clontarf-gaa/games/star-drill-handpassing-p2.png?v=1', 'label', 'Phase 2: Add a second ball', 'w', 1800, 'h', 1800),
     jsonb_build_object('url', 'https://coachsmart.app/clontarf-gaa/games/star-drill-handpassing-p3.png?v=1', 'label', 'Phase 3: Three balls at once', 'w', 1800, 'h', 1800)),
   game_video = 'https://coachsmart.app/drills/play.html?game=646',
-  game_setup = $t$Five cones in a star, about 12 metres between cones.
-Number the cones 1 to 5 in passing order, so every pass goes across the star and skips the cone beside it.
-A line of 3 behind each cone for Phases 1 and 2 (15 players), a line of 4 for Phase 3 (20 players).
-Footballs: one for Phase 1, two for Phase 2, three for Phase 3.$t$,
+  game_setup = $t$• Five cones in a star, about 12 metres between cones.
+• Number the cones 1 to 5 in passing order, so every pass goes across the star and skips the cone beside it.
+• A line of 3 behind each cone for Phases 1 and 2 (15 players), a line of 4 for Phase 3 (20 players).
+• Footballs: one for Phase 1, two for Phase 2, three for Phase 3.$t$,
   game_how_to_play = $t$PHASE 1: ONE BALL (0:02 to 0:26)
 1. The front player at cone 1 hand passes across the star to cone 2.
 2. They follow their pass and jog round the side to the back of line 2.
