@@ -1,0 +1,61 @@
+name: Make drill videos
+
+# Downloadable drill videos for v3 (Ken 2026-12-12). Every 15 minutes it checks which
+# animated games still need a video (new games, changed engines, a coach's request) and
+# records them with tools/drills-kit/videos-job.js into the private Supabase bucket
+# drill-videos. When there is nothing to do it stops after the quick check.
+# The repo is public, so these minutes are free. This workflow never deploys anything.
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+    inputs:
+      budget_min:
+        description: 'Stop starting new videos after this many minutes'
+        default: '300'
+
+concurrency:
+  group: drill-videos
+  cancel-in-progress: false
+
+jobs:
+  videos:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      PROJECT_REF: gyfporsbdftvtakdvukt
+      SUPABASE_URL: https://gyfporsbdftvtakdvukt.supabase.co
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.117.0
+
+      - name: Service key
+        run: |
+          key=$(supabase projects api-keys --project-ref "$PROJECT_REF" -o json | jq -r '.[] | select(.name=="service_role") | .api_key')
+          [ -n "$key" ] || { echo "no service key"; exit 1; }
+          echo "::add-mask::$key"
+          echo "SUPABASE_SERVICE_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Anything to make?
+        id: plan
+        run: node tools/drills-kit/videos-job.js --plan
+
+      - name: Install browser and ffmpeg
+        if: steps.plan.outputs.todo != '0'
+        working-directory: tools/drills-kit
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg > /dev/null
+          npm init -y > /dev/null && npm install --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Make videos
+        if: steps.plan.outputs.todo != '0'
+        env:
+          BUDGET_MIN: ${{ inputs.budget_min || '300' }}
+          WORKERS: '3'
+        run: node tools/drills-kit/videos-job.js
