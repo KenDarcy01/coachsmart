@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../v3_speech_tidy.dart';
 import '../v3_theme.dart';
 import 'v3_match_report_models.dart' show appendSpoken, cleanSpeech;
 
@@ -30,6 +31,7 @@ Future<void> showV3VoiceSheet(
   ValueNotifier<V3SheetNote?>? note,
   V3Dictation? dictation,
   Future<String?> Function(String spoken)? tidy,
+  V3SpeechTidy? speechTidy = const V3SpeechTidy(V3SpeechContext.general),
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -48,7 +50,9 @@ Future<void> showV3VoiceSheet(
       onError: onError,
       note: note,
       dictation: dictation,
-      tidy: tidy,
+      // Every panel tidies speech the same way (Ken 2026-12-12); a page
+      // may pass its own [tidy] instead, or speechTidy: null to turn it off.
+      tidy: tidy ?? speechTidy?.call,
     ),
   );
 }
@@ -205,8 +209,7 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
       if (fixed.isEmpty || fixed == words || at < 0) return;
       final next = now.replaceRange(at, at + words.length, fixed);
       _text.value = TextEditingValue(
-          text: next,
-          selection: TextSelection.collapsed(offset: next.length));
+          text: next, selection: TextSelection.collapsed(offset: next.length));
     });
   }
 

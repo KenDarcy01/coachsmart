@@ -13,6 +13,7 @@ import 'package:flutter/material.dart';
 import '/auth/supabase_auth/auth_util.dart';
 import '/backend/supabase/supabase.dart';
 import '/v3/sport/v3_team_gender.dart';
+import '../v3_speech_tidy.dart';
 import '../v3_theme.dart';
 import 'v3_match_report_models.dart';
 import 'v3_voice_sheet.dart';
@@ -187,6 +188,10 @@ class _V3MatchReportPageState extends State<V3MatchReportPage> {
       onError: (m) => _snack(m, error: true),
       note: note,
       dictation: widget.testDictation,
+      // The title carries the code ("Hurling Match"), so hurling and
+      // camogie never get football words.
+      speechTidy:
+          V3SpeechTidy(V3SpeechContext.matchReport, code: _data?.eventTitle),
     );
     _sheetNote = null;
     // The panel closed: repeat its last message where it can be seen.

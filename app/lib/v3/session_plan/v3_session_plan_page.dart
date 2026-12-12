@@ -37,6 +37,7 @@ import 'v3_session_plan_api.dart';
 import 'v3_session_plan_models.dart';
 import 'v3_session_plan_widgets.dart';
 import '../v3_share.dart';
+import '../v3_speech_tidy.dart';
 
 enum _Screen { loading, off, error, setup, plan }
 
@@ -685,28 +686,12 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
       onSubmit: (text) => _revise(text, target?.path),
       note: note,
       dictation: widget.testDictation,
-      tidy: _tidySpeech,
+      speechTidy:
+          V3SpeechTidy(V3SpeechContext.planChange, code: _event?.eventCode),
     );
     _sheetNote = null;
     final last = note.value;
     if (last != null && mounted) spSnack(context, last.text, warn: last.error);
-  }
-
-  /// Fixes mis-heard words in what the coach just said ("hodal" for
-  /// "huddle") with the server's cheap interpret_voice step. Null keeps
-  /// the words as heard.
-  Future<String?> _tidySpeech(String spoken) async {
-    try {
-      final r = await _call({
-        'action': 'interpret_voice',
-        'transcript': spoken,
-        'context': 'plan_feedback',
-      });
-      final t = r.map['interpreted'];
-      return r.ok && t is String && t.trim().isNotEmpty ? t.trim() : null;
-    } catch (_) {
-      return null;
-    }
   }
 
   /// Returns false (keeps the panel open) when the update fails.
@@ -1815,7 +1800,8 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
               decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(color: V3.green, width: 1.5)),
-              child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+              child:
+                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                 if (_revising)
                   const SizedBox(
                       width: 20,
@@ -1823,8 +1809,7 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
                       child: CircularProgressIndicator(
                           strokeWidth: 2.5, color: V3.green))
                 else
-                  const Icon(Icons.mic_none_rounded,
-                      color: V3.green, size: 22),
+                  const Icon(Icons.mic_none_rounded, color: V3.green, size: 22),
                 const SizedBox(width: 8),
                 Flexible(
                   child: Text(_revising ? 'Updating…' : 'Change',

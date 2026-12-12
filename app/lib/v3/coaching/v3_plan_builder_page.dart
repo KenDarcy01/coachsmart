@@ -21,6 +21,7 @@ import '../session_plan/v3_session_plan_api.dart';
 import '../session_plan/v3_session_plan_models.dart';
 import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
+import '../v3_speech_tidy.dart';
 import '../v3_theme.dart';
 import 'v3_plan_api.dart';
 import 'v3_plan_draft.dart';
@@ -192,6 +193,8 @@ class _V3PlanBuilderPageState extends State<V3PlanBuilderPage> {
       },
       onError: (m) => spSnack(context, m, warn: true),
       dictation: widget.dictation,
+      speechTidy: V3SpeechTidy(V3SpeechContext.planFocus,
+          code: _spEvent?.eventCode, teamId: _event?.teamId),
     );
   }
 

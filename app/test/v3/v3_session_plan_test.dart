@@ -6,6 +6,7 @@ import 'package:coach_smart_v2/v3/match_report/v3_voice_sheet.dart';
 import 'package:coach_smart_v2/v3/session_plan/v3_session_plan_api.dart';
 import 'package:coach_smart_v2/v3/session_plan/v3_session_plan_models.dart';
 import 'package:coach_smart_v2/v3/session_plan/v3_session_plan_page.dart';
+import 'package:coach_smart_v2/v3/v3_speech_tidy.dart';
 
 Map<String, dynamic> samplePlan() => {
       'session_title': 'Hand passing under pressure',
@@ -93,10 +94,6 @@ class FakeBackend {
         });
       case 'update_plan':
         return const SpResult(true, {'ok': true});
-      case 'interpret_voice':
-        return SpResult(true, {
-          'interpreted': '${body['transcript']}'.replaceAll('hodal', 'huddle')
-        });
       case 'revise_plan':
         final p = samplePlan()..['session_title'] = 'Revised plan';
         return SpResult(true, {'plan_id': 'p1', 'plan': p});
@@ -339,7 +336,13 @@ void main() {
 
     testWidgets('spoken words are tidied in the box', (t) async {
       final dict = FakeDictation()..heard = 'a five minute hodal at the end';
-      final b = await pump(t, getReply(plan: samplePlan()), dictation: dict);
+      final asked = <(String, V3SpeechTidy)>[];
+      V3SpeechTidy.override = (w, tidy) async {
+        asked.add((w, tidy));
+        return w.replaceAll('hodal', 'huddle');
+      };
+      addTearDown(() => V3SpeechTidy.override = null);
+      await pump(t, getReply(plan: samplePlan()), dictation: dict);
       await t.tap(find.byKey(const ValueKey('voice-rest')));
       await t.pumpAndSettle();
       final mic = find.byKey(const ValueKey('voice-mic'));
@@ -347,8 +350,8 @@ void main() {
       await t.pumpAndSettle();
       await g.up();
       await t.pumpAndSettle();
-      expect(b.last('interpret_voice')!['transcript'],
-          'a five minute hodal at the end');
+      expect(asked.single.$1, 'a five minute hodal at the end');
+      expect(asked.single.$2.context, V3SpeechContext.planChange);
       final box = t.widget<TextField>(find.byKey(const ValueKey('voice-text')));
       expect(box.controller!.text, 'a five minute huddle at the end');
     });

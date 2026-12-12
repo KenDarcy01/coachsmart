@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:coach_smart_v2/v3/match_report/v3_match_report_models.dart';
 import 'package:coach_smart_v2/v3/match_report/v3_match_report_page.dart';
 import 'package:coach_smart_v2/v3/match_report/v3_voice_sheet.dart';
+import 'package:coach_smart_v2/v3/v3_speech_tidy.dart';
 
 Map<String, dynamic> sample(
         {List squads = const [
@@ -245,6 +246,31 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('We won by three points.'), findsNothing);
       expect(find.text('Undo last change'), findsNothing);
+    });
+
+    testWidgets('spoken words are tidied as a match report', (t) async {
+      final asked = <V3SpeechTidy>[];
+      V3SpeechTidy.override = (w, tidy) async {
+        asked.add(tidy);
+        return 'We won by 3 points.';
+      };
+      addTearDown(() => V3SpeechTidy.override = null);
+      await pump(
+          t,
+          V3MatchReportPage(
+              eventId: 1,
+              testData: sample(),
+              testDictation: FakeDictation('um we won by three points'),
+              testCall: (b) async => {'success': true, 'data': {}}));
+      await t.tap(find.byKey(const ValueKey('voice-rest')));
+      await t.pumpAndSettle();
+      final g = await t
+          .startGesture(t.getCenter(find.byKey(const ValueKey('voice-mic'))));
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+      expect(asked.single.context, V3SpeechContext.matchReport);
+      expect(find.text('We won by 3 points.'), findsOneWidget);
     });
 
     testWidgets('AI failure on the first draft keeps the spoken words',

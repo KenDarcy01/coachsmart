@@ -22,6 +22,7 @@ import '../v3_theme.dart';
 import 'v3_game_upload_models.dart';
 import 'v3_game_upload_services.dart';
 import '../sport/v3_sport.dart';
+import '../v3_speech_tidy.dart';
 import '/auth/supabase_auth/auth_util.dart';
 
 enum _Stage { create, processing, review }
@@ -299,6 +300,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
     required String submitLabel,
     String? busyLabel,
     required Future<bool> Function(String) onSubmit,
+    required V3SpeechContext speech,
   }) async {
     if (_sheetNote != null) return;
     FocusScope.of(context).unfocus();
@@ -313,7 +315,10 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         onSubmit: onSubmit,
         onError: (m) => _say(m, error: true),
         note: note,
-        dictation: widget.testDictation);
+        dictation: widget.testDictation,
+        speechTidy: V3SpeechTidy(speech,
+            code: _codes.length == 1 ? _codes.first : null,
+            sportId: _sport.id));
     _sheetNote = null;
     final last = note.value;
     note.dispose();
@@ -327,6 +332,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         placeholder: 'e.g. 4 v 2 in a 20m square, keep the ball for 5 passes…',
         text: _desc.text,
         submitLabel: 'Done',
+        speech: V3SpeechContext.drillDescribe,
         onSubmit: (t) async {
           _desc.text = t;
           return true;
@@ -340,6 +346,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         submitLabel: 'Revise',
         busyLabel: 'Revising…',
         onSubmit: _revise,
+        speech: V3SpeechContext.drillRevise,
       );
 
   void _openDiagramFix() {
@@ -352,6 +359,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       submitLabel: 'Update',
       busyLabel: 'Redrawing…',
       onSubmit: _fixDrawing,
+      speech: V3SpeechContext.drawingFix,
     );
   }
 
@@ -1059,8 +1067,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                   style: V3.inter(15, color: V3.muted, height: 1.4)),
             ),
           _VoiceRest(
-              label:
-                  phased ? 'Fix phase ${_phase + 1} drawing' : 'Fix the drawing',
+              label: phased
+                  ? 'Fix phase ${_phase + 1} drawing'
+                  : 'Fix the drawing',
               placeholder: 'e.g. that line is a shadow, remove it…',
               onTap: _openDiagramFix),
           if (cur.undo.isNotEmpty)
