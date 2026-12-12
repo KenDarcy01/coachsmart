@@ -99,6 +99,21 @@ serve(async (req) => {
       }
     }
 
+    // A game shared with the coach's default club (game_clubs, Ken 2026-12-12) uses that
+    // club's own pictures, drawn in the club's colours; the card is branded with it already.
+    if (userRes.data?.default_club) {
+      const { data: shares } = await supabase.from("game_clubs")
+        .select("game_id,game_image,game_images")
+        .eq("club_id", userRes.data.default_club)
+        .in("game_id", gameIds);
+      for (const sh of (shares ?? []) as any[]) {
+        const g = (gamesRes.data as any[]).find((x) => String(x.game_id) === String(sh.game_id));
+        if (!g) continue;
+        if (sh.game_image) g.game_image = sh.game_image;
+        if (Array.isArray(sh.game_images) && sh.game_images.length) g.game_images = sh.game_images;
+      }
+    }
+
     // Re-sort to match the caller's requested order (DB .in() returns arbitrary order)
     const gameMap = new Map((gamesRes.data as any[]).map(g => [String(g.game_id), g]));
     const orderedGames = gameIds.map(id => gameMap.get(String(id))).filter(Boolean);
