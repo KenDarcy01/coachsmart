@@ -1,10 +1,11 @@
 {
   "about": "State for the nightly game animation run (tools/drills-kit/NIGHTLY.md). Games with game_id <= baseline_game_id are the old library, handled by the drill threads and Ken's own decisions; the nightly run only picks up newer games plus anything Ken adds to queue.",
   "baseline_game_id": 710,
-  "last_run": null,
+  "last_run": "2026-12-12T14:40:00Z",
   "queue": [],
   "done": {
-    "657": "2026-12-12 Rondo 4 v 1 (dry run, Ken put it live)"
+    "657": "2026-12-12 Rondo 4 v 1 (dry run, Ken put it live)",
+    "711": "2026-12-12 React & Compete (Clontarf, run by hand)"
   },
   "skip": {
     "702": "Clontarf Athletic Warm Up keeps its YouTube video on purpose"
