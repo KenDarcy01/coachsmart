@@ -1,5 +1,6 @@
 import { Resend } from 'https://esm.sh/resend@3.2.0';
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
@@ -26,6 +27,32 @@ serve(async (req)=>{
     // Safety check to ensure we actually have recipients
     if (recipients.length === 0) {
       throw new Error("Recipient list is empty. 'to' must be a list or comma-separated string.");
+    }
+    // Security step 2 (2026-12-12): no longer an open relay. v2 car pool calls this with
+    // the public anon key, so sign-in can't be required. Instead, unless the caller is the
+    // service role, every recipient must be a CoachSmart user and at most 25 per call.
+    const bearer = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    // Only our own server code holds the service key; nothing else is trusted.
+    const isService = !!bearer && !!serviceKey && bearer === serviceKey;
+    if (!isService) {
+      recipients = [...new Set(recipients.map((e) => String(e).toLowerCase()))];
+      if (recipients.length > 25) {
+        return new Response(JSON.stringify({ error: "Too many recipients" }), {
+          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, serviceKey);
+      const { data: known, error: qErr } = await admin.rpc("send_email_known_recipients", { p_emails: recipients });
+      if (qErr) throw qErr;
+      const ok = new Set((known ?? []).map((r: { email: string }) => r.email));
+      const unknown = recipients.filter((e) => !ok.has(e));
+      if (unknown.length) {
+        console.warn("send-email: refused unknown recipients", unknown.length);
+        return new Response(JSON.stringify({ error: "Recipients must be CoachSmart users" }), {
+          status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
     }
     const greetingName = recipient_name ? recipient_name : 'there';
     const htmlBody = `
