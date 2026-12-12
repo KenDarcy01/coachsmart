@@ -3,7 +3,9 @@
 //
 // A "game" is one row of public.games. Rows with club_id NULL are public;
 // rows with a club_id belong to that club only (webviews/games-resource-v2.html
-// loads `club_id IS NULL OR club_id = <my default club>`).
+// loads `club_id IS NULL OR club_id = <my default club>`). A club game can be
+// shared with more clubs (public.game_clubs, Ken 2026-12-12): each sharing club
+// sees it under its own name with its own picture set; see [applyShare].
 //
 // Everything here is pure Dart (no Flutter, no network) so it can be unit
 // tested and reused freely.
@@ -92,6 +94,65 @@ List<V3GamePicture> parsePictures(dynamic v) => [
           if (V3GamePicture.fromJson(e) case final p?) p
     ];
 
+/// One public.game_clubs row: a club game shared with [clubId], with that
+/// club's own picture set (empty = use the game's own).
+class V3GameShare {
+  const V3GameShare(this.gameId, this.clubId,
+      {this.image = '', this.pictures = const []});
+
+  static V3GameShare? fromJson(dynamic j) {
+    if (j is! Map) return null;
+    final g = _i(j['game_id']), c = _i(j['club_id']);
+    if (g == 0 || c == 0) return null;
+    return V3GameShare(g, c,
+        image: _s(j['game_image']).trim(),
+        pictures: parsePictures(j['game_images']));
+  }
+
+  final int gameId, clubId;
+  final String image;
+  final List<V3GamePicture> pictures;
+}
+
+/// game_clubs rows (row rules return only my clubs' rows).
+List<V3GameShare> parseShares(dynamic rows) => [
+      if (rows is List)
+        for (final r in rows)
+          if (V3GameShare.fromJson(r) case final s?) s
+    ];
+
+/// The game as I should see it when it is shared with clubs of mine.
+/// Branding follows my default club ([myClubId]), like the animation and the
+/// PDF card: its share wins; else the owning club's own pictures when I'm in
+/// that club ([myClubs] or [myClubId]); else the first share of mine. A shared
+/// game shows under that club's name ([V3Game.clubId]) and keeps its owner in
+/// [V3Game.homeClubId], which alone may edit it.
+V3Game applyShare(V3Game g, Iterable<V3GameShare> shares,
+    {int? myClubId, Set<int> myClubs = const {}}) {
+  final home = g.clubId;
+  if (home == null || g.homeClubId != null) return g;
+  final mine = [
+    for (final s in shares)
+      if (s.gameId == g.gameId) s
+  ];
+  if (mine.isEmpty) return g;
+  V3GameShare? pick;
+  for (final s in mine) {
+    if (s.clubId == myClubId) pick = s;
+  }
+  if (pick == null) {
+    if (home == myClubId || myClubs.contains(home)) return g;
+    pick = mine.first;
+  }
+  if (pick.clubId == home) return g;
+  return g.copyWith(
+    clubId: pick.clubId,
+    homeClubId: home,
+    image: pick.image.isNotEmpty ? pick.image : null,
+    pictures: pick.pictures.isNotEmpty ? pick.pictures : null,
+  );
+}
+
 /// Club ids to names from my_coach_clubs ([{club_id, club_name}]).
 Map<int, String> parseClubNames(dynamic rows) => {
       if (rows is List)
@@ -118,6 +179,7 @@ class V3Game {
     this.image = '',
     this.pictures = const [],
     this.clubId,
+    this.homeClubId,
     this.createdBy = '',
     this.sportId = 1,
   });
@@ -138,6 +200,7 @@ class V3Game {
         image: _s(j['game_image']),
         pictures: parsePictures(j['game_images']),
         clubId: _iN(j['club_id']),
+        homeClubId: _iN(j['home_club_id']),
         createdBy: _s(j['created_by']),
         sportId: _iN(j['sport_id']) ?? 1,
       );
@@ -165,8 +228,16 @@ class V3Game {
   List<V3GamePicture> get phasePictures =>
       pictures.length >= 2 ? pictures : const [];
 
-  /// Null for a public game; the owning club otherwise.
+  /// Null for a public game; otherwise the club it shows under for me: the
+  /// owning club, or the club of mine it is shared with (game_clubs).
   final int? clubId;
+
+  /// The owning club (the one that edits it) when the game reached me
+  /// through sharing with [clubId]; null otherwise.
+  final int? homeClubId;
+
+  /// The owning club: [homeClubId] for a shared game, else [clubId].
+  int? get ownerClubId => homeClubId ?? clubId;
 
   /// auth user id of the coach who added it ('' for older rows).
   final String createdBy;
@@ -190,6 +261,7 @@ class V3Game {
         'game_image': image,
         'game_images': [for (final p in pictures) p.toJson()],
         'club_id': clubId,
+        if (homeClubId != null) 'home_club_id': homeClubId,
         'created_by': createdBy,
         'sport_id': sportId,
       };
@@ -204,6 +276,9 @@ class V3Game {
     String? teachingPoints,
     String? video,
     String? image,
+    List<V3GamePicture>? pictures,
+    int? clubId,
+    int? homeClubId,
   }) =>
       V3Game(
         gameId: gameId,
@@ -219,8 +294,9 @@ class V3Game {
         pdf: pdf,
         video: video ?? this.video,
         image: image ?? this.image,
-        pictures: pictures,
-        clubId: clubId,
+        pictures: pictures ?? this.pictures,
+        clubId: clubId ?? this.clubId,
+        homeClubId: homeClubId ?? this.homeClubId,
         createdBy: createdBy,
         sportId: sportId,
       );
@@ -277,9 +353,10 @@ class V3Game {
   /// The "Make it harder" ideas, from the Variations text.
   List<String> get harderIdeas => splitIdeas(variations);
 
-  /// The club owns this game and it is my club: show Edit.
+  /// The club owns this game and it is my club: show Edit. A club the game
+  /// is only shared with doesn't edit it.
   bool canEdit(int? myClubId) =>
-      clubId != null && myClubId != null && clubId == myClubId;
+      ownerClubId != null && myClubId != null && ownerClubId == myClubId;
 
   /// The coach who added it, or a game admin, may delete it (never Skills).
   bool canDelete({required String userId, required String email}) {

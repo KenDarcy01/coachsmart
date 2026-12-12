@@ -3,7 +3,10 @@
 //   users.default_club             -> my club (club games + edit gate)
 //   clubs.club_name                -> the "club" tag on club games
 //   games (kGameColumns)           -> public games + my club's games + the
-//                                     games of every club I coach in
+//                                     games of every club I coach in + the
+//                                     games shared with those clubs
+//   game_clubs                     -> which club games are shared with my
+//                                     clubs, with each club's own pictures
 //   rpc my_coach_clubs             -> clubs where I'm a coach or admin
 //   rpc get_user_game_links        -> my favourite game ids
 //   rpc toggle_user_game_link      -> add / remove a favourite
@@ -143,10 +146,33 @@ class V3GamesApi {
         .select(kGameColumns)
         .eq('is_active', true)
         .eq('sport_id', sport.id);
+    final shares = await _shares(clubIds: ids);
+    final shared = {for (final s in shares) s.gameId}.toList()..sort();
     final rows = ids.isNotEmpty
-        ? await q.or('club_id.is.null,club_id.in.(${ids.join(',')})')
+        ? await q.or('club_id.is.null,club_id.in.(${ids.join(',')})'
+            '${shared.isEmpty ? '' : ',game_id.in.(${shared.join(',')})'}')
         : await q.isFilter('club_id', null);
-    return parseGames(rows);
+    return [
+      for (final g in parseGames(rows))
+        applyShare(g, shares, myClubId: clubId, myClubs: ids.toSet())
+    ];
+  }
+
+  /// game_clubs rows for [clubIds] (or for one [gameId]); the row rules
+  /// return only clubs I'm in. Empty on any error, so lists still load.
+  Future<List<V3GameShare>> _shares(
+      {Iterable<int> clubIds = const [], int? gameId}) async {
+    try {
+      if (gameId == null && clubIds.isEmpty) return const [];
+      var q = SupaFlow.client
+          .from('game_clubs')
+          .select('game_id,club_id,game_image,game_images');
+      if (gameId != null) q = q.eq('game_id', gameId);
+      if (clubIds.isNotEmpty) q = q.inFilter('club_id', clubIds.toList());
+      return parseShares(await q);
+    } catch (_) {
+      return const [];
+    }
   }
 
   /// One game by id, null when it doesn't exist or I can't see it.
@@ -158,7 +184,12 @@ class V3GamesApi {
           .eq('game_id', gameId)
           .eq('is_active', true)
           .maybeSingle();
-      return r == null ? null : V3Game.fromJson(r);
+      if (r == null) return null;
+      final g = V3Game.fromJson(r);
+      if (g.clubId == null) return g;
+      final shares = await _shares(gameId: gameId);
+      if (shares.isEmpty) return g;
+      return applyShare(g, shares, myClubId: await myClubId());
     } catch (_) {
       return null;
     }
