@@ -24,6 +24,7 @@ class PlanLink {
       required this.audience,
       this.expiresAt,
       this.opens = 0,
+      this.clubName = '',
       this.createdAt});
 
   factory PlanLink.fromJson(Map j) => PlanLink(
@@ -32,6 +33,7 @@ class PlanLink {
         audience: '${j['audience'] ?? 'club'}',
         expiresAt: DateTime.tryParse('${j['expires_at'] ?? ''}')?.toLocal(),
         opens: (j['opens'] as num?)?.toInt() ?? 0,
+        clubName: '${j['club_name'] ?? ''}',
         createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
       );
 
@@ -39,7 +41,24 @@ class PlanLink {
   final String url, audience;
   final DateTime? expiresAt, createdAt;
   final int opens;
+  final String clubName;
 }
+
+/// A club the coach can brand a link with ("Brand as", Ken 2026-12-13): shown
+/// only when they coach at two or more clubs in the same sport.
+class BrandClub {
+  const BrandClub(this.id, this.name, this.crest);
+  final int id;
+  final String name, crest;
+}
+
+List<BrandClub> parseBrandClubs(dynamic rows) => [
+      if (rows is List)
+        for (final c in rows)
+          if (c is Map && c['club_id'] is num)
+            BrandClub((c['club_id'] as num).toInt(), '${c['club_name'] ?? ''}',
+                '${c['crest'] ?? ''}')
+    ];
 
 const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const _months = [
@@ -67,7 +86,9 @@ String _when(DateTime d) {
 String planLinkLabel(PlanLink l, String clubName) => switch (l.audience) {
       'team' => 'My team',
       'anyone' => 'Anyone with the link',
-      _ => clubName.isEmpty ? 'Club coaches' : '$clubName coaches',
+      _ => (l.clubName.isNotEmpty ? l.clubName : clubName).isEmpty
+          ? 'Club coaches'
+          : '${l.clubName.isNotEmpty ? l.clubName : clubName} coaches',
     };
 
 /// The line under a link: how often it was opened and when it runs out.
@@ -119,6 +140,8 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
   bool _busy = false;
   String _clubName = '';
   List<PlanLink> _links = [];
+  List<BrandClub> _clubs = [];
+  int? _brand;
   final Set<int> _turningOff = {};
 
   bool get _onSession => widget.eventId != null;
@@ -130,15 +153,25 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
   }
 
   Future<void> _loadLinks() async {
-    final r = await widget
-        .call(kPlanShareFn, {'action': 'list', 'plan_id': widget.planId});
+    final r = await widget.call(kPlanShareFn, {
+      'action': 'list',
+      'plan_id': widget.planId,
+      if (widget.eventId != null) 'event_id': widget.eventId,
+    });
     if (!mounted || !r.ok) return;
     final rows = r.map['shares'];
-    setState(() => _links = [
-          if (rows is List)
-            for (final s in rows)
-              if (s is Map) PlanLink.fromJson(s)
-        ]);
+    setState(() {
+      _links = [
+        if (rows is List)
+          for (final s in rows)
+            if (s is Map) PlanLink.fromJson(s)
+      ];
+      _clubs = parseBrandClubs(r.map['clubs']);
+      final def = (r.map['club_id'] as num?)?.toInt();
+      if (_brand == null || !_clubs.any((c) => c.id == _brand)) {
+        _brand = def ?? (_clubs.isEmpty ? null : _clubs.first.id);
+      }
+    });
   }
 
   void _snack(String msg) =>
@@ -154,6 +187,7 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
         'audience': _audience,
         if (_audience == 'anyone') 'expires': _expires,
         if (widget.eventId != null) 'event_id': widget.eventId,
+        if (_clubs.length > 1 && _brand != null) 'club_id': _brand,
       });
       if (!mounted) return;
       final share = r.map['share'];
@@ -162,6 +196,7 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
           'no_club' => 'No club found on your account',
           'no_team' => 'Only plans on a session can go to the team',
           'session_over' => 'That session is over, pick 24 hours or 7 days',
+          'not_your_club' => 'You can only brand it with a club you coach at',
           _ => 'Could not make the link, please try again',
         });
         return;
@@ -260,6 +295,38 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
     );
   }
 
+  String get _brandName =>
+      _clubs.where((c) => c.id == _brand).map((c) => c.name).firstOrNull ?? '';
+
+  Widget _brandChip(BrandClub c) {
+    final on = c.id == _brand;
+    return GestureDetector(
+      key: ValueKey('plan-link-brand-${c.id}'),
+      onTap: () => setState(() => _brand = c.id),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(6, 6, 12, 6),
+        decoration: BoxDecoration(
+          color: on ? V3.greenTint : V3.card2,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: on ? V3.green : V3.line, width: 1.5),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          if (c.crest.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Image.network(c.crest,
+                  width: 26,
+                  height: 26,
+                  errorBuilder: (_, __, ___) => const SizedBox(width: 26)),
+            ),
+          Text(c.name,
+              style: V3.inter(14,
+                  weight: FontWeight.w600, color: on ? V3.text : V3.muted)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -278,8 +345,19 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
                     'Nothing to download, and you can turn it off.',
                     style: V3.inter(14, color: V3.muted, height: 1.35)),
                 const SizedBox(height: 14),
-                _option('club', 'Club coaches',
-                    'Opens only for signed-in coaches of your club. Everyone else sees the crest and nothing else.'),
+                if (_clubs.length > 1) ...[
+                  Text('Brand as',
+                      style: V3.inter(15, weight: FontWeight.w700)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final c in _clubs) _brandChip(c),
+                  ]),
+                  const SizedBox(height: 14),
+                ],
+                _option(
+                    'club',
+                    _brandName.isEmpty ? 'Club coaches' : '$_brandName coaches',
+                    'Opens only for signed-in coaches of ${_brandName.isEmpty ? 'your club' : _brandName}. Everyone else sees the crest and nothing else.'),
                 _option(
                     'team',
                     'My team',

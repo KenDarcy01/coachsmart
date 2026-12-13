@@ -1071,32 +1071,76 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
   // ------------------------------------------------------------------ PDF
 
   Future<void> _sharePdfChoice() async {
+    // "Brand as" (Ken 2026-12-13): a coach at two or more clubs in the same
+    // sport picks the club the PDF is branded with; hidden otherwise.
+    List<BrandClub> clubs = [];
+    int? brand;
+    try {
+      final r = await _callFn(kPlanShareFn, {
+        'action': 'brands',
+        if (_planId != null) 'plan_id': _planId,
+        if (_eventId != null) 'event_id': _eventId,
+        if (_plan?['brand_club_id'] != null)
+          'brand_club_id': _plan?['brand_club_id'],
+      });
+      if (r.ok) {
+        clubs = parseBrandClubs(r.map['clubs']);
+        brand = (r.map['club_id'] as num?)?.toInt();
+      }
+    } catch (_) {}
+    if (!mounted) return;
     final format = await showModalBottomSheet<String>(
       context: context,
       backgroundColor: V3.card,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
       builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Share the plan', style: V3.tight(20)),
-            const SizedBox(height: 8),
-            _pdfOption(ctx, Icons.link, 'Share as a link',
-                'Club colours and animations; you pick who can open it',
-                'link'),
-            _pdfOption(ctx, Icons.phone_iphone, 'Phone version',
-                'Easy to read on a phone; good for WhatsApp', 'mobile'),
-            _pdfOption(ctx, Icons.description_outlined, 'A4 print version',
-                'The overview page plus a card for each drill', 'a4'),
-          ]),
+        child: StatefulBuilder(
+          builder: (ctx, setSheet) => Padding(
+            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Text('Share the plan', style: V3.tight(20)),
+              const SizedBox(height: 8),
+              _pdfOption(
+                  ctx,
+                  Icons.link,
+                  'Share as a link',
+                  'Club colours and animations; you pick who can open it',
+                  'link'),
+              _pdfOption(ctx, Icons.phone_iphone, 'Phone version',
+                  'Easy to read on a phone; good for WhatsApp', 'mobile'),
+              _pdfOption(ctx, Icons.description_outlined, 'A4 print version',
+                  'The overview page plus a card for each drill', 'a4'),
+              if (clubs.length > 1)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('PDF brand',
+                            style: V3.inter(14,
+                                weight: FontWeight.w700, color: V3.muted)),
+                        const SizedBox(height: 8),
+                        Wrap(spacing: 8, runSpacing: 8, children: [
+                          for (final c in clubs)
+                            ChoiceChip(
+                              key: ValueKey('pdf-brand-${c.id}'),
+                              label: Text(c.name),
+                              selected: c.id == brand,
+                              onSelected: (_) => setSheet(() => brand = c.id),
+                            ),
+                        ]),
+                      ]),
+                ),
+            ]),
+          ),
         ),
       ),
     );
     if (format == 'link') {
       await _shareLink();
     } else if (format != null) {
-      await _exportPdf(format);
+      await _exportPdf(format, brandAs: clubs.length > 1 ? brand : null);
     }
   }
 
@@ -1132,7 +1176,7 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         onTap: () => Navigator.of(ctx).pop(v),
       );
 
-  Future<void> _exportPdf(String format) async {
+  Future<void> _exportPdf(String format, {int? brandAs}) async {
     if (_plan == null || _sharing) return;
     FocusScope.of(context).unfocus();
     setState(() => _sharing = true);
@@ -1146,6 +1190,7 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         'user_id': _uid,
         'platform': 'mobile',
         'format': format,
+        if (brandAs != null) 'brand_as': brandAs,
       });
       final pdf = '${r.map['pdf'] ?? ''}';
       if (!r.ok || pdf.isEmpty) throw Exception();

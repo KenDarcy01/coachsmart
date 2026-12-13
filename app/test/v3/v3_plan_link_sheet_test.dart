@@ -61,4 +61,37 @@ void main() {
         isTrue);
     expect(find.text('Links already out'), findsNothing);
   });
+
+  testWidgets('Brand as: picks a club and sends it with the link',
+      (tester) async {
+    final calls = <Map<String, dynamic>>[];
+    Future<SpResult> call(String fn, Map<String, dynamic> b) async {
+      calls.add(b);
+      if (b['action'] == 'list') {
+        return const SpResult(true, {
+          'shares': [],
+          'club_id': 12,
+          'clubs': [
+            {'club_id': 12, 'club_name': 'Dublin GAA', 'crest': ''},
+            {'club_id': 1, 'club_name': 'Clontarf GAA', 'crest': ''},
+          ]
+        });
+      }
+      return const SpResult(false, {});
+    }
+
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: PlanLinkSheet(planId: '5', title: 'Plan', call: call))));
+    await tester.pumpAndSettle();
+    expect(find.text('Brand as'), findsOneWidget);
+    expect(find.text('Dublin GAA coaches'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('plan-link-brand-1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Clontarf GAA coaches'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('plan-link-share')));
+    await tester.pumpAndSettle();
+    expect(
+        calls.any((c) => c['action'] == 'create' && c['club_id'] == 1), isTrue);
+  });
 }
