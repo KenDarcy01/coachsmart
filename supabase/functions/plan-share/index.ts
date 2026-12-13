@@ -125,18 +125,18 @@ const asList = (v: unknown): string[] =>
 // get reworked (new pictures, animations), so show the game's current picture
 // and animation when the drill matches an active game: by game_id, else by name,
 // preferring the link's club, then public games (Ken 2026-12-13).
-type LiveGame = { game_id: number; game_name: string; club_id: number | null; game_image: string | null; game_video: string | null };
+type LiveGame = { game_id: number; game_name: string; club_id: number | null; game_image: string | null; game_video: string | null; game_images: any };
 async function liveGames(db: SupabaseClient, pj: any, clubId: number | null): Promise<(p: any) => LiveGame | null> {
   const parts = [pj?.pre_session, pj?.warm_up, ...(Array.isArray(pj?.drills) ? pj.drills : []), pj?.cool_down, pj?.post_session].filter((x) => x && typeof x === "object");
   const names = [...new Set(parts.map((x: any) => String(x.game_name ?? "").trim()).filter(Boolean))];
   const ids = [...new Set(parts.map((x: any) => Number(x.game_id)).filter((n) => Number.isInteger(n) && n > 0))];
   const rows: LiveGame[] = [];
   if (names.length) {
-    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video").eq("is_active", true).in("game_name", names);
+    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video, game_images").eq("is_active", true).in("game_name", names);
     rows.push(...((data ?? []) as LiveGame[]));
   }
   if (ids.length) {
-    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video").eq("is_active", true).in("game_id", ids);
+    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video, game_images").eq("is_active", true).in("game_id", ids);
     rows.push(...((data ?? []) as LiveGame[]));
   }
   const rank = (g: LiveGame) => (clubId != null && Number(g.club_id) === Number(clubId) ? 0 : g.club_id == null ? 1 : 2);
@@ -153,6 +153,16 @@ async function liveGames(db: SupabaseClient, pj: any, clubId: number | null): Pr
 async function block(db: SupabaseClient, p: any, kind: string, live?: LiveGame | null): Promise<Record<string, any> | null> {
   if (!p || typeof p !== "object") return null;
   if (live) p = { ...p, game_image: live.game_image || p.game_image, game_video: live.game_video || p.game_video };
+  // A game with phase pictures (games.game_images [{url,label}]) shows each one with
+  // its "PHASE N" pill, as the game card PDF and the v3 game page do.
+  const phases: { url: string; label: string }[] = [];
+  const gi = Array.isArray(live?.game_images) ? live!.game_images : [];
+  if (gi.length >= 2) {
+    for (const x of gi) {
+      const url = await resign(db, x?.url);
+      if (url) phases.push({ url, label: String(x?.label ?? "").trim() });
+    }
+  }
   const video = String(p.game_video ?? "").trim();
   const anim = /^https:\/\/coachsmart\.app\/drills\/play\.html\?/.test(video) ? video : "";
   return {
@@ -164,6 +174,7 @@ async function block(db: SupabaseClient, p: any, kind: string, live?: LiveGame |
     points: asList(p.coaching_points),
     variations: asList(p.variation),
     image: await resign(db, p.game_image),
+    phases: phases.length >= 2 ? phases : [],
     animation: anim,
     video: anim ? "" : (/^https?:\/\//.test(video) ? video : ""),
   };

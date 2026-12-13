@@ -114,6 +114,27 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
 .err{color:#b3261e;font-size:14px;margin-top:8px;min-height:1em}
 .spin{width:34px;height:34px;border-radius:50%;border:3px solid #ddd;border-top-color:#888;animation:sp 1s linear infinite;margin:30vh auto 0}
 @keyframes sp{to{transform:rotate(360deg)}}
+.setup{border:1.5px solid var(--line);border-radius:14px;padding:2px 12px}
+.su{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.45}
+.su:last-child{border-bottom:0}
+.si{flex:none;width:32px;height:32px;border-radius:9px;background:var(--stint);display:grid;place-items:center}
+.si svg{width:18px;height:18px;stroke:var(--ptext);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.su span:last-child{padding-top:5px}
+.ppill{display:inline-block;background:var(--p);color:var(--onp);font:700 11px Montserrat,system-ui;letter-spacing:1px;border-radius:12px;padding:4px 10px;flex:none}
+.phh{display:flex;align-items:center;gap:9px;margin:14px 0 6px}
+.phh b{font:700 15px Montserrat,system-ui;color:var(--ink);line-height:1.25}
+.phs{font-size:13px;color:var(--muted);margin:-2px 0 8px}
+.phi{font-size:15px;line-height:1.45;margin-bottom:6px}
+.phw{position:relative;background:#fff;border-bottom:1px solid var(--line)}
+.phc{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.phc::-webkit-scrollbar{display:none}
+.phslide{flex:0 0 100%;scroll-snap-align:start;padding:0 0 4px}
+.phslide .phh.in{margin:10px 14px 8px}
+.phslide img{display:block;width:100%;max-height:520px;object-fit:contain}
+.phdots{display:flex;gap:6px;justify-content:center;padding:6px 0 10px}
+.phdots span{width:7px;height:7px;border-radius:50%;background:var(--line)}
+.phdots span.on{background:var(--p)}
+.phw .play{bottom:34px}
 </style>
 </head>
 <body>
@@ -258,6 +279,113 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
     return `<ul class="steps">${arr.map((x) => /^phase\s*\d+\s*[:.-]/i.test(x) ? `<li class="ph">${esc(x)}</li>` : `<li><i>${++n}</i><span>${esc(stripNum(x))}</span></li>`).join('')}</ul>`;
   };
 
+  // Set-up as an icon card, like the v3 game page (Ken picked the icon list 2026-12-11).
+  const SI = {
+    layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
+    ball: '<circle cx="12" cy="12" r="8.5"/><path d="M5 9c4 1.5 10 1.5 14 0M5 15c4-1.5 10-1.5 14 0"/>',
+    cone: '<path d="M12 4l7 15H5z"/><path d="M8.5 12.5h7"/>',
+    bib: '<path d="M8 3l-4 3 2 4 2-1v12h8V9l2 1 2-4-4-3c-.5 1.6-2 2.6-4 2.6S8.5 4.6 8 3z"/>',
+    timer: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M10 2h4"/>',
+    area: '<rect x="3" y="6" width="18" height="12" rx="1.5"/><path d="M12 6v12"/><circle cx="12" cy="12" r="2.2"/>',
+    groups: '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="9" r="2.5"/><path d="M2.5 19c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5M14 14.3c3 0 5.2 1.6 5.8 4.7"/>',
+    goal: '<path d="M6 21V4M18 21V4M6 13h12"/>',
+    flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  };
+  const setupIcon = (line) => {
+    const l = line.toLowerCase(), has = (re) => re.test(l);
+    if (has(/\bphase/)) return 'layers';
+    if (has(/\b(ball|balls|sliotar|sliotars|footballs?)\b/)) return 'ball';
+    if (has(/\b(cones?|markers?|poles?|flags?|hurdles?|ladders?)\b/)) return 'cone';
+    if (has(/\b(bibs?|defenders?|attackers?|teams?)\b/)) return 'bib';
+    if (has(/\b(stopwatch|timer|seconds?|minutes?|mins?|whistle)\b/)) return 'timer';
+    if (has(/\b(pitch|field|grid|area|box|boxes|square|half|zone|channel|metres?|meters?|yards?|m x|goal to goal|width|length)\b/)) return 'area';
+    if (has(/\b(players?|stations?|groups?|pairs?|lines?|queues?|coach|coaches|squad|v)\b/)) return 'groups';
+    if (has(/\b(goalkeeper|keeper|goals?|posts?|nets?)\b/)) return 'goal';
+    return 'flag';
+  };
+  const setupCard = (arr) => `<div class="setup">${arr.map((x) => `<div class="su"><span class="si"><svg viewBox="0 0 24 24">${SI[setupIcon(x)]}</svg></span><span>${esc(x)}</span></div>`).join('')}</div>`;
+
+  // "Phase 2: Add defenders" -> ["Phase 2", "Add defenders"]; a plain label is Phase i+1.
+  const phaseLabel = (text, i) => {
+    const m = /^phase\s*(\d+)\s*[:,\-–]?\s*(.*)$/i.exec(String(text || '').trim());
+    return m ? [`Phase ${+m[1]}`, m[2].trim()] : [`Phase ${i + 1}`, String(text || '').trim()];
+  };
+  const pill = (tag) => `<span class="ppill">${esc(tag.toUpperCase())}</span>`;
+
+  // How to play split into phases: same rules as splitPhases() in pdf-kit.ts and
+  // phaseBlocks() in the v3 app. Returns null when the text has no phases.
+  function splitPhases(text, labels) {
+    let t = String(text || '').trim();
+    if (/(^|\s)1[.)]\s/.test(t) && /\s2[.)]\s/.test(t)) t = t.replace(/\s+(?=\d{1,2}[.)]\s)/g, '\n');
+    const lines = t.split('\n').map((l) => l.trim()).filter(Boolean);
+    const PH = /^phase\s*(\d{1,2})\b\s*(.*)$/i, NUM = /^(\d{1,2})[.)]\s+(.*)$/, BUL = /^[•*\-–]\s*(.*)$/;
+    const bodyOf = (l) => ((NUM.exec(l) || [])[2] ?? (BUL.exec(l) || [])[1] ?? l).trim();
+    if (!lines.some((l) => PH.test(bodyOf(l)))) return null;
+    const numbered = lines.filter((l) => NUM.test(l)).length >= 2;
+    const cap = (s) => {
+      const w = s.split(' ');
+      for (let i = 0; i < w.length && /^[A-Z]{4,}[,:.]?$/.test(w[i]); i++) w[i] = i ? w[i].toLowerCase() : w[i][0] + w[i].slice(1).toLowerCase();
+      const r = w.join(' ');
+      return r ? r[0].toUpperCase() + r.slice(1) : r;
+    };
+    const blocks = [];
+    let cur = { tag: '', title: '', sub: '', intro: [], steps: [] };
+    const push = () => { if (cur.tag || cur.intro.length || cur.steps.length) blocks.push(cur); };
+    for (const line of lines) {
+      const num = NUM.exec(line), bul = num ? null : BUL.exec(line);
+      let body = bodyOf(line);
+      const pm = PH.exec(body);
+      if (pm) {
+        push();
+        cur = { tag: `Phase ${+pm[1]}`, title: '', sub: '', intro: [], steps: [] };
+        let rest = pm[2].trim();
+        if (!num && !bul) {
+          rest = rest.replace(/^[:,\-–.]\s*/, '');
+          const dot = rest.search(/\.\s/);
+          let head = dot >= 0 ? rest.slice(0, dot) : rest.replace(/\.$/, '');
+          const note = dot >= 0 ? rest.slice(dot + 1).trim() : '';
+          let time = '';
+          const tm = /\s*\(([^)]*)\)\s*$/.exec(head);
+          if (tm) { time = tm[1].trim(); head = head.slice(0, tm.index); }
+          cur.title = cap(head.trim());
+          cur.sub = [time, note].filter(Boolean).join(' · ');
+          continue;
+        }
+        let m;
+        if ((m = /^\(([^)]{1,60})\)\s*[:,\-–.]?\s*(.*)$/.exec(rest))) { cur.title = cap(m[1].trim()); rest = m[2]; }
+        else if ((m = /^[,\-–]\s*([^:.]{1,40}):\s*(.*)$/.exec(rest))) { cur.title = cap(m[1].trim()); rest = m[2]; }
+        else rest = rest.replace(/^[:,\-–.]\s*/, '');
+        body = rest.trim();
+        if (!body) continue;
+      }
+      if (num && numbered) cur.steps.push(cap(body));
+      else if (!num && !bul && numbered && cur.steps.length) cur.steps[cur.steps.length - 1] += ' ' + body;
+      else cur.intro.push(bul ? `• ${cap(body)}` : cap(body));
+    }
+    push();
+    if (blocks.length > 1 && !blocks[0].tag && blocks[1].tag === 'Phase 2') blocks[0].tag = 'Phase 1';
+    for (const b of blocks) {
+      if (!b.tag || b.title) continue;
+      const l = (labels || []).map((x) => /^phase\s*(\d+)\s*[:,\-–]?\s*(.*)$/i.exec(String(x || '').trim())).find((x) => x && `Phase ${+x[1]}` === b.tag);
+      if (l && l[2].trim()) b.title = cap(l[2].trim());
+    }
+    return blocks;
+  }
+  const numList = (arr) => `<ul class="steps">${arr.map((x, i) => `<li><i>${i + 1}</i><span>${esc(x)}</span></li>`).join('')}</ul>`;
+  const howToPlay = (b) => {
+    const ph = splitPhases(b.how.join('\n'), (b.phases || []).map((p) => p.label));
+    if (!ph) return steps(b.how);
+    return ph.map((p) => `${p.tag ? `<div class="phh">${pill(p.tag)}${p.title ? `<b>${esc(p.title)}</b>` : ''}</div>${p.sub ? `<div class="phs">${esc(p.sub)}</div>` : ''}` : ''}
+      ${p.intro.map((x) => `<p class="phi">${esc(x)}</p>`).join('')}${p.steps.length ? numList(p.steps) : ''}`).join('');
+  };
+  // Phase pictures: swipe through, each with its pill and title, like the app.
+  const phasePics = (b, i) => `<div class="phw"><div class="phc" id="ph${i}">${b.phases.map((p, j) => {
+      const [tag, title] = phaseLabel(p.label, j);
+      return `<div class="phslide"><div class="phh in">${pill(tag)}${title ? `<b>${esc(title)}</b>` : ''}</div><img src="${esc(p.url)}" alt="" loading="lazy"></div>`;
+    }).join('')}</div>
+    <div class="phdots">${b.phases.map((_, j) => `<span${j ? '' : ' class="on"'}></span>`).join('')}</div>
+    ${b.animation ? `<button class="play" data-a="${i}">${playIc}Watch animation</button>` : ''}</div>`;
+
   function render(r, tk) {
     document.title = r.title;
     const ev = r.event;
@@ -307,7 +435,7 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
 
     // One card per block, like the PDF drill pages
     const card = (b, i) => {
-      const pic = b.image ? `<div class="pic"><img src="${esc(b.image)}" alt="" loading="lazy">${b.animation ? `<button class="play" data-a="${i}">${playIc}Watch animation</button>` : ''}</div>`
+      const pic = b.phases && b.phases.length >= 2 ? phasePics(b, i) : b.image ? `<div class="pic"><img src="${esc(b.image)}" alt="" loading="lazy">${b.animation ? `<button class="play" data-a="${i}">${playIc}Watch animation</button>` : ''}</div>`
         : b.animation ? `<div class="cb" style="padding-bottom:0"><button class="play" style="position:static" data-a="${i}">${playIc}Watch animation</button></div>` : '';
       const harder = b.variations && b.variations.length
         ? `<div class="harder"><b>↑ Make it harder</b><ul class="dots">${b.variations.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
@@ -320,8 +448,8 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
         ${pic}
         <div class="cb">
           ${b.video ? `<a class="vid" href="${esc(b.video)}" target="_blank" rel="noopener">${playIc.replace('<svg', '<svg width="12" height="12" fill="currentColor"')} Watch the video</a>` : ''}
-          ${b.setup && b.setup.length ? `<div class="h4">Set-up</div><ul class="dots">${b.setup.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
-          ${b.how && b.how.length ? `<div class="h4">How to play</div>${steps(b.how)}` : ''}
+          ${b.setup && b.setup.length ? `<div class="h4">Set-up</div>${setupCard(b.setup)}` : ''}
+          ${b.how && b.how.length ? `<div class="h4" style="margin-top:18px">How to play</div>${howToPlay(b)}` : ''}
           ${b.points && b.points.length ? `<div class="h4">Coaching points</div><ul class="checks">${b.points.map((x) => `<li><i>${tick}</i><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
           ${harder}
         </div></div>`;
@@ -362,6 +490,10 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
     }
     app.querySelectorAll('.rr').forEach((el) => {
       el.onclick = (e) => { e.preventDefault(); const t = $(el.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth' }); };
+    });
+    app.querySelectorAll('.phc').forEach((el) => {
+      const dots = el.parentNode.querySelectorAll('.phdots span');
+      el.addEventListener('scroll', () => { const k = Math.round(el.scrollLeft / el.clientWidth); dots.forEach((d, j) => d.classList.toggle('on', j === k)); }, { passive: true });
     });
     app.querySelectorAll('.play').forEach((el) => {
       el.onclick = (e) => {
