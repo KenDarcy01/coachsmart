@@ -356,13 +356,13 @@ void main() {
       expect(box.controller!.text, 'a five minute huddle at the end');
     });
 
-    testWidgets('PDF tray: pick phone or A4, one Share button', (t) async {
+    testWidgets('PDF tray: pick phone or A4, then one Share button', (t) async {
       final b = await pump(t, getReply(plan: samplePlan()));
       await t.tap(find.byKey(const ValueKey('share-pdf')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('pdf-link')), findsOneWidget);
-      expect(find.byKey(const ValueKey('pdf-share')), findsOneWidget);
-      expect(b.calls.last['format'], 'mobile');
+      expect(find.text('Phone version'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pdf-share')), findsNothing);
       await t.tap(find.byKey(const ValueKey('pdf-a4')));
       await t.pumpAndSettle();
       expect(b.fns.last, kSpPdfFn);
@@ -370,6 +370,7 @@ void main() {
       expect(b.calls.last['plan_id'], 'p1');
       expect(find.text('The PDF could not be made.'), findsOneWidget);
       expect(find.text('Try again'), findsOneWidget);
+      expect(find.byKey(const ValueKey('pdf-share')), findsOneWidget);
     });
 
     testWidgets('attaches a saved plan from the picker', (t) async {
