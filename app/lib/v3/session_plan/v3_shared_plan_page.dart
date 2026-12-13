@@ -13,7 +13,7 @@ import '../web/v3_web_page.dart';
 String sharedPlanUrl(String k, String jwt) {
   final key = Uri.encodeQueryComponent(k.trim());
   final tk = jwt.isEmpty ? '' : '#tk=${Uri.encodeComponent(jwt)}';
-  return 'https://coachsmart.app/s/0?k=$key$tk';
+  return 'https://coachsmart.app/s/0/?k=$key$tk';
 }
 
 class V3SharedPlanPage extends StatelessWidget {
