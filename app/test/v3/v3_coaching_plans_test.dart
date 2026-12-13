@@ -523,12 +523,9 @@ void main() {
       expect(find.text('U12 Tuesday training'), findsOneWidget);
       expect(find.text('Tue 17 Nov · 19:00 · U12 Boys'), findsOneWidget);
       expect(find.text('75 min'), findsOneWidget); // the event's own length
-      expect(find.text('14'), findsOneWidget);
+      // No Players row (Ken 2026-12-13): the event's replies count them.
+      expect(find.byKey(const ValueKey('players-minus')), findsNothing);
       expect(find.text('Write the plan for me'), findsOneWidget);
-      // The coach knows better: 12 players.
-      await t.tap(find.byKey(const ValueKey('players-minus')));
-      await t.tap(find.byKey(const ValueKey('players-minus')));
-      await t.pump();
       await t.tap(find.byKey(const ValueKey('keep-simple')));
       await t.pumpAndSettle();
       final body = api.last('attach_plan')!;
@@ -537,10 +534,8 @@ void main() {
           (body['plan_json'] as Map)['session_title'], 'U12 Tuesday training');
       expect(spDrills(body['plan_json'] as Map).length, 2);
       expect(api.count('save_plan'), 0);
-      // The server's count (14) gives way to the coach's 12.
-      final up = api.last('update_plan')!;
-      expect(up['plan_id'], 'att1');
-      expect((up['plan_json'] as Map)['player_count'], 12);
+      // The server's own count stands: nothing typed over it.
+      expect(api.count('update_plan'), 0);
       expect(find.text('Session plan'), findsOneWidget);
       expect(find.text('📍 Pitch 2'), findsOneWidget);
       expect(find.byKey(const ValueKey('voice-rest')), findsOneWidget);
@@ -572,7 +567,6 @@ void main() {
               gamesApi: games,
               dictation: FakeDictation())));
       await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('players-plus')));
       await t.enterText(find.byKey(const ValueKey('notes')), 'Lots of touches');
       await t.tap(find.byKey(const ValueKey('rotate')));
       await t.pump();
@@ -586,7 +580,7 @@ void main() {
       expect(g['game_ids'], [2, 1]);
       expect(g['use_game_ids'], isTrue);
       expect(g['duration_mins'], 60);
-      expect(g['player_count'], 15);
+      expect(g['player_count'], isNull);
       expect(g['session_notes'], 'Lots of touches');
       expect(g['rotate_stations'], isFalse);
       expect(g['event_id'], isNull);

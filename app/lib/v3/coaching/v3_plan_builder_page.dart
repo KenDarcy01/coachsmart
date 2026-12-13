@@ -488,25 +488,8 @@ class _V3PlanBuilderPageState extends State<V3PlanBuilderPage> {
                     _length = stepLength(_length, 1);
                   })),
       const SizedBox(height: 18),
-      const SpLabel('Players'),
-      _stepper('players', eventId != null ? 'Attending' : 'Roughly how many',
-          _players == null ? '—' : '$_players',
-          sub: eventId != null && !_playersTouched && _players != null
-              ? 'Counted from the replies so far'
-              : null,
-          onMinus: busy || _players == null
-              ? null
-              : () => setState(() {
-                    _playersTouched = true;
-                    _players = stepPlayers(_players, -1);
-                  }),
-          onPlus: busy || (_players ?? 0) >= 60
-              ? null
-              : () => setState(() {
-                    _playersTouched = true;
-                    _players = stepPlayers(_players, 1);
-                  })),
-      const SizedBox(height: 18),
+      // No Players row (Ken 2026-12-13): numbers come from the event's
+      // replies once the plan is on one, never typed in here.
       const SpLabel('Anything to focus on? (optional)'),
       Stack(children: [
         TextField(
