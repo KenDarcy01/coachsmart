@@ -234,18 +234,17 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     type Chip = { icon: IconName; value: string; label: string; wide?: boolean };
     const list: Chip[] = [];
     if (totalMins) list.push({ icon: "clock", value: String(totalMins), label: "Minutes" });
-    if (plan.player_count) list.push({ icon: "players", value: String(plan.player_count), label: "Players" });
-    if (plan.coach_count) list.push({ icon: "whistle", value: String(plan.coach_count), label: "Coaches" });
+    // No player or coach counts on plans (Ken 2026-12-13).
     const wx = splitWeather(plan.weather?.summary);
     if (wx) list.push({ icon: "sun", value: T(wx[0]), label: T(wx[1]), wide: true });
     if (!list.length) return 0;
     const H = 42, G = mobile ? 7 : 8;
-    const rows: Chip[][] = mobile
+    const rows: Chip[][] = mobile && list.length > 2
       ? [list.filter(x => !x.wide), list.filter(x => x.wide)].filter(r => r.length)
       : [list];
     let y = top;
     for (const row of rows) {
-      const weights = row.map(x => (x.wide && !mobile ? 1.6 : 1));
+      const weights = row.map(x => (x.wide && (!mobile || row.length > 1) ? (mobile ? 2.2 : 1.6) : 1));
       const per = (CW - G * (row.length - 1)) / weights.reduce((a, b) => a + b, 0);
       let x = M;
       row.forEach((ch, i) => {

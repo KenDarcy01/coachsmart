@@ -326,8 +326,6 @@ serve(async (req) => {
         objective: String(pj.session_objective ?? "").trim(),
         station_setup: asList(pj.station_setup),
         total_mins: total,
-        players: Number(pj.player_count) || null,
-        coaches: Number(pj.coach_count) || null,
         weather: String(pj.weather?.summary ?? "").trim(),
         stations: String(pj.station_setup ?? "").trim() !== "",
         event: ev ? { title: ev.title, date_time: ev.date_time, location: ev.location, team_name: ev.team_name } : null,

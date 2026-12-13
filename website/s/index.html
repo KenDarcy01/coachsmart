@@ -422,8 +422,7 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
     // Stat tiles
     const tiles = [];
     if (total) tiles.push(['clock', total, 'Minutes']);
-    if (r.players) tiles.push(['players', r.players, 'Players']);
-    if (r.coaches) tiles.push(['whistle', r.coaches, 'Coaches']);
+    // No player or coach counts on plans (Ken 2026-12-13).
     let wx = '';
     if (r.weather) {
       const m = /^(.*?)[,·-]\s*(.*)$/.exec(r.weather);
