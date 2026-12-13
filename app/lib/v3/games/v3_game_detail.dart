@@ -13,7 +13,6 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../v3_theme.dart';
-import 'v3_drill_video.dart';
 import 'v3_game_card.dart';
 import 'v3_game_edit_page.dart';
 import 'v3_game_models.dart';
@@ -699,13 +698,10 @@ class _AnimationTile extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 10),
-      Wrap(spacing: 10, runSpacing: 10, children: [
-        _MediaButton(
-            icon: Icons.play_circle_outline,
-            label: 'Play the animation',
-            onTap: open),
-        _DownloadVideoButton(game: game),
-      ]),
+      _MediaButton(
+          icon: Icons.play_circle_outline,
+          label: 'Play the animation',
+          onTap: open),
     ]);
   }
 }
@@ -813,35 +809,6 @@ class _MediaButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// "Download video": the drill as an MP4 in the coach's club colours
-/// (made in advance), straight to the share tray. See v3_drill_video.dart.
-class _DownloadVideoButton extends StatefulWidget {
-  const _DownloadVideoButton({required this.game, this.wide = false});
-  final V3Game game;
-  final bool wide;
-
-  @override
-  State<_DownloadVideoButton> createState() => _DownloadVideoButtonState();
-}
-
-class _DownloadVideoButtonState extends State<_DownloadVideoButton> {
-  bool _busy = false;
-
-  Future<void> _go() async {
-    setState(() => _busy = true);
-    await downloadDrillVideo(context, widget.game);
-    if (mounted) setState(() => _busy = false);
-  }
-
-  @override
-  Widget build(BuildContext context) => _MediaButton(
-      icon: Icons.download_rounded,
-      label: 'Download video',
-      busy: _busy,
-      wide: widget.wide,
-      onTap: _go);
 }
 
 /// The full game page.
@@ -1356,10 +1323,7 @@ class _GameActions extends StatelessWidget {
         SizedBox(
             width: double.infinity,
             child: _WatchButton(onTap: watch, label: 'Watch animation')),
-        const SizedBox(height: 10),
-        SizedBox(
-            width: double.infinity,
-            child: _DownloadVideoButton(game: game, wide: true)),
+
         const SizedBox(height: 10),
       ],
       _PdfPreviewCard(game: game, busy: pdfBusy, onTap: onPdf),

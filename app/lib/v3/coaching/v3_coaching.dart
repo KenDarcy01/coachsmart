@@ -11,12 +11,16 @@ import 'v3_plans_view.dart';
 
 /// The Coaching tab: Games and Plans. [initialTab] 1 opens on Plans.
 class V3Coaching extends StatelessWidget {
-  const V3Coaching({super.key, this.initialTab = 0});
+  const V3Coaching({super.key, this.initialTab = 0, this.bottomBar});
   final int initialTab;
+
+  /// The app's bottom menu when opened from it (see [V3CoachingPage]).
+  final Widget? bottomBar;
 
   @override
   Widget build(BuildContext context) => V3CoachingPage(
         initialTab: initialTab,
+        bottomBar: bottomBar,
         onOpenPlan: openPlanBuilder,
         plansBuilder: (_) => const V3PlansView(onNewPlan: openPlanBuilder),
       );

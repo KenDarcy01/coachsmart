@@ -27,6 +27,7 @@ class V3CoachingPage extends StatefulWidget {
     this.pickMode = false,
     this.draft,
     this.testData,
+    this.bottomBar,
   });
 
   /// 0 = Pathway (Games), 1 = Plans.
@@ -47,6 +48,10 @@ class V3CoachingPage extends StatefulWidget {
   /// Offline data for widget tests (see [V3CoachingGames.testData]).
   @visibleForTesting
   final Map<String, dynamic>? testData;
+
+  /// The app's bottom menu, kept on the Coaching tab (Ken, 2026-12-13);
+  /// never shown in [pickMode].
+  final Widget? bottomBar;
 
   @override
   State<V3CoachingPage> createState() => _V3CoachingPageState();
@@ -144,6 +149,7 @@ class _V3CoachingPageState extends State<V3CoachingPage> {
               else
                 const _PlansSoon(),
             ]),
+      bottomNavigationBar: widget.pickMode ? null : widget.bottomBar,
     );
   }
 }
