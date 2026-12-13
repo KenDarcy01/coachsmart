@@ -3,6 +3,7 @@
 // followed by one card per block. "a4" packs cards onto A4 pages; "mobile" puts one card
 // on each page and sizes every page to its content so phones scroll without blank space.
 import type { Fonts, Theme, RGB, PDFImage, ClubData, IconName } from "../_shared/pdf-kit.ts";
+import { rgb } from "npm:pdf-lib@1.17.1";
 import {
   PDFDocument, Canvas,
   makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine, wrapRuns, drawRuns, textW,
@@ -48,6 +49,18 @@ export interface PlanJson {
   drills: DrillData[];
   cool_down: WarmupCooldown;
   post_session?: OptionalBlock | null;
+  /** A match with a team selection (plan-import): drawn as a line-up page at the end. */
+  lineup?: Lineup | null;
+}
+/** Two sides on a pitch. Names stay in the coach's own plan; shared links leave it
+ *  out for juvenile teams (plan-share). */
+export interface Lineup {
+  title?: string;
+  team_id?: number | null;
+  teams: { name?: string; colour?: string; aim?: string; gk?: string; players?: string[] }[];
+  /** Pair player i of side 1 with player i of side 2 (markers), as the sheet lists them. */
+  pairs?: boolean;
+  notes?: string[] | string;
 }
 export interface EventData {
   event_title: string | null;
@@ -914,6 +927,114 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     return y;
   }
 
+
+  // ── Line-up page (plan_json.lineup): title, each side's aim, the pitch with the
+  // goalkeepers at each end and the outfield names (pairs of markers side by side
+  // in rows when the sheet pairs them), then the notes. ──
+  const hexRgb = (h: any): RGB | null => {
+    const v = String(h ?? "").trim().replace("#", "");
+    return /^[0-9a-f]{6}$/i.test(v) ? rgb(parseInt(v.slice(0, 2), 16) / 255, parseInt(v.slice(2, 4), 16) / 255, parseInt(v.slice(4, 6), 16) / 255) : null;
+  };
+  const LU = plan.lineup && Array.isArray(plan.lineup.teams) && plan.lineup.teams.length >= 1 ? plan.lineup : null;
+  const sides = (LU?.teams ?? []).slice(0, 2).map((t, i) => ({
+    name: T(t.name || (i ? "Side B" : "Side A")),
+    colour: hexRgb(t.colour) ?? (i ? rgb(0.84, 0.16, 0.16) : rgb(0.08, 0.09, 0.11)),
+    aim: T(t.aim || ""),
+    gk: T(t.gk || ""),
+    players: (Array.isArray(t.players) ? t.players : []).map((x: any) => T(String(x))).filter(Boolean),
+  }));
+  const luNotes = (Array.isArray(LU?.notes) ? LU!.notes as string[] : toPoints(String(LU?.notes ?? ""))).map(x => T(String(x))).filter(Boolean);
+
+  function lineupPage(c: Canvas, top: number, fillTo: number | null): number {
+    const s = mobile ? { h1: 18, sub: 9.5, aim: 9.5, name: 10, note: 9.5 } : { h1: 22, sub: 10.5, aim: 10.5, name: 11, note: 10.5 };
+    let y = top;
+    const crestW = crest ? (mobile ? 34 : 42) : 0;
+    const cx = crest ? drawCrest(c, crest, M, y, crestW, crestW) : 0;
+    const tx = M + (cx ? cx + 10 : 0), tw = PW - M - tx;
+    const [h1, hs] = fitLine(T(LU?.title || "Match"), f.head, s.h1, 13, tw);
+    c.text(h1, tx, y + 2, hs, f.head, th.pText);
+    const sub = [teamLine, start?.date].filter(Boolean).join(" · ");
+    c.text(fitLine(sub, f.reg, s.sub, 8, tw)[0], tx, y + 2 + hs + 5, s.sub, f.reg, fixed.muted);
+    y += Math.max(crestW, hs + 5 + s.sub + 4) + 12;
+    for (const sd of sides) {
+      if (!sd.aim) continue;
+      const lines = wrap(`${sd.name}: ${sd.aim}`, f.reg, s.aim, CW - 18);
+      c.circle(M + 5, y + s.aim * 0.55, 5, sd.colour);
+      lines.forEach((l, k) => c.text(l, M + 16, y + k * (s.aim + 4), s.aim, f.reg, fixed.ink));
+      y += lines.length * (s.aim + 4) + 5;
+    }
+    y += 6;
+
+    // Rows of outfield names, three to a row.
+    const [A, B] = [sides[0]?.players ?? [], sides[1]?.players ?? []];
+    const cols = 3;
+    type Cell = { name: string; colour: RGB };
+    // Rows in groups: a pair of markers (one row per side) stays close together.
+    const groups: Cell[][][] = [];
+    if (LU?.pairs !== false && sides.length === 2) {
+      for (let i = 0; i < Math.max(A.length, B.length); i += cols) {
+        groups.push([A.slice(i, i + cols).map(name => ({ name, colour: sides[0].colour })),
+          B.slice(i, i + cols).map(name => ({ name, colour: sides[1].colour }))].filter(r => r.length));
+      }
+    } else {
+      for (const sd of sides) {
+        for (let i = 0; i < sd.players.length; i += cols) groups.push([sd.players.slice(i, i + cols).map(name => ({ name, colour: sd.colour }))]);
+      }
+    }
+    const PILL = mobile ? 22 : 24, IN = 5, GG = mobile ? 18 : 22;
+    const gkH = 44, pad = 16;
+    const hasGk = sides.some(sd => sd.gk);
+    const groupH = (g: Cell[][]) => g.length * PILL + (g.length - 1) * IN;
+    const groupsH = groups.reduce((a, g) => a + groupH(g), 0);
+    const natural = pad * 2 + (hasGk ? gkH * 2 + 14 : 0) + groupsH + Math.max(0, groups.length - 1) * GG;
+    const notesH = luNotes.reduce((a, n) => a + wrap(n, f.reg, s.note, CW).length * (s.note + 4) + 3, 0);
+    const pitchH = fillTo ? Math.max(natural, fillTo - y - (notesH ? notesH + 14 : 0)) : natural;
+    const green = rgb(0.18, 0.49, 0.2), lineC = rgb(1, 1, 1);
+    c.rrect(M, y, CW, pitchH, 10, green);
+    // markings: outline, halfway, small boxes at each end
+    const ix = M + 8, iw = CW - 16, it = y + 8, ih = pitchH - 16;
+    c.rrect(ix, it, iw, ih, 3, null, lineC, 1.2);
+    const bw = iw * 0.34;
+    c.rrect(M + CW / 2 - bw / 2, it, bw, 30, 0, null, lineC, 1);
+    c.rrect(M + CW / 2 - bw / 2, it + ih - 30, bw, 30, 0, null, lineC, 1);
+
+    const pill = (cell: Cell, cxm: number, ctop: number, maxW: number) => {
+      const [nm, ns] = fitLine(cell.name, f.bold, s.name, 7.5, maxW - 30);
+      const w = Math.min(maxW, textW(nm, f.bold, ns) + 34);
+      const x = cxm - w / 2;
+      c.rrect(x, ctop, w, PILL, PILL / 2, fixed.white, cell.colour, 1.6);
+      c.circle(x + PILL / 2, ctop + PILL / 2, PILL / 2 - 5, cell.colour);
+      c.text(nm, x + PILL - 1, ctop + (PILL - ns) / 2 + 1, ns, f.bold, fixed.ink);
+    };
+    const gkLine = (sd: typeof sides[number], ctop: number) => {
+      if (sd?.gk) pill({ name: `${sd.gk} (GK)`, colour: sd.colour }, M + CW / 2, ctop, CW * 0.6);
+    };
+    if (hasGk) gkLine(sides[0], y + 8 + (30 - PILL) / 2 + 3);
+    if (hasGk && sides[1]) gkLine(sides[1], y + pitchH - 8 - 30 + (30 - PILL) / 2 - 3);
+    const bandTop = y + pad + (hasGk ? gkH + 7 : 0);
+    const bandH = pitchH - 2 * pad - (hasGk ? 2 * gkH + 14 : 0);
+    const gap = groups.length > 1 ? Math.min((bandH - groupsH) / (groups.length - 1), PILL * 3) : 0;
+    const block = groupsH + gap * Math.max(0, groups.length - 1);
+    let ry = bandTop + (bandH - block) / 2;
+    const colW = (iw - 12) / cols;
+    for (const g of groups) {
+      for (const row of g) {
+        row.forEach((cell, k) => {
+          const cxm = row.length === cols ? ix + 6 + colW * (k + 0.5) : M + CW / 2 + (k - (row.length - 1) / 2) * colW;
+          pill(cell, cxm, ry, colW - 6);
+        });
+        ry += PILL + IN;
+      }
+      ry += gap - IN;
+    }
+    y += pitchH + 12;
+    for (const n of luNotes) {
+      for (const l of wrap(n, f.reg, s.note, CW)) { c.text(l, M, y, s.note, f.reg, fixed.ink); y += s.note + 4; }
+      y += 3;
+    }
+    return y;
+  }
+
   // ── Compose ──
   if (!mobile) {
     // Page 1: overview
@@ -971,6 +1092,11 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
       drawA4Card(c, b, M, y, CW, L);
       y += L.h + 12;
     }
+    if (LU && sides.length) {
+      c = newPage();
+      const top = drawContBand(c, th, f, T(contLeft), contRight, M) + 16;
+      lineupPage(c, top, PH - FOOT - 8);
+    }
   } else {
     // Page 1: overview, sized to content
     fitted(c => {
@@ -996,6 +1122,9 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
         const y = drawContBand(c, th, f, T(contLeft), contRight, M) + 14;
         return y + drawPhoneCard(c, b, M, y, CW) + 8;
       });
+    }
+    if (LU && sides.length) {
+      fitted(c => lineupPage(c, drawContBand(c, th, f, T(contLeft), contRight, M) + 14, null) + 6);
     }
   }
 

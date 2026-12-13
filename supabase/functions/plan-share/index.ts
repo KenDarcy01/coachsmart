@@ -231,6 +231,34 @@ async function eventInfo(db: SupabaseClient, eventId: number | null) {
   };
 }
 
+// A match line-up (plan_json.lineup, from plan-import) names players. Shared links show it
+// only for adult teams (teams.team_juvenile = false, the live score names rule); under-18
+// or unset teams never get the names (Ken 2026-12-13). The coach's own PDF keeps it.
+async function lineupFor(db: SupabaseClient, pj: any, teamId: number | null) {
+  const lu = pj?.lineup;
+  if (!lu || !Array.isArray(lu.teams) || !lu.teams.length) return { lineup: null, hidden: false };
+  const tid = Number(lu.team_id) || teamId || null;
+  let adult = false;
+  if (tid) {
+    const { data: t } = await db.from("teams").select("team_juvenile").eq("team_id", tid).maybeSingle();
+    adult = t?.team_juvenile === false;
+  }
+  if (!adult) return { lineup: null, hidden: true };
+  const str = (v: any) => String(v ?? "").trim();
+  return {
+    hidden: false,
+    lineup: {
+      title: str(lu.title) || "Match",
+      pairs: lu.pairs !== false,
+      teams: lu.teams.slice(0, 2).map((t: any) => ({
+        name: str(t.name), colour: /^#?[0-9a-f]{6}$/i.test(str(t.colour)) ? "#" + str(t.colour).replace("#", "") : "",
+        aim: str(t.aim), gk: str(t.gk), players: (Array.isArray(t.players) ? t.players : []).map(str).filter(Boolean),
+      })),
+      notes: asList(lu.notes),
+    },
+  };
+}
+
 const linkOf = (s: any) => `${SITE}/s/${s.club_id ?? 0}/?k=${s.token}`;
 const shareOut = (s: any) => ({
   share_id: s.share_id, url: linkOf(s), audience: s.audience, club_id: s.club_id, expires_at: s.expires_at,
@@ -305,6 +333,7 @@ serve(async (req) => {
         event: ev ? { title: ev.title, date_time: ev.date_time, location: ev.location, team_name: ev.team_name } : null,
         session_image: await resign(db, pj.session_image),
         blocks,
+        lineup: (await lineupFor(db, pj, ev?.team_id ?? null)).lineup,
       });
     }
 
@@ -375,6 +404,9 @@ serve(async (req) => {
 
     if (action === "list") {
       const planId = Number(body.plan_id);
+      const { data: luRow } = await db.from("session_plans").select("lineup:plan_json->lineup, event_id").eq("plan_id", planId).maybeSingle();
+      const luEv = await eventInfo(db, Number(body.event_id) || luRow?.event_id || null);
+      const lineupHidden = luRow ? (await lineupFor(db, { lineup: (luRow as any).lineup }, luEv?.team_id ?? null)).hidden : false;
       const { data } = await db.from("session_plan_shares").select("*")
         .eq("plan_id", planId).eq("created_by", uid).is("revoked_at", null)
         .order("share_id", { ascending: false });
@@ -386,7 +418,7 @@ serve(async (req) => {
       const ids = [...new Set(live.map((x: any) => x.club_id).filter(Boolean))];
       const { data: names } = ids.length ? await db.from("clubs").select("club_id, club_name").in("club_id", ids) : { data: [] as any[] };
       const nameOf = (id: any) => String((names ?? []).find((c: any) => Number(c.club_id) === Number(id))?.club_name ?? "").trim();
-      return json({ shares: live.map((x: any) => ({ ...shareOut(x), club_name: nameOf(x.club_id) })), club_id: defClub, clubs: clubs.length > 1 ? clubs : [] });
+      return json({ shares: live.map((x: any) => ({ ...shareOut(x), club_name: nameOf(x.club_id) })), club_id: defClub, clubs: clubs.length > 1 ? clubs : [], lineup_hidden: lineupHidden });
     }
 
     if (action === "revoke") {

@@ -48,7 +48,7 @@ Reuse when it really is the same drill (same set-up and aim). Otherwise make a n
 plan**: more drills than that become text-only blocks with a flag.
 
 Warm-up, cool-down, chat, water breaks, a match/scrimmage with team selection: plan blocks only, never games.
-**Never put player names in a game** (a line-up stays in the plan text only, and children's names never at all).
+**Never put player names in a game, in drill text, in runs.md or in git.** A team selection goes ONLY in `plan_json.lineup` (see below).
 
 ## 4. New games (as in NIGHTLY.md, steps 2 to 6)
 1. Create it hidden under the team's club, created by the coach:
@@ -84,6 +84,22 @@ the upload has no event. A reused multi-phase game: copy the game's CURRENT text
 `game_images` ([{url,label}] from games.game_images) so the PDF shows every phase picture.
 Use the coach's words, tidied; hurling/camogie never says "kick".
 Leave out `player_count` and `coach_count` (Ken 2026-12-13: they only show once the plan is on an event).
+
+**Match with a team selection (Ken 2026-12-13).** When the doc or a photo picks sides for a match, add
+`plan_json.lineup` and the PDF draws a line-up page at the end (names on a pitch, A4 and phone):
+```
+"lineup": {"title": "Match: Black v Red", "team_id": <plan_imports.team_id>, "pairs": true,
+  "teams": [{"name": "Black", "colour": "#14181b", "aim": "work it out and get through a gate", "gk": "<name>",
+             "players": ["<name>", ...]},
+            {"name": "Red", "colour": "#d62828", "aim": "score in <gk>'s goal", "gk": "<name>", "players": [...]}],
+  "notes": ["5 sliotars each goalkeeper. Pairs mark each other.", "Rotate in: <name>."]}
+```
+- Copy names exactly as written (first name + initial as on the sheet); a name you can't read: best guess + "?".
+- `pairs: true` when the sheet lists markers side by side (player i of side 1 marks player i of side 2), in
+  the sheet's order; else `false`. Colours: the bib/side colours the coach names, else black and red.
+- The match stays a drill block too (rules, minutes, no names): description ends "Line-up on the last page."
+- Shared plan links leave the line-up out unless the team is 18+ (`teams.team_juvenile = false`); the coach
+  sees why in the Share as a link sheet. Names never go anywhere else (games, drill text, runs.md, git).
 No redo: the v3 check screen no longer offers "send it back" (Ken 2026-12-13); coaches change a saved plan with the
 usual session plan edit. Old redo rows (`fix_note`) can still come through the claim.
 

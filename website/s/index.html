@@ -63,6 +63,13 @@ h1,h2,h3,.mont{font-family:Montserrat,system-ui,sans-serif}
 .rr b{display:block;font:700 15px Montserrat,system-ui;color:var(--ink)}
 .rr small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
 .rr .mn{font-weight:700;font-size:14px;color:var(--ink);flex:none}
+.lu{background:#2e7d32;border-radius:14px;padding:12px;margin:8px 0 12px}
+.lu .in{border:1.5px solid rgba(255,255,255,.85);border-radius:4px;padding:10px 6px}
+.lu .gk{display:flex;justify-content:center;margin:2px 0 12px}.lu .gk.b{margin:12px 0 2px}
+.lu .row{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 6px;margin-bottom:4px}.lu .grp{margin-bottom:14px}
+.lu .p{display:flex;align-items:center;gap:6px;justify-self:center;background:#fff;border:2px solid;border-radius:99px;padding:3px 10px 3px 4px;font:700 13px Inter,system-ui;color:#14181b;max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.lu .p i{flex:none;width:14px;height:14px;border-radius:50%}
+.luaim{display:flex;gap:8px;align-items:flex-start;margin:4px 0;font-size:15px}.luaim i{flex:none;width:11px;height:11px;border-radius:50%;margin-top:5px}
 .card{border:1.5px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:18px;scroll-margin-top:12px}
 .ch{padding:14px 16px;display:flex;gap:12px;align-items:center;position:relative}
 .ch .lab{font:700 11px Montserrat,system-ui;letter-spacing:1.6px;text-transform:uppercase;opacity:.92}
@@ -455,6 +462,28 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
         </div></div>`;
     };
 
+    // Match line-up (only sent for adult teams; under-18 names never leave the coach's plan).
+    const lineupHtml = (() => {
+      const lu = r.lineup;
+      if (!lu || !lu.teams || !lu.teams.length) return '';
+      const cols = lu.teams.map((t, i) => t.colour || (i ? '#d62828' : '#14181b'));
+      const pill = (n, c) => `<span class="p" style="border-color:${c}"><i style="background:${c}"></i>${esc(n)}</span>`;
+      const A = lu.teams[0].players || [], B = (lu.teams[1] || {}).players || [];
+      let rows = '';
+      if (lu.pairs !== false && lu.teams.length === 2) {
+        for (let i = 0; i < Math.max(A.length, B.length); i += 3) {
+          rows += `<div class="grp"><div class="row">${A.slice(i, i + 3).map((n) => pill(n, cols[0])).join('')}</div><div class="row">${B.slice(i, i + 3).map((n) => pill(n, cols[1])).join('')}</div></div>`;
+        }
+      } else {
+        lu.teams.forEach((t, k) => { for (let i = 0; i < (t.players || []).length; i += 3) rows += `<div class="grp"><div class="row">${t.players.slice(i, i + 3).map((n) => pill(n, cols[k])).join('')}</div></div>`; });
+      }
+      const gk = (t, k, b) => t && t.gk ? `<div class="gk${b ? ' b' : ''}">${pill(t.gk + ' (GK)', cols[k])}</div>` : '';
+      return `<div class="sec">${esc(lu.title || 'Match')}</div>
+        ${lu.teams.filter((t) => t.aim).map((t) => `<div class="luaim"><i style="background:${cols[lu.teams.indexOf(t)]}"></i><span><b>${esc(t.name)}:</b> ${esc(t.aim)}</span></div>`).join('')}
+        <div class="lu"><div class="in">${gk(lu.teams[0], 0)}${rows}${gk(lu.teams[1], 1, true)}</div></div>
+        ${(lu.notes || []).map((n) => `<p style="margin:4px 0">${esc(n)}</p>`).join('')}`;
+    })();
+
     const who = r.audience === 'anyone'
       ? `🔗 Shared by ${esc(r.shared_by || 'the coach')}${r.expires_at ? ' · link works until ' + esc(fmtEnd(r.expires_at)) : ''}`
       : r.audience === 'team' ? `🔒 ${esc(team || 'Team')} only · shared by ${esc(r.shared_by || 'the coach')}`
@@ -478,6 +507,7 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
         ${glance}
         ${run}
         ${blocks.map(card).join('')}
+        ${lineupHtml}
       </div>
       <div class="foot"><span><b>${esc(clubName())}</b>${team ? ' · ' + esc(team) : ''}</span><em>COACH<span>SMART</span></em></div>`;
 
