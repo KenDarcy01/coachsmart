@@ -172,12 +172,9 @@ class _V3PlansViewState extends State<V3PlansView> {
   Future<void> _open(PlanItem p) async {
     final api = widget.api;
     if (_picking) {
-      final use = await Navigator.of(context).push<bool>(MaterialPageRoute(
-          builder: (_) => SpPlanPreviewPage(
-              call: api.call,
-              userId: api.userId,
-              summary: SpPlanSummary(planId: p.planId, title: p.title))));
-      if (use == true && mounted) widget.onPick!(p.planId);
+      // Picking attaches straight away and opens the plan to edit for the
+      // event: no preview and confirm step (Ken 2026-12-13).
+      widget.onPick!(p.planId);
       return;
     }
     await Navigator.of(context).push(MaterialPageRoute(

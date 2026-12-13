@@ -892,12 +892,13 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Use a saved plan'), findsOneWidget);
       expect(find.text('ON EVENTS'), findsNothing);
+      // Picking attaches at once and opens it to edit (no preview step).
       await t.tap(find.text('Wet night indoors'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Use This Plan'));
-      await t.pumpAndSettle();
+      expect(find.text('Use This Plan'), findsNothing);
       expect(api.last('attach_plan')!['plan_id'], 'lib1');
       expect(find.text('Change plan'), findsOneWidget);
+      expect(find.text('Confirm plan'), findsOneWidget);
     });
 
     testWidgets('an event with a plan opens it; Change plan shows the choices',

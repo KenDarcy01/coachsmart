@@ -641,6 +641,14 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
     }
   }
 
+  /// A plan on an event (Ken 2026-12-13): it was attached as soon as it was
+  /// picked; the coach edits it for this session, then one confirm saves
+  /// any edits and closes.
+  Future<void> _confirmForEvent() async {
+    if (_dirty) await _save();
+    if (!_dirty && mounted) Navigator.of(context).maybePop();
+  }
+
   /// "Use This Plan" on another coach's club plan: it becomes the coach's
   /// own copy, saved when they tap Save.
   void _useThisPlan() {
@@ -1305,12 +1313,16 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
                             child: SpButton(
                                 _saving
                                     ? 'Saving…'
-                                    : (_planId == null
-                                        ? 'Save plan'
-                                        : 'Save edits'),
+                                    : (_eventId != null && _planId != null
+                                        ? 'Confirm plan'
+                                        : _planId == null
+                                            ? 'Save plan'
+                                            : 'Save edits'),
                                 key: const ValueKey('save'),
                                 busy: _saving,
-                                onPressed: _save),
+                                onPressed: _eventId != null && _planId != null
+                                    ? _confirmForEvent
+                                    : _save),
                           ),
                         ]),
                 ),
@@ -1567,16 +1579,12 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
             onOpenGame: _openGameByName,
             ai: _ai,
           );
-    final onNumber = _readOnly ? null : _onNumber;
     final pill =
         spSavePill(saved: _planId != null, dirty: _dirty, readOnly: _readOnly);
     final changes = _changes;
     final change = widget.onChangePlan;
     final showBack = widget.direct ? change != null : true;
     final place = _event?.locationName ?? '';
-    int? intOf(String k) => plan[k] is num
-        ? (plan[k] as num).toInt()
-        : int.tryParse('${plan[k] ?? ''}');
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       child: ListView(
@@ -1637,33 +1645,8 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
             if (pill != null) _savePill(pill),
           ]),
           const SizedBox(height: 12),
-          // Players, coaches and minutes only once the plan is on an event,
-          // and the coach can change them (Ken 2026-12-13).
-          if (_eventId != null)
-            Row(children: [
-              ...[
-                SpStat(
-                    path: 'player_count',
-                    value: intOf('player_count'),
-                    label: 'Players',
-                    version: _version,
-                    onChanged: onNumber),
-                const SizedBox(width: 8),
-                SpStat(
-                    path: 'coach_count',
-                    value: intOf('coach_count'),
-                    label: 'Coaches',
-                    version: _version,
-                    onChanged: onNumber),
-                const SizedBox(width: 8),
-              ],
-              SpStat(
-                  path: 'total_duration_mins',
-                  value: intOf('total_duration_mins') ?? _minutes,
-                  label: 'Minutes',
-                  version: _version,
-                  onChanged: onNumber),
-            ]),
+          // No Players / Coaches / Minutes row (Ken 2026-12-13): coaches sort
+          // numbers and stations on WhatsApp; the session image covers stations.
           if (weather is Map) ...[
             const SizedBox(height: 10),
             Container(
@@ -1871,7 +1854,7 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
           Text('Add session image',
               style: V3.inter(16, weight: FontWeight.w600)),
           const SizedBox(height: 2),
-          Text('Pitch layout, diagram or whiteboard',
+          Text('Stations, pitch layout or whiteboard for this session',
               style: V3.inter(14, color: V3.muted)),
         ]),
       ),
