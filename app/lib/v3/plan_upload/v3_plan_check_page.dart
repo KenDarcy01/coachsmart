@@ -11,6 +11,7 @@ import '../coaching/v3_plan_models.dart' show planDay;
 import '../games/v3_shared_game_page.dart';
 import '../session_plan/v3_plan_view_page.dart';
 import '../session_plan/v3_session_plan_api.dart' show spPlansChanged;
+import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
@@ -109,6 +110,16 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
       final d = await widget.api.get(widget.id);
       if (!mounted) return;
       if (d == null) throw Exception();
+      // Built plans go live at once (Ken 2026-12-13): open the plan itself.
+      final planId = _int(d['plan_id']);
+      if ('${d['status']}' == 'saved' &&
+          '${d['kind'] ?? 'plan'}' == 'plan' &&
+          planId != null) {
+        Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => V3SessionPlanPage.open(
+                planId: '$planId', eventId: _int(d['event_id']))));
+        return;
+      }
       setState(() => _d = d);
     } catch (_) {
       if (mounted) setState(() => _failed = true);
@@ -154,7 +165,12 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
         leading: IconButton(
             icon: const Icon(Icons.chevron_left, color: V3.green, size: 40),
             onPressed: () => Navigator.of(context).maybePop()),
-        title: Text(_games ? 'Check your games' : 'Check your plan',
+        title: Text(
+            _games
+                ? ('${_d?['status']}' == 'saved'
+                    ? 'Your new games'
+                    : 'Check your games')
+                : 'Check your plan',
             style: V3.tight(17)),
       ),
       body: _body(),
@@ -177,7 +193,9 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
       return const Center(child: CircularProgressIndicator(color: V3.green));
     }
     final status = '${d['status'] ?? ''}';
-    if (status != 'ready') {
+    // Saved games (they go live when built) still show here, without the save bar.
+    final liveGames = status == 'saved' && _games;
+    if (status != 'ready' && !liveGames) {
       final msg = switch (status) {
         'saved' => _games
             ? 'These games are in your club library.'
@@ -298,33 +316,34 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
           ],
         ),
       ),
-      SafeArea(
-        top: false,
-        child: Container(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          decoration: const BoxDecoration(
-              border: Border(top: BorderSide(color: V3.line))),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: SpButton(
-                  _games ? 'Looks good, add to library' : 'Looks good, save',
-                  key: const ValueKey('save-import'),
-                  busy: _saving,
-                  onPressed: _saving ? null : _save),
-            ),
-            if (!_games)
-              Padding(
-                padding: const EdgeInsets.only(top: 10),
-                child: Text(
-                    'You can change anything after saving, like any plan.',
-                    textAlign: TextAlign.center,
-                    style: V3.inter(14.5, color: V3.muted)),
+      if (!liveGames)
+        SafeArea(
+          top: false,
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+            decoration: const BoxDecoration(
+                border: Border(top: BorderSide(color: V3.line))),
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              SizedBox(
+                width: double.infinity,
+                height: 52,
+                child: SpButton(
+                    _games ? 'Looks good, add to library' : 'Looks good, save',
+                    key: const ValueKey('save-import'),
+                    busy: _saving,
+                    onPressed: _saving ? null : _save),
               ),
-          ]),
+              if (!_games)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Text(
+                      'You can change anything after saving, like any plan.',
+                      textAlign: TextAlign.center,
+                      style: V3.inter(14.5, color: V3.muted)),
+                ),
+            ]),
+          ),
         ),
-      ),
     ]);
   }
 
