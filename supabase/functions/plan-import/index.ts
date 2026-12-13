@@ -86,7 +86,7 @@ function dayLabel(ts: string | null): string {
 
 async function notify(sb: any, id: number) {
   const { data: p } = await sb.from("plan_imports")
-    .select("id, user_id, status, title, error, event_id").eq("id", id).maybeSingle();
+    .select("id, user_id, status, title, error, event_id, kind").eq("id", id).maybeSingle();
   if (!p || !["ready", "failed"].includes(p.status)) return { sent: 0 };
   const { data: u } = await sb.from("users").select("fcm_token").eq("user_id", p.user_id).maybeSingle();
   if (!u?.fcm_token) return { sent: 0, reason: "no token" };
@@ -95,8 +95,15 @@ async function notify(sb: any, id: number) {
     const { data: e } = await sb.from("events").select("event_date_time").eq("event_id", p.event_id).maybeSingle();
     when = dayLabel(e?.event_date_time ?? null);
   }
-  const title = p.status === "ready" ? "Your plan is ready to check" : "We couldn't build your plan";
-  const body = p.status === "ready"
+  const games = p.kind === "games";
+  const title = games
+    ? (p.status === "ready" ? "Your games are ready to check" : "We couldn't build your games")
+    : (p.status === "ready" ? "Your plan is ready to check" : "We couldn't build your plan");
+  const body = games
+    ? (p.status === "ready"
+      ? `${p.title || "Your games"}: have a quick look before they go into your club library.`
+      : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`)
+    : p.status === "ready"
     ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""}: have a quick look before it goes live.`
     : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`;
   const res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);

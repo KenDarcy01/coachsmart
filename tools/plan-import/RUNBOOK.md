@@ -95,3 +95,21 @@ Check the branded PDF renders: the coach's check screen has "See the PDF" (gener
   Never write the coach's plan text, names or notes into git (the repo is public).
 - One short message in the thread for Ken: which clubs/teams, the plan titles, new games with a
   `https://coachsmart.app/drills/play.html?game=<N>` link each and one picture inline, any failures and why.
+
+## Game documents (`kind = 'games'`)
+Added 2026-12-13 (thread "Remove sketch option from Add Game"): v3 Add Game / Drill has "Upload a document". The
+coach sends one PDF, Word or PowerPoint file of games or drills (no event, no plan). It comes through the same
+claim: check `kind` (`select kind from plan_imports where id=<id>`; `plan_worker_claim` returns it too).
+- Steps 0 to 4 as above, but every game or drill in the document is a game (no plan blocks, no warm-up/cool-down
+  unless the document presents them as games). Reuse check (step 3) still applies: a game that is already in the
+  club/public library is not made again; say so in a flag instead (no game_id, "Rondo 4 v 1 is already in your
+  library."). **At most 6 new games per document**; list any you left out in a flag.
+- Progress: `plan_worker_progress(<id>, 'building', '{"step":"building","games":5,"reused":1,"new":4}'::jsonb, ...)`.
+- No step 5. Finish with a short card title (e.g. "4 passing games") and the flags:
+  ```sql
+  select public.plan_worker_finish_games(<id>, '4 passing games', $f$[...flags...]$f$::jsonb);
+  ```
+  This marks it ready and pushes "Your games are ready to check". The coach's "Looks good, save" puts the new
+  games live in the club library (no plan is made). A redo (`fix_note`) updates the same games.
+- Not games (e.g. a session plan, a fixture list) or unreadable: `plan_worker_fail` as above, with a sentence that
+  says what to send instead ("This looks like a session plan: use Coaching > Plans > Upload a plan.").
