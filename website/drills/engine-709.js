@@ -7,7 +7,11 @@
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
   const el = (tag, a, p) => { const e = document.createElementNS(NS, tag); for (const k in a) if (a[k] != null) e.setAttribute(k, a[k]); if (p) p.appendChild(e); return e; };
   // Layout follows the original card exactly (card px * 780/700 - 10, + 90).
-  const PX0 = 27, PX1 = 732, PY0 = 282, PY1 = 734, LINES = [406, 561], L65 = 686;
+  // Real half-pitch proportions (Ken 2026-12-13: the old one was far too wide and squat).
+  // Layout was drawn to the card at 6.2 px/m across 113 m; heights now stretch to 8.3 px/m so the
+  // 705 px width reads as an 85 m pitch: goal line 150, 20 m 316, 45 m 523, 65 m 689.
+  const Y = (y) => 150 + (y - 282) * 1.334;
+  const PX0 = 27, PX1 = 732, PY0 = Y(282), PY1 = Y(734), LINES = [Y(406), Y(561)], L65 = Y(686);
   const CONES = [138, 226, 520, 621];
   const SPOTS = { PT: [380, 236], GL: [398, 276] };
   const players = {
@@ -42,6 +46,9 @@
     B6: [[7.4, 8.75, [645, 580], [620, 655]], [8.75, 9.4, [590, 700], [578, 745]], [9.4, 10.2, [560, 772], [530, 768]], [10.2, 11.8, [600, 760], [690, 640], [621, 502]]],
     C: [[10.4, 11.0, [372, 786]], [11.0, 11.6, [380, 790]]],
   };
+  for (const k in SPOTS) SPOTS[k][1] = Y(SPOTS[k][1]);
+  for (const k in players) players[k][2] = Y(players[k][2]);
+  for (const k in moves) for (const mv of moves[k]) for (let i = 2; i < mv.length; i++) mv[i][1] = Y(mv[i][1]);
   // Backs mark goal-side of their forward, a beat behind: as the forward moves, the back tucks in between them and the goal.
   const MARK = [['B1', 'F1', 0, 99], ['B2', 'F2', 0, 99], ['B3', 'F3', 0, 99],
     ['B4', 'F4', 0, 5.6], ['B4', 'F4', 11.0, 99], ['B5', 'F5', 0, 6.4], ['B5', 'F5', 11.2, 99], ['B6', 'F6', 0, 7.4], ['B6', 'F6', 11.8, 99]];
@@ -89,7 +96,7 @@
       const w = Math.min(t0 === 0 ? 1 : ease(c01((t - t0) / BLEND)), ease(c01((t1 + BLEND - t) / BLEND)));
       const q = base(f, Math.max(0, Math.min(t, t1) - LAG));
       const home = { x: players[b][1] - players[f][1], y: players[b][2] - players[f][2] };
-      const gx = 380 - q.x, gy = 290 - q.y, gl = Math.hypot(gx, gy) || 1;
+      const gx = 380 - q.x, gy = Y(290) - q.y, gl = Math.hypot(gx, gy) || 1;
       const k = c01(Math.hypot(q.x - players[f][1], q.y - players[f][2]) / 60);
       const off = lerp(home, { x: gx / gl * 72, y: gy / gl * 72 }, ease(k));
       p = lerp(p, { x: q.x + off.x, y: q.y + off.y }, w);
@@ -102,7 +109,7 @@
   function build(svg, B, phase, opt) {
     opt = opt || {};
     svg.innerHTML = '';
-    svg.setAttribute('viewBox', opt.square ? '-10 90 780 780' : `0 0 ${W} ${H}`);
+    svg.setAttribute('viewBox', opt.square ? '-10 45 780 780' : `0 0 ${W} ${H}`);
     const acc = (B && B.accent) || '#e61e28';
     const defs = el('defs', {}, svg);
     const gr = el('radialGradient', { id: 'pg', cx: '50%', cy: '45%', r: '65%' }, defs);
@@ -114,16 +121,17 @@
     el('rect', { x: PX0, y: PY0, width: PX1 - PX0, height: PY1 - PY0, fill: 'none', stroke: '#fff', 'stroke-width': 3 }, svg);
     for (const y of [...LINES, L65]) el('line', { x1: PX0, y1: y, x2: PX1, y2: y, stroke: '#fff', 'stroke-width': 3 }, svg);
     // Goal at the top
-    el('rect', { x: 342, y: 258, width: 75, height: 24, fill: '#ffffff33', stroke: '#ffffffaa', 'stroke-width': 2 }, svg);
+    el('rect', { x: 342, y: PY0 - 24, width: 75, height: 24, fill: '#ffffff33', stroke: '#ffffffaa', 'stroke-width': 2 }, svg);
     el('line', { x1: 342, y1: PY0, x2: 417, y2: PY0, stroke: '#fff', 'stroke-width': 6 }, svg);
     for (const x of [342, 417]) el('circle', { cx: x, cy: PY0, r: 7, fill: '#fff', stroke: '#14181b', 'stroke-width': 2 }, svg);
     // Gates on the 65
     for (const x of CONES) el('path', { d: `M${x - 17},${L65 + 6} L${x},${L65 - 26} L${x + 17},${L65 + 6} z`, fill: '#FF7A00', stroke: '#c85a00', 'stroke-width': 2 }, svg);
-    for (const x of [182, 570]) { const tx = el('text', { x, y: 721, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, svg); tx.textContent = 'Gate'; }
+    for (const x of [182, 570]) { const tx = el('text', { x, y: L65 + 35, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: '#fff', 'font-family': 'DM Sans, sans-serif' }, svg); tx.textContent = 'Gate'; }
+    // Light on the grass only, so the shirts keep their true club colour.
+    el('rect', { x: -100, y: -100, width: W + 200, height: H + 200, fill: 'url(#pg)' }, svg);
     const trails = el('g', { fill: 'none', 'stroke-linecap': 'round' }, svg);
     const people = el('g', {}, svg);
     const ballG = el('g', {}, svg);
-    el('rect', { x: -100, y: -100, width: W + 200, height: H + 200, fill: 'url(#pg)' }, svg);
     const tok = {};
     for (const id in players) {
       if (opt.still && id === 'C') continue; // the card has no coach
