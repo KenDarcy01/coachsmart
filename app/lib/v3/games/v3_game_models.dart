@@ -258,8 +258,7 @@ class V3Game {
   final List<int> alsoClubIds;
 
   /// [clubId] then [alsoClubIds]: every club of mine to tag the game with.
-  List<int> get tagClubIds =>
-      [if (clubId != null) clubId!, ...alsoClubIds];
+  List<int> get tagClubIds => [if (clubId != null) clubId!, ...alsoClubIds];
 
   /// The owning club: [homeClubId] for a shared game, else [clubId].
   int? get ownerClubId => homeClubId ?? clubId;

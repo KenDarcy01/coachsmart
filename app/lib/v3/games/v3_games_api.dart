@@ -108,6 +108,58 @@ class V3GamesApi {
     }
   }
 
+  /// The club the game card PDF is branded with (the signed-in user's default
+  /// club): id and its colours, for the little card picture on the game page.
+  /// Null when there is no default club (the PDF is then CoachSmart green).
+  /// Kept for the session: one lookup however many games are opened.
+  Future<({int club, List<String> colours})?> cardBrand() {
+    if (_cardBrandUser != userId) _cardBrand = null;
+    _cardBrandUser = userId;
+    return _cardBrand ??= () async {
+      try {
+        final club = await myClubId();
+        if (club == null || club <= 0) return null;
+        final r = await SupaFlow.client
+            .from('clubs')
+            .select('primary_colour, secondary_colour, third_colour')
+            .eq('club_id', club)
+            .maybeSingle();
+        return (
+          club: club,
+          colours: [
+            '${r?['primary_colour'] ?? ''}',
+            '${r?['secondary_colour'] ?? ''}',
+            '${r?['third_colour'] ?? ''}',
+          ],
+        );
+      } catch (_) {
+        _cardBrand = null;
+        return null;
+      }
+    }();
+  }
+
+  static Future<({int club, List<String> colours})?>? _cardBrand;
+  static String? _cardBrandUser;
+
+  /// clubs.club_name for each of [ids] (missing ones left out).
+  Future<Map<int, String>> clubNames(List<int> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final rows = await SupaFlow.client
+          .from('clubs')
+          .select('club_id, club_name')
+          .inFilter('club_id', ids);
+      return {
+        for (final r in rows as List)
+          if (r['club_id'] is int)
+            r['club_id'] as int: '${r['club_name'] ?? ''}'
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   /// clubs.club_name, '' when unknown.
   Future<String> clubName(int clubId) async {
     try {
@@ -240,9 +292,15 @@ class V3GamesApi {
   }
 
   /// The printable game card. Returns the PDF bytes and its file name.
-  Future<(Uint8List, String)> gameCardPdf(int gameId) async {
-    final r = await _invoke('generate-game-card-pdf',
-        {'game_id': gameId, 'user_id': userId, 'platform': 'mobile'});
+  /// [brandAs]: one of my clubs to brand the card with instead of my default
+  /// club (a game linked to two or more of my clubs; the server checks it).
+  Future<(Uint8List, String)> gameCardPdf(int gameId, {int? brandAs}) async {
+    final r = await _invoke('generate-game-card-pdf', {
+      'game_id': gameId,
+      'user_id': userId,
+      'platform': 'mobile',
+      if (brandAs != null) 'brand_as': brandAs,
+    });
     final pdf = '${r['pdf'] ?? ''}';
     if (pdf.isEmpty) throw V3GamesError('No PDF came back');
     final name = '${r['filename'] ?? 'game-card.pdf'}';
@@ -335,6 +393,7 @@ class V3OfflineGamesApi extends V3GamesApi {
     this.coaching = const {},
     this.uid = 'test-user',
     this.email = 'coach@example.com',
+    this.brandColours = const [],
   })  : allGames = [...games],
         favourites = favourites ?? <int>{},
         notes = notes ?? <int, String>{};
@@ -349,6 +408,9 @@ class V3OfflineGamesApi extends V3GamesApi {
   final Map<int, String> coaching;
   final String uid, email;
 
+  /// The default club's colours for [cardBrand] (club = [clubId]).
+  final List<String> brandColours;
+
   /// Calls made, in order (for test assertions).
   final List<String> calls = [];
 
@@ -361,7 +423,13 @@ class V3OfflineGamesApi extends V3GamesApi {
   @override
   Future<String> clubName(int clubId) async => club;
   @override
+  Future<({int club, List<String> colours})?> cardBrand() async =>
+      clubId == null ? null : (club: clubId!, colours: brandColours);
+  @override
   Future<Map<int, String>> coachClubs() async => {...coaching};
+  @override
+  Future<Map<int, String>> clubNames(List<int> ids) async =>
+      {for (final i in ids) i: i == clubId ? club : (coaching[i] ?? 'Club $i')};
   @override
   Future<List<V3Game>> games(int? clubId,
           {Iterable<int> moreClubs = const []}) async =>
@@ -412,8 +480,8 @@ class V3OfflineGamesApi extends V3GamesApi {
   }
 
   @override
-  Future<(Uint8List, String)> gameCardPdf(int gameId) async {
-    calls.add('pdf:$gameId');
+  Future<(Uint8List, String)> gameCardPdf(int gameId, {int? brandAs}) async {
+    calls.add(brandAs == null ? 'pdf:$gameId' : 'pdf:$gameId:$brandAs');
     throw V3GamesError('Offline');
   }
 
