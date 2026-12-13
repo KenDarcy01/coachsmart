@@ -343,10 +343,14 @@ class _V3PlansViewState extends State<V3PlansView> {
       );
 
   /// A message that still scrolls, so pull-to-refresh works.
-  Widget _message(String title, String body, {VoidCallback? retry}) => ListView(
+  Widget _message(String title, String body,
+          {VoidCallback? retry, Widget? top}) =>
+      ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(28, 48, 28, 24),
+        padding: EdgeInsets.fromLTRB(top != null ? 16 : 28,
+            top != null ? 6 : 48, top != null ? 16 : 28, 24),
         children: [
+          if (top != null) ...[top, const SizedBox(height: 36)],
           Text(title,
               textAlign: TextAlign.center,
               style: V3.inter(18, weight: FontWeight.w600)),
@@ -384,8 +388,11 @@ class _V3PlansViewState extends State<V3PlansView> {
           : _message(
               'No plans yet',
               widget.onNewPlan != null
-                  ? 'Tap New plan to build one from your games.'
-                  : 'Plans you make will show here.');
+                  ? 'Tap New to build one from your games.'
+                  : 'Plans you make will show here.',
+              // Uploads being built show even before the first plan.
+              top:
+                  const V3PlanImportCards(compact: true, title: 'Being built'));
     }
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -730,4 +737,3 @@ class _Glance extends StatelessWidget {
         ),
       );
 }
-
