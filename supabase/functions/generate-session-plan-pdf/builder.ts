@@ -392,10 +392,16 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     });
     return items;
   }
+  /** A small section label ("How to play", "How to set up"), as "Coaching points". */
+  function headItem(text: string, s: BodyS, gap = 0): Item {
+    return { h: s.lab + 8 + gap, draw: (c, x, t) => label(c, text, x, t + gap + 2, s.lab, th.pText, f) };
+  }
   function bodyItems(b: Block, w: number, s: BodyS, videoInText: boolean, withDesc = true): Item[] {
     const items: Item[] = [];
     const { intro, steps } = withDesc ? splitSteps(b.desc) : { intro: [] as string[], steps: [] as string[] };
     const descLines = intro.flatMap(p => wrap(p, f.reg, s.body, w));
+    // Ken 2026-12-13: games need their "How to play" heading (warm-up/cool-down text blocks don't).
+    if (steps.length && (b.kind === "drill" || b.image)) items.push(headItem("How to play", s));
     descLines.forEach(l => items.push({ h: s.lh, draw: (c, x, t) => c.text(l, x, t + (s.lh - s.body) / 2, s.body, f.reg, fixed.body) }));
     // numbered steps: small circle with the number, text hanging beside it
     const d = s.body * 1.6;
@@ -547,9 +553,15 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     // Segments: pictures (drawn inside the card clip) and text items, top to bottom.
     type Seg = { kind: "strip"; label: string; i: number } | { kind: "pic"; image: PDFImage; h: number } | { kind: "items"; items: Item[] } | { kind: "gap"; h: number };
     const segs: Seg[] = [];
+    // "How to set up" lines (the game's set-up), as on the game card.
+    const setupSeg = (): Seg[] => b.setup?.length
+      ? [{ kind: "items", items: [headItem("How to set up", PHS), ...stepItems(b.setup.map(l => "• " + l), [], tw, PHS)] }, { kind: "gap", h: 10 }]
+      : [];
     if (interleave) {
       const leadText = lead.flatMap(l => l.intro);
-      if (leadText.length) segs.push({ kind: "gap", h: 12 }, { kind: "items", items: stepItems(leadText, [], tw, PHS, fixed.muted) }, { kind: "gap", h: 10 });
+      segs.push({ kind: "gap", h: 12 }, ...setupSeg());
+      if (leadText.length) segs.push({ kind: "items", items: stepItems(leadText, [], tw, PHS, fixed.muted) }, { kind: "gap", h: 10 });
+      segs.push({ kind: "items", items: [headItem("How to play", PHS)] });
       b.phases!.forEach((p, i) => {
         const blk = tagged[i];
         segs.push({ kind: "strip", label: p.label, i }, { kind: "pic", image: p.image, h: picH(p.image) }, { kind: "gap", h: 12 });
@@ -560,7 +572,7 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     } else {
       if (b.phases) b.phases.forEach((p, i) => segs.push({ kind: "strip", label: p.label, i }, { kind: "pic", image: p.image, h: picH(p.image) }));
       else if (b.image) segs.push({ kind: "pic", image: b.image, h: picH(b.image) });
-      segs.push({ kind: "gap", h: 12 }, { kind: "items", items: bodyItems(b, tw, PHS, true) });
+      segs.push({ kind: "gap", h: 12 }, ...setupSeg(), { kind: "items", items: bodyItems(b, tw, PHS, true) });
     }
     const segH = (s: Seg) => s.kind === "strip" ? PSTRIP : s.kind === "pic" || s.kind === "gap" ? s.h : s.items.reduce((a, it) => a + it.h, 0);
     const h = bandH + segs.reduce((a, s) => a + segH(s), 0) + 14;
@@ -652,6 +664,7 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     if (c) ls.forEach((l, k) => c.text(l, x, top + k * lh + (lh - size) / 2, size, f.reg, color));
     return ls.length * lh;
   };
+  const PLAYH = 10 + 9 + 2 + 6;
   const gSection = (c: Canvas | null, title: string, items: string[], x: number, top: number, w: number) => {
     if (!items.length) return 0;
     const head = 10 + 9 + 2;
@@ -770,6 +783,7 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
         return yy - top;
       };
       for (const l of lead) for (const t of l.intro) y += gText(c, t, M, y, CW, fixed.muted) + 4;
+      sectionHead(c, "How to play", M, y, CW, f, 10); y += PLAYH; // Ken 2026-12-13: the heading over the phases
       for (let r = 0; r < n; r += per) {
         const ks = Array.from({ length: Math.min(per, n - r) }, (_, j) => r + j);
         const tallest = Math.max(...ks.map(k => colW * pics[k].image.height / pics[k].image.width));
@@ -804,7 +818,7 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
         yy += gSteps(cc, blk.steps, x, yy, colW);
         return yy - top;
       };
-      let leadH = 0;
+      let leadH = PLAYH;
       for (const l of lead) for (const t of l.intro) leadH += gText(null, t, 0, 0, CW, fixed.muted) + 4;
       const textH = Math.max(...tagged.map((_, k) => colText(null, k, 0, 0)));
       const setupH = gSection(null, "How to set up", setup, 0, 0, CW);
@@ -827,7 +841,8 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
       const room2 = bottom - y - leadH - headH - 12 - underH - 18;
       const sc = Math.min(1, (room >= Math.min(140, tallest * 0.55) ? room : Math.max(150, room2)) / tallest);
       for (const l of lead) for (const t of l.intro) y += gText(c, t, M, y, CW, fixed.muted) + 4;
-      if (leadH) y += 4;
+      if (leadH > PLAYH) y += 4;
+      sectionHead(c, "How to play", M, y, CW, f, 10); y += PLAYH; // Ken 2026-12-13: the heading over the phases
       const picTop = y;
       const tTop = picTop + headH + tallest * sc + 12;
       pics.forEach((p, k) => {

@@ -12,7 +12,7 @@
 //          'throw' | 'roll' | 'pass' (along the ground, soccer/rugby) | 'solo' (solo/carry moves with no line), label optional as 6th item,
 //   feet: true  ball sits at the player's feet (soccer) instead of in the hand,
 //   knocks: [[coneIndex, t, upAgainAt]], dur, steps, stepStart, lineNo (optional), notes: [[t, 'txt']], flashes: [[t, 'txt']],
-//   phases (optional) [{ n, label, sub, ...overrides }]
+//   phases (optional) [{ n, label, sub, stillAt?, ...overrides }]  stillAt: time the phase's still picture is taken (default 0)
 // }
 const KIT = (S0) => {
   const W = 760, H = 960, NS = 'http://www.w3.org/2000/svg';
@@ -192,7 +192,8 @@ const KIT = (S0) => {
       }
       return kind;
     };
-    if (opt.still) { place(0); knock(0); renderBalls(0, true); return {}; }
+    // still: the set-up picture; a phase can set stillAt (seconds) so each phase's picture differs.
+    if (opt.still) { const t0 = S.stillAt || 0; place(t0); knock(t0); renderBalls(t0, true); return {}; }
 
     const bubbles = (S.bubbles || []).map(([id, t0, t1, txt]) => {
       const g = el('g', { opacity: 0 }, svg), w = txt.length * 13 + 30;

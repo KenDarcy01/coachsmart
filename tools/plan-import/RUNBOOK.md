@@ -85,6 +85,13 @@ the upload has no event. A reused multi-phase game: copy the game's CURRENT text
 Use the coach's words, tidied; hurling/camogie never says "kick".
 Leave out `player_count` and `coach_count` (Ken 2026-12-13: they only show once the plan is on an event).
 
+**Plans are generic (Ken 2026-12-13): leave out coach names.** "11.30 - <coach>", "Led by <coach> and <coach>" and
+the like: drop them (the coach sends who-runs-what on WhatsApp). Keep the activity, the times and the order.
+
+**Multi-phase games:** every phase gets its own picture (`game_images`, one per phase, label "Phase N: title";
+set `stillAt` on later phases in the spec so each still differs) and How to play written as "Phase N: title"
+lines with steps numbered from 1 under each.
+
 **Match with a team selection (Ken 2026-12-13).** When the doc or a photo picks sides for a match, add
 `plan_json.lineup` and the PDF draws a line-up page at the end (names on a pitch, A4 and phone):
 ```

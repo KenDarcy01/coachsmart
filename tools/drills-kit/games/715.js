@@ -26,7 +26,7 @@ const SPEC = {
       stepStart: [0, 2.1, 2.6, 3.7], lineNo: [1, 2, 3, 4],
       notes: [[0, 'One attacker v one defender'], [2.1, 'Dummy left...'], [2.5, '...go right'], [3.7, 'Over the end line']],
       flashes: [[2.15, 'Dummy!']] },
-    { n: 2, label: 'Move for the ball played in', sub: 'Meet it on the run, then go',
+    { n: 2, label: 'Move for the ball played in', sub: 'Meet it on the run, then go', stillAt: 1.2,
       segs: {
         A: [[0.3, 1.3, [372, 530]], [1.3, 2.3, [345, 430]], [2.3, 3.9, [310, 330], [335, 205]]],
         D: [[0.3, 1.3, [405, 480]], [1.3, 2.3, [390, 445]], [2.3, 3.9, [360, 340], [370, 255]]],
@@ -39,7 +39,7 @@ const SPEC = {
       stepStart: [0, 1.35, 2.3], lineNo: [1, 2, 3],
       notes: [[0, 'Side by side up the channel'], [1.35, 'Coach plays it in'], [2.3, 'Take it on the run and go']],
       flashes: [[2.3, 'Won it!']] },
-    { n: 3, label: 'Lose your marker', sub: 'Dummy run, check back, take it on the run',
+    { n: 3, label: 'Lose your marker', sub: 'Dummy run, check back, take it on the run', stillAt: 1.95,
       segs: {
         A: [[0.3, 1.2, [380, 565]], [1.2, 2.0, [292, 470]], [2.0, 2.8, [440, 525]], [2.8, 4.2, [468, 410], [440, 205]]],
         D: [[0.3, 1.2, [392, 505]], [1.2, 2.0, [318, 430]], [2.0, 2.9, [360, 470]], [2.9, 4.3, [415, 380], [415, 270]]],
