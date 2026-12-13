@@ -20,6 +20,8 @@ export interface DrillData {
   variation?: string;
   game_image?: string;
   game_video?: string | null;
+  /** Phase pictures (games.game_images): two or more are drawn one per phase. */
+  game_images?: { url: string; label?: string }[] | null;
 }
 export interface WarmupCooldown {
   duration_mins: number;
@@ -81,6 +83,9 @@ interface Block {
   image: PDFImage | null;
   video: string;
   colour: RGB;
+  /** Phase pictures; drawn instead of [image] when two or more load. */
+  phaseUrls?: { url: string; label: string }[];
+  phases?: { image: PDFImage; label: string }[];
 }
 
 /** One measurable/drawable row of a card body. */
@@ -101,6 +106,9 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
 
   const blocks: Block[] = [];
   const add = (b: Omit<Block, "start" | "image">) => blocks.push({ ...b, start: 0, image: null });
+  const phaseList = (v: any) => Array.isArray(v) && v.length >= 2 && v.length <= 4
+    ? v.filter((x: any) => x?.url).map((x: any, i: number) => ({ url: String(x.url), label: T(x.label || `Phase ${i + 1}`) }))
+    : undefined;
   if (plan.pre_session?.description?.trim()) {
     add({ kind: "extra", badge: "P", label: "Pre-session", short: "Pre", name: "Pre-session", dur: plan.pre_session.duration_mins || 0,
       desc: T(plan.pre_session.description), points: [], variation: "", imageUrl: null, video: "", colour: fixed.slate });
@@ -115,7 +123,7 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     const lab = `${isStations ? "Station" : "Drill"} ${i + 1}`;
     add({ kind: "drill", badge: String(i + 1), label: lab, short: lab, name: T(d.game_name || lab), dur: d.duration_mins || 0,
       desc: T(d.description), points: (d.coaching_points || []).map(T), variation: T(d.variation || ""), imageUrl: d.game_image || null,
-      video: d.game_video?.trim() || "", colour: i % 2 ? th.s : th.p });
+      video: d.game_video?.trim() || "", colour: i % 2 ? th.s : th.p, phaseUrls: phaseList(d.game_images) });
   });
   const cd = plan.cool_down;
   if (cd && (cd.description?.trim() || cd.coaching_points?.length)) {
@@ -138,6 +146,13 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     embedImage(doc, club.crest), embedImage(doc, plan.session_image), ...blocks.map(b => embedImage(doc, b.imageUrl)),
   ]);
   blocks.forEach((b, i) => (b.image = blockImgs[i]));
+  // Phase pictures, one block at a time (each embed is CPU heavy).
+  for (const b of blocks) {
+    if (!b.phaseUrls?.length) continue;
+    const imgs = await Promise.all(b.phaseUrls.map(p => embedImage(doc, p.url)));
+    const ok = b.phaseUrls.map((p, i) => ({ image: imgs[i]!, label: p.label })).filter(x => x.image);
+    if (ok.length >= 2) b.phases = ok;
+  }
 
   const teamLine = T(event.team_name || club.club_name);
   const contLeft = [event.team_name, typeCode].filter(Boolean).join(" · ") || T(plan.session_title) || "Session plan";
@@ -389,8 +404,25 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
   const A4S = { body: 9, lh: 13.5, lab: 7.5, pt: 9, plh: 13.5, call: 8.5, clh: 12.5 };
   const HEAD = 40;
 
+  // Phase pictures in a row across the card, each with its label under it.
+  function a4Phases(b: Block, inner: number) {
+    const ph = b.phases!;
+    const gap = 8, n = ph.length;
+    const cw = (inner - gap * (n - 1)) / n;
+    const ih = Math.min(...ph.map(p => cw * p.image.height / p.image.width), 230);
+    return { gap, cw, ih, labH: 16 };
+  }
+
   function a4Layout(b: Block, w: number) {
     const inner = w - 24;
+    if (b.phases) {
+      const P = a4Phases(b, inner);
+      const items = bodyItems(b, inner, A4S, false);
+      const vidH = b.video ? 48 : 0;
+      const itemsH = items.reduce((a, it) => a + it.h, 0);
+      return { picW: 0, imgW: 0, imgH: 0, txtW: inner, items, phased: P,
+        h: HEAD + 10 + P.ih + P.labH + vidH + 6 + itemsH + 12 };
+    }
     const picW = b.image ? inner * 0.46 : 0;
     const imgH = b.image ? Math.min(picW * b.image.height / b.image.width, 190) : 0;
     const imgW = b.image ? imgH * b.image.width / b.image.height : 0;
@@ -399,7 +431,8 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     const vidH = b.image && b.video ? 8 + 40 : 0;
     const leftH = imgH + vidH;
     const rightH = items.reduce((a, it) => a + it.h, 0);
-    return { picW, imgW, imgH, txtW, items, h: HEAD + 10 + Math.max(leftH, rightH) + 12 };
+    return { picW, imgW, imgH, txtW, items, phased: null as ReturnType<typeof a4Phases> | null,
+      h: HEAD + 10 + Math.max(leftH, rightH) + 12 };
   }
 
   function cardHeader(c: Canvas, b: Block, x: number, top: number, w: number) {
@@ -424,6 +457,25 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     });
     c.rrect(x, top, w, L.h, 10, null, fixed.line, 1);
     const bt = top + HEAD + 10;
+    if (b.phases && L.phased) {
+      const P = L.phased;
+      b.phases.forEach((p, i) => {
+        const px = x + 12 + i * (P.cw + P.gap);
+        const iw = Math.min(P.cw, P.ih * p.image.width / p.image.height);
+        c.rect(px, bt, P.cw, P.ih, fixed.tint);
+        c.clipped(px + (P.cw - iw) / 2, bt, iw, P.ih, 7, () => c.image(p.image, px + (P.cw - iw) / 2, bt, iw, P.ih));
+        c.text(fitLine(p.label, f.bold, 8, 6.5, P.cw)[0], px, bt + P.ih + 4, 8, f.bold, fixed.ink);
+      });
+      let y = bt + P.ih + P.labH;
+      if (b.video) {
+        videoRow(c, b.video, x + 12, y, w - 24, f, th,
+          { qr: 40, title: 8.5, sub: 7.5, boxed: false, subText: "Scan, or tap here in the PDF" });
+        y += 48;
+      }
+      y += 6;
+      for (const it of L.items) { it.draw(c, x + 12, y); y += it.h; }
+      return;
+    }
     if (b.image) {
       c.clipped(x + 12, bt, L.imgW, L.imgH, 7, () => c.image(b.image!, x + 12, bt, L.imgW, L.imgH));
       if (b.video) {
@@ -444,16 +496,33 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     const nameLines = wrap(b.name, f.head, 18, w - 28 - 37).slice(0, 2);
     const bandH = 11 + 8.5 + 7 + Math.max(28, nameLines.length * 21) + 12;
     // Diagrams run the full card width; only very tall ones are capped (page height follows content).
-    const imgH = b.image ? Math.min(w * b.image.height / b.image.width, w * 1.25) : 0;
-    const imgW = b.image ? imgH * b.image.width / b.image.height : 0;
+    // Phase pictures stack full width, each under a "Phase N" strip.
+    const PSTRIP = 26;
+    const phaseH = (b.phases || []).map(p => Math.min(w * p.image.height / p.image.width, w * 1.25));
+    const imgH = b.phases ? phaseH.reduce((a, h) => a + h + PSTRIP, 0)
+      : b.image ? Math.min(w * b.image.height / b.image.width, w * 1.25) : 0;
+    const imgW = b.phases ? w : b.image ? imgH * b.image.width / b.image.height : 0;
     const items = bodyItems(b, w - 28, PHS, true);
     const bodyH = items.reduce((a, it) => a + it.h, 0);
     const h = bandH + imgH + 12 + bodyH + 14;
     c.clipped(x, top, w, h, 14, () => {
       c.rect(x, top, w, h, fixed.white);
       c.rect(x, top, w, bandH, b.colour);
-      if (b.image && imgW < w - 1) c.rect(x, top + bandH, w, imgH, fixed.tint);
-      if (b.image) c.image(b.image, x + (w - imgW) / 2, top + bandH, imgW, imgH);
+      if (b.phases) {
+        let py = top + bandH;
+        b.phases.forEach((p, i) => {
+          c.rect(x, py, w, PSTRIP, fixed.head);
+          c.text(fitLine(p.label, f.bold, 10.5, 8, w - 28)[0], x + 14, py + (PSTRIP - 10.5) / 2, 10.5, f.bold, fixed.ink);
+          py += PSTRIP;
+          const ih = phaseH[i], iw = ih * p.image.width / p.image.height;
+          if (iw < w - 1) c.rect(x, py, w, ih, fixed.tint);
+          c.image(p.image, x + (w - iw) / 2, py, iw, ih);
+          py += ih;
+        });
+      } else {
+        if (b.image && imgW < w - 1) c.rect(x, top + bandH, w, imgH, fixed.tint);
+        if (b.image) c.image(b.image, x + (w - imgW) / 2, top + bandH, imgW, imgH);
+      }
     });
     c.rrect(x, top, w, h, 14, null, fixed.line, 1);
     // band: label · times + pill, then badge + name
