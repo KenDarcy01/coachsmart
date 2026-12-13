@@ -38,7 +38,7 @@ serve(async (req) => {
 
     if (url.searchParams.get("list")) {
       const { data, error } = await db.from("games")
-        .select("game_id, game_name, game_setup, game_image, club_id, clubs(club_name)")
+        .select("game_id, game_name, game_setup, game_image, club_id, clubs!games_club_id_fkey(club_name)")
         .eq("is_active", true);
       if (error) throw error;
       return json((data ?? []).map((g: any) => g.club_id == null
@@ -49,7 +49,7 @@ serve(async (req) => {
     const id = Number(url.searchParams.get("id"));
     if (!Number.isInteger(id) || id <= 0) return json({ error: "No game" }, 400);
     const { data: g, error } = await db.from("games")
-      .select("game_id, game_name, game_setup, game_how_to_play, game_variations, game_teaching_points, game_image, game_images, game_video, game_code, game_type, game_skill, club_id, is_active, clubs(club_name)")
+      .select("game_id, game_name, game_setup, game_how_to_play, game_variations, game_teaching_points, game_image, game_images, game_video, game_code, game_type, game_skill, club_id, is_active, clubs!games_club_id_fkey(club_name)")
       .eq("game_id", id).maybeSingle();
     if (error) throw error;
     if (!g || !g.is_active) return json({ error: "This drill is not available" }, 404);
