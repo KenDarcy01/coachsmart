@@ -134,7 +134,20 @@ serve(async (req) => {
       }
     }
 
-    const src = userClubRaw || clubRaw;
+    // Uploaded plans (plan-import, 2026-12-13) carry the team's club in brand_club_id:
+    // they always use that club's colours, whatever the coach's default club is.
+    let brandClubRaw: Record<string, any> | null = null;
+    const brandClubId = Number((planJsonResolved as any)?.brand_club_id) || 0;
+    if (brandClubId) {
+      const { data: bc } = await supabase
+        .from("clubs")
+        .select("club_name, crest, primary_colour, secondary_colour, third_colour")
+        .eq("club_id", brandClubId)
+        .maybeSingle();
+      brandClubRaw = bc;
+    }
+
+    const src = brandClubRaw || userClubRaw || clubRaw;
     const club: ClubData = {
       club_name:        src?.club_name        || "CoachSmart",
       crest:            src?.crest            || null,
