@@ -77,7 +77,11 @@ Build `plan_json` in generate-session-plan's shape (example: migration `20261210
 `session_title` (short, ~30 chars), `session_objective`, `total_duration_mins`, `pre_session`, `warm_up`,
 `drills[]` (`game_id`, `game_name`, `duration_mins`, `setup`, `description` numbered steps, `coaching_points[]`,
 `variation`, `game_image` = the game's storage picture, `game_video`), `cool_down`, `post_session`,
-`station_setup` null. Keep the coach's times and order; with an event add `date_time` and `team_name`.
+`station_setup` null. Keep the coach's times and order.
+Always add `team_name`, `event_code` (e.g. "Camogie"), `event_type` ("Training") and, when the doc or event gives
+one, `date_time` ("2026-12-11T20:10:00", Irish clock time): the PDF uses them for its header and clock times when
+the upload has no event. A reused multi-phase game: copy the game's CURRENT text (all phases) and add
+`game_images` ([{url,label}] from games.game_images) so the PDF shows every phase picture.
 Use the coach's words, tidied; hurling/camogie never says "kick".
 
 Flags: anything you had to guess, one short sentence each, on the game it belongs to:
