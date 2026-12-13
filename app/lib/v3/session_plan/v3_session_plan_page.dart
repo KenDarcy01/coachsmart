@@ -1126,7 +1126,7 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
     }
     // A coach at two or more clubs in the sport picks the PDF's club in a
     // second tray; everyone else goes straight to the PDF.
-    final (clubs, def) = await brands;
+    final (clubs, _) = await brands;
     if (!mounted) return;
     int? brandAs;
     if (clubs.length > 1) {
@@ -1158,9 +1158,6 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
                               color: V3.green)),
                   title: Text(c.name,
                       style: V3.inter(17, weight: FontWeight.w600)),
-                  trailing: c.id == def
-                      ? const Icon(Icons.check, color: V3.green)
-                      : null,
                   onTap: () => Navigator.of(ctx).pop(c.id),
                 ),
             ]),
