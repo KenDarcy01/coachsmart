@@ -988,6 +988,7 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         clubName: _clubName,
         heroActions: _GameActions(
           game: _g,
+          api: widget.api,
           pdfBusy: _pdfBusy,
           onPdf: _pdf,
         ),
@@ -1307,10 +1308,12 @@ class _SetupCard extends StatelessWidget {
 class _GameActions extends StatelessWidget {
   const _GameActions({
     required this.game,
+    required this.api,
     required this.pdfBusy,
     required this.onPdf,
   });
   final V3Game game;
+  final V3GamesApi api;
   final bool pdfBusy;
   final VoidCallback onPdf;
 
@@ -1323,10 +1326,9 @@ class _GameActions extends StatelessWidget {
         SizedBox(
             width: double.infinity,
             child: _WatchButton(onTap: watch, label: 'Watch animation')),
-
         const SizedBox(height: 10),
       ],
-      _PdfPreviewCard(game: game, busy: pdfBusy, onTap: onPdf),
+      _PdfPreviewCard(game: game, api: api, busy: pdfBusy, onTap: onPdf),
     ]);
   }
 }
@@ -1334,16 +1336,17 @@ class _GameActions extends StatelessWidget {
 /// A little picture of the card, what it is, and a share circle.
 class _PdfPreviewCard extends StatelessWidget {
   const _PdfPreviewCard(
-      {required this.game, required this.busy, required this.onTap});
+      {required this.game,
+      required this.busy,
+      required this.api,
+      required this.onTap});
   final V3Game game;
+  final V3GamesApi api;
   final bool busy;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final img = game.phasePictures.isNotEmpty
-        ? game.phasePictures.first.url
-        : game.image.trim();
     return Material(
       color: V3.card,
       shape: RoundedRectangleBorder(
@@ -1357,39 +1360,7 @@ class _PdfPreviewCard extends StatelessWidget {
           child: Row(children: [
             Transform.rotate(
               angle: -0.07,
-              child: Container(
-                width: 52,
-                height: 70,
-                padding: const EdgeInsets.fromLTRB(4, 12, 4, 4),
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(5),
-                    boxShadow: const [
-                      BoxShadow(
-                          color: Color(0x80000000),
-                          blurRadius: 10,
-                          offset: Offset(0, 4))
-                    ]),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: img.isEmpty
-                      ? const ColoredBox(color: Color(0xFF2E7D32))
-                      // A small decode (the full 1800px picture went black
-                      // on the iPhone home-screen app, as V3GameImage did
-                      // before 13 Nov); HttpGet so the resize applies on web.
-                      : CachedNetworkImage(
-                          imageUrl: img,
-                          fit: BoxFit.cover,
-                          alignment: Alignment.topCenter,
-                          memCacheWidth: 240,
-                          imageRenderMethodForWeb:
-                              ImageRenderMethodForWeb.HttpGet,
-                          placeholder: (_, __) =>
-                              const ColoredBox(color: Color(0xFF2E7D32)),
-                          errorWidget: (_, __, ___) =>
-                              const ColoredBox(color: Color(0xFF2E7D32))),
-                ),
-              ),
+              child: _MiniGameCard(game: game, api: api),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -1419,6 +1390,153 @@ class _PdfPreviewCard extends StatelessWidget {
           ]),
         ),
       ),
+    );
+  }
+}
+
+/// The game card PDF in miniature: a club-colour header with the crest and a
+/// white name line, a stripe in the second colour, the game picture shown
+/// whole, then a few grey text lines. Branded like the PDF, by the viewer's
+/// default club (CoachSmart green when there is none).
+class _MiniGameCard extends StatelessWidget {
+  const _MiniGameCard({required this.game, required this.api});
+  final V3Game game;
+  final V3GamesApi api;
+
+  static const _pitch = Color(0xFF3C7D3A);
+
+  static Color? _hex(String v) {
+    final h = v.trim().replaceFirst('#', '');
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(h)) return null;
+    return Color(0xFF000000 | int.parse(h, radix: 16));
+  }
+
+  static double _lum(Color c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+
+  static double _dist(Color a, Color b) =>
+      ((a.r - b.r).abs() + (a.g - b.g).abs() + (a.b - b.b).abs()) / 3;
+
+  /// Header and stripe colours, picked as the PDF's theme does: the club's
+  /// colours that aren't near white, the stripe a clearly different one (or a
+  /// shade of the first).
+  static (Color, Color) _theme(List<String> colours) {
+    final c = [
+      for (final v in colours)
+        if (_hex(v) case final x? when _lum(x) < 0.92) x
+    ];
+    final p = c.isNotEmpty ? c.first : const Color(0xFF2D7A00);
+    final s = c.skip(1).where((x) => _dist(x, p) > 0.25).firstOrNull ??
+        Color.lerp(p, _lum(p) > 0.3 ? Colors.black : Colors.white,
+            _lum(p) > 0.3 ? 0.4 : 0.35)!;
+    return (p, s);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final img = game.phasePictures.isNotEmpty
+        ? game.phasePictures.first.url
+        : game.image.trim();
+    return FutureBuilder<({int club, List<String> colours})?>(
+      future: api.cardBrand(),
+      builder: (context, snap) {
+        final brand = snap.data;
+        final (p, s) = _theme(brand?.colours ?? const []);
+        final onP = _lum(p) > 0.45 ? const Color(0xFF14181B) : Colors.white;
+        Widget line(double w, Color c, {double h = 2.5}) => Container(
+            width: w,
+            height: h,
+            decoration: BoxDecoration(
+                color: c, borderRadius: BorderRadius.circular(h)));
+        return Container(
+          width: 56,
+          height: 78,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(5),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x80000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 4))
+              ]),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            // Header: crest + "name" bars, as on the PDF hero.
+            Container(
+              height: 17,
+              color: p,
+              padding: const EdgeInsets.symmetric(horizontal: 4),
+              child: Row(children: [
+                if (brand != null) ...[
+                  V3CrestImage(
+                      'https://gyfporsbdftvtakdvukt.supabase.co/storage/v1/object/public/crests/club-${brand.club}-e.png',
+                      size: 11),
+                  const SizedBox(width: 3),
+                ],
+                Expanded(
+                  child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        line(16, onP.withValues(alpha: 0.6), h: 1.5),
+                        const SizedBox(height: 2),
+                        line(30, onP, h: 3),
+                      ]),
+                ),
+              ]),
+            ),
+            Container(height: 2, color: s),
+            // The game picture, whole (a cover crop of a wide pitch showed
+            // only grass).
+            Container(
+              height: 34,
+              margin: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              decoration: BoxDecoration(
+                  color: _pitch, borderRadius: BorderRadius.circular(2)),
+              clipBehavior: Clip.antiAlias,
+              child: img.isEmpty
+                  ? null
+                  : kIsWeb
+                      // On the web the browser's own <img>, as the big
+                      // picture uses (the app-decoded copy never showed on
+                      // the iPhone home-screen app: only the green box).
+                      ? Image(
+                          image: NetworkImage(img,
+                              webHtmlElementStrategy:
+                                  WebHtmlElementStrategy.prefer),
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                      // A small decode (the full 1800px picture went black
+                      // on iPhones, as V3GameImage did before 13 Nov).
+                      : CachedNetworkImage(
+                          imageUrl: img,
+                          fit: BoxFit.contain,
+                          memCacheWidth: 240,
+                          placeholder: (_, __) => const SizedBox.shrink(),
+                          errorWidget: (_, __, ___) => const SizedBox.shrink()),
+            ),
+            // Step lines with numbered dots, like the card body.
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 4, 4, 0),
+              child: Column(children: [
+                for (final w in const [34.0, 28.0, 31.0]) ...[
+                  Row(children: [
+                    Container(
+                        width: 3,
+                        height: 3,
+                        decoration:
+                            BoxDecoration(color: s, shape: BoxShape.circle)),
+                    const SizedBox(width: 2),
+                    line(w, const Color(0xFFD5D9DE), h: 2),
+                  ]),
+                  const SizedBox(height: 2.5),
+                ],
+              ]),
+            ),
+          ]),
+        );
+      },
     );
   }
 }

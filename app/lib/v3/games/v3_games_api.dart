@@ -108,6 +108,40 @@ class V3GamesApi {
     }
   }
 
+  /// The club the game card PDF is branded with (the signed-in user's default
+  /// club): id and its colours, for the little card picture on the game page.
+  /// Null when there is no default club (the PDF is then CoachSmart green).
+  /// Kept for the session: one lookup however many games are opened.
+  Future<({int club, List<String> colours})?> cardBrand() {
+    if (_cardBrandUser != userId) _cardBrand = null;
+    _cardBrandUser = userId;
+    return _cardBrand ??= () async {
+      try {
+        final club = await myClubId();
+        if (club == null || club <= 0) return null;
+        final r = await SupaFlow.client
+            .from('clubs')
+            .select('primary_colour, secondary_colour, third_colour')
+            .eq('club_id', club)
+            .maybeSingle();
+        return (
+          club: club,
+          colours: [
+            '${r?['primary_colour'] ?? ''}',
+            '${r?['secondary_colour'] ?? ''}',
+            '${r?['third_colour'] ?? ''}',
+          ],
+        );
+      } catch (_) {
+        _cardBrand = null;
+        return null;
+      }
+    }();
+  }
+
+  static Future<({int club, List<String> colours})?>? _cardBrand;
+  static String? _cardBrandUser;
+
   /// clubs.club_name, '' when unknown.
   Future<String> clubName(int clubId) async {
     try {
@@ -335,6 +369,7 @@ class V3OfflineGamesApi extends V3GamesApi {
     this.coaching = const {},
     this.uid = 'test-user',
     this.email = 'coach@example.com',
+    this.brandColours = const [],
   })  : allGames = [...games],
         favourites = favourites ?? <int>{},
         notes = notes ?? <int, String>{};
@@ -349,6 +384,9 @@ class V3OfflineGamesApi extends V3GamesApi {
   final Map<int, String> coaching;
   final String uid, email;
 
+  /// The default club's colours for [cardBrand] (club = [clubId]).
+  final List<String> brandColours;
+
   /// Calls made, in order (for test assertions).
   final List<String> calls = [];
 
@@ -360,6 +398,9 @@ class V3OfflineGamesApi extends V3GamesApi {
   Future<int?> myClubId() async => clubId;
   @override
   Future<String> clubName(int clubId) async => club;
+  @override
+  Future<({int club, List<String> colours})?> cardBrand() async =>
+      clubId == null ? null : (club: clubId!, colours: brandColours);
   @override
   Future<Map<int, String>> coachClubs() async => {...coaching};
   @override
