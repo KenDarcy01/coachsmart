@@ -764,7 +764,7 @@ void main() {
       expect(t.getTopLeft(find.byKey(const ValueKey('pill-Mine'))).dx, 16);
       await t.tap(find.byKey(const ValueKey('new-plan')));
       await t.pumpAndSettle();
-      expect(find.text('Put a plan on a training'), findsOneWidget);
+      expect(find.text('Put a plan on a training'), findsNothing);
       await t.tap(find.byKey(const ValueKey('new-plan-build')));
       await t.pumpAndSettle();
       expect(asked, 1);

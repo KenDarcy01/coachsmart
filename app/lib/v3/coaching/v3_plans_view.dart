@@ -319,12 +319,6 @@ class _V3PlansViewState extends State<V3PlansView> {
                       title: 'Upload a plan',
                       sub: 'A doc or photos of a plan you already have',
                       onTap: () => Navigator.pop(ctx, 'upload')),
-                _TrayOption(
-                    key: const ValueKey('new-plan-event'),
-                    icon: Icons.calendar_month_outlined,
-                    title: 'Put a plan on a training',
-                    sub: 'Open the training in Events and tap Session plan',
-                    onTap: () => Navigator.pop(ctx, 'event')),
               ]),
         ),
       ),
@@ -335,8 +329,6 @@ class _V3PlansViewState extends State<V3PlansView> {
         newPlan(context);
       case 'upload':
         openPlanUpload(context);
-      case 'event':
-        _snack('Open the training in Events, then tap Session plan.');
     }
   }
 
