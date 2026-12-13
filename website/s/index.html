@@ -501,13 +501,25 @@ form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;borde
         const b = blocks[+el.dataset.a];
         let u = b.animation + brand;
         if (tk) u += '&tk=' + encodeURIComponent(tk);
+        savedY = window.scrollY;
         $('ovf').src = u; $('ov').classList.add('on');
+        document.body.style.overflow = 'hidden';
         history.pushState({ ov: 1 }, '');
       };
     });
   }
 
-  const closeOv = () => { $('ov').classList.remove('on'); $('ovf').src = 'about:blank'; };
+  // Closing the player puts the page back exactly where it was (the browser's own
+  // scroll restore on Back jumped the page up a couple of drills).
+  let savedY = 0;
+  if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+  const closeOv = () => {
+    if (!$('ov').classList.contains('on')) return;
+    $('ov').classList.remove('on'); $('ovf').src = 'about:blank';
+    document.body.style.overflow = '';
+    window.scrollTo(0, savedY);
+    requestAnimationFrame(() => window.scrollTo(0, savedY));
+  };
   $('ovx').onclick = () => { if (history.state && history.state.ov) history.back(); else closeOv(); };
   addEventListener('popstate', closeOv);
   load();
