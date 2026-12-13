@@ -102,7 +102,7 @@ class V3TimelineRow extends StatelessWidget {
             const SizedBox(width: 8),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.only(top: 7),
+                padding: const EdgeInsets.only(top: 6),
                 child: _teamTitle(cancelled),
               ),
             ),
@@ -166,7 +166,7 @@ class V3TimelineRow extends StatelessWidget {
         ],
       ),
       style: V3.inter(
-        18,
+        17,
         weight: FontWeight.w600,
         color: cancelled ? _faint : V3.text,
         height: 1.3,
@@ -182,7 +182,7 @@ class V3TimelineRow extends StatelessWidget {
       _hasMeet(cancelled) && _venue.isNotEmpty;
 
   TextStyle _timeStyle(Color color) => V3
-      .tight(17, weight: FontWeight.w700, color: color, height: 1.2)
+      .tight(16, weight: FontWeight.w700, color: color, height: 1.2)
       .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
 
   // "17:00 · DCC Astro", with the countdown after the time on the next
@@ -193,7 +193,7 @@ class V3TimelineRow extends StatelessWidget {
     final cd = item.isNext && !cancelled ? countdown(t, now) : '';
     final countdownText = Text(
       cd,
-      style: V3.inter(14, weight: FontWeight.w700, color: V3.green),
+      style: V3.inter(13, weight: FontWeight.w700, color: V3.green),
     );
     if (_hasMeet(cancelled)) {
       return Wrap(
@@ -202,7 +202,7 @@ class V3TimelineRow extends StatelessWidget {
         runSpacing: 2,
         children: [
           _timePair('Meet', e.meetTime.trim(), V3.text),
-          Text('·', style: V3.inter(15, color: _mutedSpec)),
+          Text('·', style: V3.inter(14, color: _mutedSpec)),
           _timePair('Starts', hhmm(t), V3.green),
           if (cd.isNotEmpty) countdownText,
         ],
@@ -219,13 +219,13 @@ class V3TimelineRow extends StatelessWidget {
           countdownText,
         ],
         if (_venue.isNotEmpty) ...[
-          Text(' · ', style: V3.inter(15, color: place)),
+          Text(' · ', style: V3.inter(14, color: place)),
           Flexible(
             child: Text(
               _venue,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: V3.inter(15, color: place),
+              style: V3.inter(14, color: place),
             ),
           ),
         ],
@@ -238,7 +238,7 @@ class V3TimelineRow extends StatelessWidget {
     return Text.rich(
       TextSpan(
         children: [
-          TextSpan(text: '$label ', style: V3.inter(14, color: _mutedSpec)),
+          TextSpan(text: '$label ', style: V3.inter(13, color: _mutedSpec)),
           TextSpan(text: time, style: _timeStyle(color)),
         ],
       ),
@@ -257,7 +257,7 @@ class V3TimelineRow extends StatelessWidget {
             _venue,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: V3.inter(15, color: _mutedSpec),
+            style: V3.inter(14, color: _mutedSpec),
           ),
         ),
       ],
@@ -269,8 +269,8 @@ class V3TimelineRow extends StatelessWidget {
   Widget _crest() {
     final initial = clubName.isNotEmpty ? clubName[0].toUpperCase() : '?';
     final fallback = Container(
-      width: 36,
-      height: 36,
+      width: 32,
+      height: 32,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
         color: Color(0xFF2A2F39),
@@ -278,10 +278,10 @@ class V3TimelineRow extends StatelessWidget {
       ),
       child: Text(
         initial,
-        style: V3.tight(17, weight: FontWeight.w700, color: _mutedSpec),
+        style: V3.tight(15, weight: FontWeight.w700, color: _mutedSpec),
       ),
     );
-    return V3CrestImage(crestUrl, size: 36, fallback: fallback);
+    return V3CrestImage(crestUrl, size: 32, fallback: fallback);
   }
 
   // The team beside its crest, quiet grey so the title leads (option A;
@@ -292,7 +292,7 @@ class V3TimelineRow extends StatelessWidget {
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
       style: V3.inter(
-        17,
+        15,
         weight: FontWeight.w700,
         color: cancelled ? _faint : V3.muted,
         height: 1.25,
@@ -336,7 +336,7 @@ class V3TimelineRow extends StatelessWidget {
           Text(
             e.squadName,
             style: V3.inter(
-              14,
+              13,
               weight: FontWeight.w600,
               color: cancelled ? _faint : V3.text,
             ),
@@ -404,8 +404,8 @@ class V3TimelineRow extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 12,
-              height: 12,
+              width: 10,
+              height: 10,
               decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
             ),
             const SizedBox(width: 6),
@@ -413,7 +413,7 @@ class V3TimelineRow extends StatelessWidget {
               '$n',
               style: V3
                   .inter(
-                19,
+                16,
                 weight: FontWeight.w700,
                 color: V3.text,
                 height: 1.2,
@@ -428,9 +428,9 @@ class V3TimelineRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         item(V3.green, e.acceptedCount),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         item(const Color(0xFF6A707B), e.noResponseCount),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         item(_softRed, e.declinedCount),
       ],
     );
@@ -522,7 +522,7 @@ class V3QuietDayRow extends StatelessWidget {
           padding: const EdgeInsets.only(top: 12, left: 4),
           child: Text(
             'Nothing on today',
-            style: V3.inter(15, color: _mutedSpec),
+            style: V3.inter(14, color: _mutedSpec),
           ),
         ),
       ),
@@ -780,7 +780,7 @@ class _Tag extends StatelessWidget {
       child: Text(
         text.toUpperCase(),
         style: V3.inter(
-          11,
+          10,
           weight: FontWeight.w700,
           color: color,
           letterSpacing: .8,
