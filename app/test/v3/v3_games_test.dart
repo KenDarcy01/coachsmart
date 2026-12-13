@@ -203,6 +203,28 @@ void main() {
   });
 
   group('widgets', () {
+    testWidgets('game card asks which club when linked to two of mine',
+        (tester) async {
+      const g = V3Game(
+          gameId: 704, name: 'Diagonal Delivery', clubId: 12, alsoClubIds: [1]);
+      final api = V3OfflineGamesApi(
+          games: [g], clubId: 12, club: 'Dublin GAA', coaching: {1: 'Clontarf'});
+      await tester.pumpWidget(MaterialApp(
+          home: V3GameDetailPage(
+              game: g,
+              api: api,
+              favourites: V3GameFavourites(api),
+              myClubId: 12,
+              showNotes: false)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Game card'));
+      await tester.pumpAndSettle();
+      expect(find.text('Which club is this card for?'), findsOneWidget);
+      await tester.tap(find.text('Clontarf'));
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('pdf:704:1'));
+    });
+
     testWidgets('game card shows tags and its heart', (tester) async {
       var hearts = 0;
       await tester.pumpWidget(MaterialApp(

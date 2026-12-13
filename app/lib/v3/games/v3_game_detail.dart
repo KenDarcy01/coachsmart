@@ -871,10 +871,56 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
     _snack(msg, warn: msg.startsWith('Could'));
   }
 
+  /// A game linked to two or more of my clubs: which club's crest and
+  /// colours go on the card (Ken 2026-12-13). Null = cancelled.
+  Future<int?> _pickBrand(List<int> ids) async {
+    final (names, def) =
+        await (widget.api.clubNames(ids), widget.api.myClubId()).wait;
+    if (!mounted) return null;
+    return showModalBottomSheet<int>(
+      context: context,
+      backgroundColor: V3.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Which club is this card for?', style: V3.tight(20)),
+            const SizedBox(height: 4),
+            Text('Its crest and colours go on the PDF',
+                style: V3.inter(14, color: V3.muted)),
+            const SizedBox(height: 8),
+            for (final id in ids)
+              ListTile(
+                key: ValueKey('card-brand-$id'),
+                minTileHeight: 60,
+                leading: V3CrestImage(
+                    'https://gyfporsbdftvtakdvukt.supabase.co/storage/v1/object/public/crests/club-$id-e.png',
+                    size: 36),
+                title: Text(names[id] ?? 'Club',
+                    style: V3.inter(17, weight: FontWeight.w600)),
+                trailing:
+                    id == def ? const Icon(Icons.check, color: V3.green) : null,
+                onTap: () => Navigator.of(ctx).pop(id),
+              ),
+          ]),
+        ),
+      ),
+    );
+  }
+
   Future<void> _pdf() async {
+    final ids = _g.tagClubIds.toSet().toList();
+    int? brandAs;
+    if (ids.length > 1) {
+      brandAs = await _pickBrand(ids);
+      if (brandAs == null || !mounted) return;
+    }
     setState(() => _pdfBusy = true);
     try {
-      final (bytes, name) = await widget.api.gameCardPdf(_g.gameId);
+      final (bytes, name) =
+          await widget.api.gameCardPdf(_g.gameId, brandAs: brandAs);
       if (!mounted) return;
       // Desktop web saves the card; phones get the share tray (Ken).
       await V3Share.pdf(context, bytes,
