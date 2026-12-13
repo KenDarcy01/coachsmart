@@ -544,6 +544,17 @@ function buildEmail(runDate: string, findings: Finding[], kpis: Record<string, a
       prow ? `<table style="width:100%;border-collapse:collapse"><tr><th style="text-align:left;${th}">Measure</th><th style="text-align:right;${th}">Last 24h</th><th style="text-align:right;${th}">7-day avg</th></tr>${prow}</table>`
            : `<p style="font-size:14px;color:#344054;margin:0">Not readable yet (see actions).</p>`);
   }
+  const up = kpis.uploads;
+  if (up) {
+    const urow = (label: string, v: unknown) => `<tr><td style="${td};color:#344054">${esc(label)}</td><td style="${td};text-align:right;font-weight:600;color:#101828">${esc(v)}</td></tr>`;
+    const refs = (up.refusals || []) as any[];
+    otherBoxes += box("Uploaded plans and games", `<table style="width:100%;border-collapse:collapse">
+      ${urow("Uploads sent", up.uploads)}${urow("Plans built", up.plans_built)}${urow("Game documents / games built", up.docs_built)}
+      ${urow("New games created", up.games_created)}${urow("Refused", up.refused)}${urow("Refused as inappropriate", up.inappropriate)}
+      ${urow("In the queue now", up.queued)}${urow("Being built now", up.building)}</table>` +
+      (refs.length ? `<div style="font-size:13px;color:#344054;margin-top:8px">${refs.map((r) =>
+        `<div style="padding:3px 0">${r.fail_kind === "inappropriate" ? "⚠️" : "•"} ${esc(r.coach || "A coach")}, ${esc(r.team || "")}: ${esc(r.why || "")}</div>`).join("")}</div>` : ""));
+  }
   const sites: any[] = Array.isArray(kpis.sites) ? kpis.sites : [];
   if (sites.length) {
     otherBoxes += box("Websites", sites.map((s) =>
@@ -618,6 +629,24 @@ Deno.serve(async (req) => {
   findings.push(...(op.findings as Finding[]), ...(st.findings as Finding[]));
   kpis.projects = op.projects;
   kpis.sites = st.sites;
+
+  // Uploaded plans and games (Ken 2026-12-13): what came in, what was built, refusals, the queue.
+  try {
+    const { data: up } = await sb.rpc("health_plan_uploads");
+    if (up) {
+      kpis.uploads = up;
+      for (const r of (up.refusals || []) as any[]) {
+        if (r.fail_kind !== "inappropriate") continue;
+        findings.push({ level: "warning", area: "Uploads", title: `Inappropriate upload refused: ${r.coach || "a coach"}, ${r.team || "team"}`,
+          detail: r.why || "", impact: "The files were deleted and the coach told why.",
+          action: "Check whether this coach should keep upload access." });
+      }
+      if (Number(up.oldest_queued_hours || 0) > 6) {
+        findings.push({ level: "warning", area: "Uploads", title: `An upload has waited ${up.oldest_queued_hours} hours`,
+          impact: "A coach is waiting for a plan or game.", action: "Check the hourly build thread is running." });
+      }
+    }
+  } catch (e) { console.warn("uploads", String(e)); }
 
   // Other apps' AI spend (Oma's Cookbook, 2026-12-08). Logs give the last 24h; the month total adds the
   // earlier nightly reports of this month. Anthropic limit check counts CoachSmart and Oma together.

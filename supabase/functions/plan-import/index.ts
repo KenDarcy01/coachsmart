@@ -84,10 +84,50 @@ function dayLabel(ts: string | null): string {
   return d.toLocaleDateString("en-IE", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
 }
 
+const esc = (s: unknown) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" } as any)[c]);
+
+// A refused upload (Ken 2026-12-13): email Ken who sent it and why; an inappropriate one has
+// its files deleted straight away. Runs once per upload (files emptied / emailed flag in progress).
+async function refused(sb: any, p: any) {
+  if (p.progress?.refusal_emailed) return;
+  const inappropriate = p.fail_kind === "inappropriate";
+  if (inappropriate) {
+    const paths = (Array.isArray(p.files) ? p.files : []).map((f: any) => String(f.path || "")).filter(Boolean);
+    if (paths.length) {
+      const { error } = await sb.storage.from(BUCKET).remove(paths);
+      if (error) console.warn("refused remove", p.id, error.message);
+      else await sb.from("plan_imports").update({ files: [] }).eq("id", p.id);
+    }
+  }
+  const [{ data: u }, { data: t }] = await Promise.all([
+    sb.from("users").select("first_name, last_name, email").eq("user_id", p.user_id).maybeSingle(),
+    sb.from("teams").select("team_name, clubs(club_name)").eq("team_id", p.team_id).maybeSingle(),
+  ]);
+  const coach = [u?.first_name, u?.last_name].filter(Boolean).join(" ") || "A coach";
+  const what = p.kind === "plan" ? "session plan" : p.kind === "game" ? "game" : "games document";
+  const key = Deno.env.get("RESEND_API_KEY");
+  const to = (Deno.env.get("HEALTH_REPORT_TO") || "ken.darcy@gmail.com").split(",").map((x) => x.trim()).filter(Boolean);
+  if (key) {
+    const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1b1f24">
+      <p><b>${inappropriate ? "Inappropriate upload refused" : "Upload refused"}</b></p>
+      <p>${esc(coach)}${u?.email ? ` (${esc(u.email)})` : ""} sent a ${what} for ${esc(t?.team_name || "a team")}${(t as any)?.clubs?.club_name ? `, ${esc((t as any).clubs.club_name)}` : ""}.</p>
+      <p>Why: ${esc(p.error || "not given")}</p>
+      <p style="color:#6b7280">Upload ${p.id}. ${inappropriate ? "The files were deleted straight away." : "The files are deleted after 30 days."} The coach got a push with the reason. Three refusals in a week pause their uploads.</p></div>`;
+    const r = await fetch("https://api.resend.com/emails", {
+      method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ from: "CoachSmart <no-reply@coachsmart.app>", to,
+        subject: `${inappropriate ? "Inappropriate upload" : "Upload refused"}: ${coach}, ${t?.team_name || "team"}`, html }),
+    }).catch((e) => ({ ok: false, status: String(e) } as any));
+    if (!r.ok) console.warn("refusal email", p.id, r.status);
+  }
+  await sb.from("plan_imports").update({ progress: { ...(p.progress || {}), refusal_emailed: true } }).eq("id", p.id);
+}
+
 async function notify(sb: any, id: number) {
   const { data: p } = await sb.from("plan_imports")
-    .select("id, user_id, status, title, error, event_id, kind").eq("id", id).maybeSingle();
+    .select("id, user_id, team_id, status, title, error, event_id, kind, fail_kind, files, progress").eq("id", id).maybeSingle();
   if (!p || !["ready", "saved", "failed"].includes(p.status)) return { sent: 0 };
+  if (p.status === "failed") await refused(sb, p).catch((e) => console.warn("refused", id, String(e)));
   const { data: u } = await sb.from("users").select("fcm_token").eq("user_id", p.user_id).maybeSingle();
   if (!u?.fcm_token) return { sent: 0, reason: "no token" };
   let when = "";
@@ -106,12 +146,12 @@ async function notify(sb: any, id: number) {
   const body = games
     ? (ok
       ? (one
-        ? `${p.title || "Your game"} is in your club library. Tap to see it.`
-        : `${p.title || "Your games"}: now in your club library. Tap to see them.`)
-      : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your weekly limit.`)
+        ? `${p.title || "Your game"} is ready. Only you can see it until you add it to your club library.`
+        : `${p.title || "Your games"} are ready. Only you can see them until you add them to your club library.`)
+      : `${p.error || "We couldn't read it."} Tap to try again.`)
     : ok
     ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""} is in your plans. Tap to open it.`
-    : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`;
+    : `${p.error || "We couldn't read it."} Tap to try again.`;
   const res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);
   if (res === "dead") await sb.from("users").update({ fcm_token: null }).eq("user_id", p.user_id);
   else if (res !== "ok") console.warn("FCM", id, res);

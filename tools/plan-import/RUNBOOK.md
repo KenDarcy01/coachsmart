@@ -30,6 +30,13 @@ Word/PowerPoint: unzip or `soffice --headless --convert-to pdf`, then render pag
 coach's `note` and, on a redo, `fix_note` (what they want fixed; the previous plan is `plan_id`, games `new_game_ids`).
 
 Not a session plan, or unreadable: `select public.plan_worker_fail(<id>, '<one plain sentence for the coach>');`
+Inappropriate (offensive, explicit, abusive, or nothing to do with coaching, e.g. photos of people):
+`select public.plan_worker_fail(<id>, '<neutral sentence, e.g. This upload isn''t a coaching plan, so we couldn''t use it.>', 'inappropriate');`
+Never describe the content back to the coach and never open/keep it beyond what's needed to judge it. Every refusal
+emails Ken (coach, team, reason); inappropriate files are deleted at once; refusals count towards the weekly limit
+and 3 refusals in 7 days pause the coach's uploads (Ken 2026-12-13).
+New games from an upload go live PRIVATE to the coach (games.private_to) until they edit one, use it in a plan or
+tap "Add to club library" (rpc game_release).
 (e.g. "The photos were too blurry to read. Try again in good light, one page per photo."). It does not count
 towards their limit. Then go to the next upload.
 
