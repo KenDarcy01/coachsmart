@@ -17,6 +17,7 @@ import '../game_upload/v3_game_upload_services.dart' show guCompressPhoto;
 import '../session_plan/v3_session_plan_widgets.dart';
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
+import 'v3_plan_import_cards.dart' show V3UploadSent;
 import 'v3_plan_upload_api.dart';
 
 class _Picked {
@@ -67,6 +68,9 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
   final _files = <_Picked>[];
   final _note = TextEditingController();
   bool _busy = false, _picking = false;
+
+  /// The upload just sent: the page shows it in the queue (Ken 2026-12-13).
+  int? _sentId;
 
   @override
   void initState() {
@@ -230,8 +234,10 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
         return;
       }
       planUploadsChanged.value++;
-      spSnack(context, "Sent. We'll send you a push when it's ready.");
-      Navigator.of(context).maybePop(true);
+      setState(() {
+        _busy = false;
+        _sentId = (r['id'] as num?)?.toInt() ?? -1;
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() => _busy = false);
@@ -262,7 +268,29 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
     );
   }
 
+  /// Clear the form for the next one (same team).
+  void _again() => setState(() {
+        _sentId = null;
+        _files.clear();
+        _note.clear();
+        _eventId = null;
+      });
+
   Widget _body() {
+    if (_sentId != null) {
+      return V3UploadSent(
+        id: _sentId!,
+        api: widget.api,
+        message: widget.games
+            ? "We'll draw the games and send you a push when they're ready to check."
+            : "We'll send you a push when it's ready.",
+        doneLabel: widget.games ? 'Done' : 'See it on Plans',
+        againLabel:
+            widget.games ? 'Upload another document' : 'Upload another plan',
+        onDone: () => Navigator.of(context).maybePop(true),
+        onAgain: _again,
+      );
+    }
     final teams = _teams;
     if (_failed) {
       return Center(

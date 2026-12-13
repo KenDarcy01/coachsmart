@@ -64,8 +64,17 @@ class V3PlanImportCards extends StatefulWidget {
       {super.key,
       this.games = false,
       this.title,
+      this.onlyId,
+      this.compact = false,
       this.api = const V3PlanUploadApi()});
   final bool games;
+
+  /// Just this upload, as the full card (the screen after Send).
+  final int? onlyId;
+
+  /// Waiting and working uploads as short cards with a step bar; a tap opens
+  /// the full card (Plans and Add Game lists).
+  final bool compact;
 
   /// A section heading shown above the cards (only when there are some).
   final String? title;
@@ -104,8 +113,9 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
     try {
       final l = await widget.api.list();
       if (mounted) {
-        setState(
-            () => _list = l.where((p) => p.isGames == widget.games).toList());
+        setState(() => _list = widget.onlyId != null
+            ? l.where((p) => p.id == widget.onlyId).toList()
+            : l.where((p) => p.isGames == widget.games).toList());
       }
     } catch (_) {}
   }
@@ -137,7 +147,8 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
       for (final p in _list)
         Padding(
           padding: const EdgeInsets.only(bottom: 12, top: 4),
-          child: _card(p),
+          child:
+              widget.compact && (p.waiting || p.working) ? _short(p) : _card(p),
         ),
     ]);
   }
@@ -218,6 +229,94 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
     );
   }
 
+  /// Short card: name, where it is, a five step bar. Tap for the full card.
+  Widget _short(PlanImport p) {
+    final at = stageOf(p);
+    final line = p.waiting
+        ? 'In the queue · ${queueLine(p)}'
+        : at == 2
+            ? (p.isOneGame
+                ? 'Reading your game'
+                : p.isGames
+                    ? 'Reading your document'
+                    : 'Reading your plan')
+            : buildLine(p);
+    return Material(
+      key: ValueKey('plan-import-${p.id}'),
+      color: V3.card,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: V3.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: () => showModalBottomSheet(
+          context: context,
+          backgroundColor: V3.bg,
+          isScrollControlled: true,
+          builder: (_) => SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              child: V3PlanImportCards(onlyId: p.id, api: widget.api),
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(p.isOneGame ? 'Your game' : p.teamName,
+                          style: V3.inter(16.5, weight: FontWeight.w700)),
+                      const SizedBox(height: 2),
+                      Text(line,
+                          style: V3.inter(14, color: V3.muted, height: 1.35)),
+                    ]),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                    color: V3.amberTint,
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(p.waiting ? 'QUEUED' : 'BUILDING',
+                    style: V3.inter(12,
+                        weight: FontWeight.w700, color: V3.amberText)),
+              ),
+            ]),
+            const SizedBox(height: 10),
+            Row(children: [
+              for (var i = 0; i < 5; i++) ...[
+                if (i > 0) const SizedBox(width: 4),
+                Expanded(
+                  child: Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                        color: i < at
+                            ? V3.green
+                            : i == at
+                                ? V3.amber
+                                : V3.barGrey,
+                        borderRadius: BorderRadius.circular(3)),
+                  ),
+                ),
+              ],
+            ]),
+            if (p.eta != null) ...[
+              const SizedBox(height: 7),
+              Text('Ready by about ${puTime(p.eta!)} · tap for details',
+                  style: V3.inter(13, color: V3.muted)),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+
   List<Widget> _steps(PlanImport p) {
     final step = '${p.progress['step'] ?? ''}';
     final blocks = p.progress['blocks'], games = p.progress['games'];
@@ -225,6 +324,11 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
     final readDone = step == 'building' || step == 'ready';
     final rows = <(int, String, String)>[
       (2, 'Sent', ''),
+      (
+        p.waiting ? 1 : 2,
+        'In the queue',
+        p.waiting ? queueLine(p) : '',
+      ),
       (
         readDone ? 2 : (p.working ? 1 : 0),
         p.isOneGame
@@ -290,4 +394,94 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
         ),
     ];
   }
+}
+
+/// Where an upload is: 0 sent, 1 in the queue, 2 reading, 3 drawing, 4 ready.
+int stageOf(PlanImport p) {
+  if (p.ready) return 4;
+  if (p.waiting) return 1;
+  final step = '${p.progress['step'] ?? ''}';
+  return step == 'building' || p.status == 'building' ? 3 : 2;
+}
+
+String _ord(int n) {
+  final t = n % 100;
+  if (t >= 11 && t <= 13) return '${n}th';
+  return switch (n % 10) {
+    1 => '${n}st',
+    2 => '${n}nd',
+    3 => '${n}rd',
+    _ => '${n}th'
+  };
+}
+
+/// "2nd in line · next build starts at 15:05".
+String queueLine(PlanImport p) => [
+      if (p.queuePos != null) '${_ord(p.queuePos!)} in line',
+      if (p.startAt != null) 'build starts at ${puTime(p.startAt!)}',
+    ].join(' · ');
+
+/// "3 already in your library, 2 new" while games are drawn.
+String buildLine(PlanImport p) {
+  final reused = p.progress['reused'], fresh = p.progress['new'];
+  final base =
+      p.isOneGame ? 'Drawing and animating it' : 'Drawing and animating games';
+  if (p.isOneGame || (reused == null && fresh == null)) return base;
+  return '$base · ${fresh ?? 0} new';
+}
+
+/// The screen after Send (Ken 2026-12-13): a tick, "Sent and in the queue",
+/// the upload's full card with its steps, then Done and "another".
+class V3UploadSent extends StatelessWidget {
+  const V3UploadSent(
+      {super.key,
+      required this.id,
+      required this.message,
+      required this.doneLabel,
+      required this.againLabel,
+      required this.onDone,
+      required this.onAgain,
+      this.api = const V3PlanUploadApi()});
+  final int id;
+  final String message, doneLabel, againLabel;
+  final VoidCallback onDone, onAgain;
+  final V3PlanUploadApi api;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+        top: false,
+        child: ListView(
+          key: const ValueKey('upload-sent'),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
+          children: [
+            Center(
+              child: Container(
+                width: 64,
+                height: 64,
+                decoration: const BoxDecoration(
+                    color: V3.greenTint, shape: BoxShape.circle),
+                child: const Icon(Icons.check, color: V3.green, size: 36),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text('Sent and in the queue',
+                textAlign: TextAlign.center,
+                style: V3.inter(21, weight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text('$message You can leave this screen.',
+                textAlign: TextAlign.center,
+                style: V3.inter(15, color: V3.muted, height: 1.4)),
+            const SizedBox(height: 14),
+            if (id > 0) V3PlanImportCards(onlyId: id, api: api),
+            const SizedBox(height: 4),
+            SpButton(doneLabel,
+                key: const ValueKey('sent-done'), onPressed: onDone),
+            const SizedBox(height: 10),
+            SpButton(againLabel,
+                key: const ValueKey('sent-again'),
+                outline: true,
+                onPressed: onAgain),
+          ],
+        ),
+      );
 }

@@ -14,8 +14,6 @@
 // * With [onPick] the view is a picker ("Use a saved plan" on an event):
 //   only reusable plans show, and a tap previews the plan with "Use This
 //   Plan".
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../games/v3_games.dart';
@@ -394,7 +392,7 @@ class _V3PlansViewState extends State<V3PlansView> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
         if (!_picking) ...[
-          const V3PlanImportCards(),
+          const V3PlanImportCards(compact: true, title: 'Being built'),
           _SectionLabel('On events', count: events.length),
           if (_eventsFailed)
             const _Note('The plans on your events could not be loaded. '
@@ -645,8 +643,8 @@ class _TrayOption extends StatelessWidget {
       );
 }
 
-/// A plan: title, chips, the "at a glance" bar and a strip of its game
-/// pictures (layout A, Ken 2026-12-13). Club plans keep the grey line.
+/// A plan: title, chips and the "at a glance" bar (no pictures, Ken
+/// 2026-12-13). Club plans keep the grey line.
 class _PlanCard extends StatelessWidget {
   const _PlanCard(
       {super.key, required this.plan, this.club = false, this.onTap});
@@ -688,18 +686,6 @@ class _PlanCard extends StatelessWidget {
             if (p.blocks.length > 1) ...[
               const SizedBox(height: 10),
               _Glance(p.blocks),
-            ],
-            if (p.pictures.isNotEmpty) ...[
-              const SizedBox(height: 10),
-              Row(children: [
-                for (var i = 0; i < 4; i++) ...[
-                  if (i > 0) const SizedBox(width: 6),
-                  Expanded(
-                      child: i < p.pictures.length
-                          ? _Thumb(p.pictures[i])
-                          : const SizedBox.shrink()),
-                ],
-              ]),
             ],
           ]),
         ),
@@ -745,23 +731,3 @@ class _Glance extends StatelessWidget {
       );
 }
 
-class _Thumb extends StatelessWidget {
-  const _Thumb(this.url);
-  final String url;
-  @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Container(
-          height: 52,
-          color: V3.card2,
-          child: Image(
-            image: kIsWeb
-                ? NetworkImage(url,
-                    webHtmlElementStrategy: WebHtmlElementStrategy.prefer)
-                : CachedNetworkImageProvider(url) as ImageProvider,
-            fit: BoxFit.cover,
-            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-          ),
-        ),
-      );
-}

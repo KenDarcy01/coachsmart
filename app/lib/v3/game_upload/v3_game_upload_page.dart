@@ -102,6 +102,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   bool _ai = false;
   _Stage _stage = _Stage.create;
 
+  /// A game just sent for building: the page shows it in the queue.
+  int? _sentId;
+
   // Create.
   static const GuMedia _tab = GuMedia.photo;
   final List<GuPhoto> _photos = [];
@@ -258,11 +261,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         _photos.clear();
         _desc.clear();
         _asPhases = false;
+        _sentId = (r['id'] as num?)?.toInt() ?? -1;
       });
-      _say(
-          "Sent. We'll draw and animate it and send you a push when it's "
-          "ready to check, usually within 1 to 2 hours.",
-          ms: 6000);
     } catch (_) {
       if (!mounted) return;
       setState(() => _sending = false);
@@ -882,12 +882,21 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                     style: V3.tight(18, weight: FontWeight.w600)),
               ),
         body: switch (_stage) {
+          _Stage.create when _sentId != null => V3UploadSent(
+              id: _sentId!,
+              message:
+                  "We'll draw it and send you a push when it's ready to check.",
+              doneLabel: 'Done',
+              againLabel: 'Add another game',
+              onDone: () => Navigator.of(context).maybePop(),
+              onAgain: () => setState(() => _sentId = null)),
           _Stage.create => _buildCreate(),
           _Stage.processing => _buildProcessing(),
           _Stage.review => _buildReview(),
         },
         // In the bottom bar so messages show above the button.
         bottomNavigationBar: switch (_stage) {
+          _Stage.create when _sentId != null => null,
           _Stage.create => _queue
               ? _footer(_PrimaryButton(
                   label: 'Send for building',
@@ -986,7 +995,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           _DocRow(onTap: () => openPlanUpload(context, games: true)),
         ],
         if (_docOn)
-          const V3PlanImportCards(games: true, title: 'Your games being built'),
+          const V3PlanImportCards(
+              games: true, compact: true, title: 'Your games being built'),
       ],
     );
   }

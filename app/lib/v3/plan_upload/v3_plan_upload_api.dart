@@ -77,7 +77,9 @@ class PlanImport {
         title = '${j['title'] ?? ''}',
         planId = (j['plan_id'] as num?)?.toInt(),
         redoCount = (j['redo_count'] as num?)?.toInt() ?? 0,
-        kind = '${j['kind'] ?? 'plan'}';
+        kind = '${j['kind'] ?? 'plan'}',
+        queuePos = (j['queue_pos'] as num?)?.toInt(),
+        startAt = puMoment(j['start_at']);
 
   final int id;
   final String status; // queued reading building ready failed redo
@@ -91,6 +93,11 @@ class PlanImport {
   /// 'plan'; 'games' for a document of games, 'game' for one game (both
   /// sent from Add Game).
   final String kind;
+
+  /// Place in the whole queue (1 = next) and when the run that takes it
+  /// starts; only while it waits.
+  final int? queuePos;
+  final DateTime? startAt;
   bool get isGames => kind != 'plan';
   bool get isOneGame => kind == 'game';
 
