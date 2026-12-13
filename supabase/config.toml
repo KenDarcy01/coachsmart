@@ -435,3 +435,8 @@ verify_jwt = false
 
 [functions.drill-anim]
 verify_jwt = false
+
+# Session plan share links (coachsmart.app/s/<club>?k=<token>): the page may have no login
+# ("anyone" links); the function checks the user's JWT itself for club/team links
+[functions.plan-share]
+verify_jwt = false

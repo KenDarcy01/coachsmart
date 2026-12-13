@@ -6,7 +6,8 @@
       "ignore": ["firebase.json", "**/.git/**", "**/.DS_Store"],
       "rewrites": [
         { "source": "/lotto/**", "destination": "/lotto/index.html" },
-        { "source": "/g/**", "destination": "/g/index.html" }
+        { "source": "/g/**", "destination": "/g/index.html" },
+        { "source": "/s/**", "destination": "/s/index.html" }
       ],
       "headers": [
         {
@@ -16,7 +17,7 @@
           ]
         },
         {
-          "regex": "^/club/.*|^/lotto/admin\\.html.*",
+          "regex": "^/club/.*|^/lotto/admin\\.html.*|^/s/.*",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
           ]
