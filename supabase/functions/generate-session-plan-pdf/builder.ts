@@ -357,9 +357,31 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
   }
 
   // ── Card body items (shared by A4 and phone) ──
-  function bodyItems(b: Block, w: number, s: { body: number; lh: number; lab: number; pt: number; plh: number; call: number; clh: number }, videoInText: boolean): Item[] {
+  type BodyS = { body: number; lh: number; lab: number; pt: number; plh: number; call: number; clh: number };
+  /** Intro lines then numbered steps (numbers start at 1). */
+  function stepItems(intro: string[], steps: string[], w: number, s: BodyS, introColour: RGB = fixed.body): Item[] {
     const items: Item[] = [];
-    const { intro, steps } = splitSteps(b.desc);
+    const descLines = intro.flatMap(p => wrap(p, f.reg, s.body, w));
+    descLines.forEach(l => items.push({ h: s.lh, draw: (c, x, t) => c.text(l, x, t + (s.lh - s.body) / 2, s.body, f.reg, introColour) }));
+    const d = s.body * 1.6;
+    steps.forEach((st, i) => {
+      const lines = wrap(st, f.reg, s.body, w - d - 7);
+      const top0 = i === 0 && descLines.length ? 4 : 0;
+      items.push({
+        h: top0 + lines.length * s.lh + 3,
+        draw: (c, x, t) => {
+          const y = t + top0;
+          c.circle(x + d / 2, y + s.lh / 2, d / 2, th.s);
+          c.textCenter(String(i + 1), x + d / 2, y + s.lh / 2 - s.body * 0.4, s.body * 0.82, f.head, th.onS);
+          lines.forEach((l, k) => c.text(l, x + d + 7, y + k * s.lh + (s.lh - s.body) / 2, s.body, f.reg, fixed.body));
+        },
+      });
+    });
+    return items;
+  }
+  function bodyItems(b: Block, w: number, s: BodyS, videoInText: boolean, withDesc = true): Item[] {
+    const items: Item[] = [];
+    const { intro, steps } = withDesc ? splitSteps(b.desc) : { intro: [] as string[], steps: [] as string[] };
     const descLines = intro.flatMap(p => wrap(p, f.reg, s.body, w));
     descLines.forEach(l => items.push({ h: s.lh, draw: (c, x, t) => c.text(l, x, t + (s.lh - s.body) / 2, s.body, f.reg, fixed.body) }));
     // numbered steps: small circle with the number, text hanging beside it
@@ -501,32 +523,48 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     const nameLines = wrap(b.name, f.head, 18, w - 28 - 37).slice(0, 2);
     const bandH = 11 + 8.5 + 7 + Math.max(28, nameLines.length * 21) + 12;
     // Diagrams run the full card width; only very tall ones are capped (page height follows content).
-    // Phase pictures stack full width, each under a "Phase N" strip.
-    const PSTRIP = 26;
-    const phaseH = (b.phases || []).map(p => Math.min(w * p.image.height / p.image.width, w * 1.25));
-    const imgH = b.phases ? phaseH.reduce((a, h) => a + h + PSTRIP, 0)
-      : b.image ? Math.min(w * b.image.height / b.image.width, w * 1.25) : 0;
-    const imgW = b.phases ? w : b.image ? imgH * b.image.width / b.image.height : 0;
-    const items = bodyItems(b, w - 28, PHS, true);
-    const bodyH = items.reduce((a, it) => a + it.h, 0);
-    const h = bandH + imgH + 12 + bodyH + 14;
+    // Phases (Ken 2026-12-13): "Phase N" strip, its picture, then that phase's steps, then the next
+    // phase; coaching points, make it harder and the video come after the last phase.
+    const PSTRIP = 26, tw = w - 28;
+    const picH = (im: PDFImage) => Math.min(w * im.height / im.width, w * 1.25);
+    const pb = b.phases ? splitPhases(b.desc, b.phases.map(p => p.label)) : null;
+    const tagged = pb ? pb.filter(q => q.tag) : [];
+    const lead = pb ? pb.filter(q => !q.tag) : [];
+    const interleave = !!b.phases && tagged.length === b.phases.length && pb!.indexOf(tagged[0]) === lead.length;
+    // Segments: pictures (drawn inside the card clip) and text items, top to bottom.
+    type Seg = { kind: "strip"; label: string } | { kind: "pic"; image: PDFImage; h: number } | { kind: "items"; items: Item[] } | { kind: "gap"; h: number };
+    const segs: Seg[] = [];
+    if (interleave) {
+      const leadText = lead.flatMap(l => l.intro);
+      if (leadText.length) segs.push({ kind: "gap", h: 12 }, { kind: "items", items: stepItems(leadText, [], tw, PHS, fixed.muted) }, { kind: "gap", h: 10 });
+      b.phases!.forEach((p, i) => {
+        const blk = tagged[i];
+        segs.push({ kind: "strip", label: p.label }, { kind: "pic", image: p.image, h: picH(p.image) }, { kind: "gap", h: 12 });
+        if (blk.sub) segs.push({ kind: "items", items: stepItems([blk.sub], [], tw, { ...PHS, body: PHS.body * 0.92 }, fixed.muted) }, { kind: "gap", h: 4 });
+        segs.push({ kind: "items", items: stepItems(blk.intro, blk.steps, tw, PHS) }, { kind: "gap", h: 12 });
+      });
+      segs.push({ kind: "items", items: bodyItems(b, tw, PHS, true, false) });
+    } else {
+      if (b.phases) b.phases.forEach(p => segs.push({ kind: "strip", label: p.label }, { kind: "pic", image: p.image, h: picH(p.image) }));
+      else if (b.image) segs.push({ kind: "pic", image: b.image, h: picH(b.image) });
+      segs.push({ kind: "gap", h: 12 }, { kind: "items", items: bodyItems(b, tw, PHS, true) });
+    }
+    const segH = (s: Seg) => s.kind === "strip" ? PSTRIP : s.kind === "pic" || s.kind === "gap" ? s.h : s.items.reduce((a, it) => a + it.h, 0);
+    const h = bandH + segs.reduce((a, s) => a + segH(s), 0) + 14;
     c.clipped(x, top, w, h, 14, () => {
       c.rect(x, top, w, h, fixed.white);
       c.rect(x, top, w, bandH, b.colour);
-      if (b.phases) {
-        let py = top + bandH;
-        b.phases.forEach((p, i) => {
+      let py = top + bandH;
+      for (const s of segs) {
+        if (s.kind === "strip") {
           c.rect(x, py, w, PSTRIP, fixed.head);
-          c.text(fitLine(p.label, f.bold, 10.5, 8, w - 28)[0], x + 14, py + (PSTRIP - 10.5) / 2, 10.5, f.bold, fixed.ink);
-          py += PSTRIP;
-          const ih = phaseH[i], iw = ih * p.image.width / p.image.height;
-          if (iw < w - 1) c.rect(x, py, w, ih, fixed.tint);
-          c.image(p.image, x + (w - iw) / 2, py, iw, ih);
-          py += ih;
-        });
-      } else {
-        if (b.image && imgW < w - 1) c.rect(x, top + bandH, w, imgH, fixed.tint);
-        if (b.image) c.image(b.image, x + (w - imgW) / 2, top + bandH, imgW, imgH);
+          c.text(fitLine(s.label, f.bold, 10.5, 8, w - 28)[0], x + 14, py + (PSTRIP - 10.5) / 2, 10.5, f.bold, fixed.ink);
+        } else if (s.kind === "pic") {
+          const iw = s.h * s.image.width / s.image.height;
+          if (iw < w - 1) c.rect(x, py, w, s.h, fixed.tint);
+          c.image(s.image, x + (w - iw) / 2, py, iw, s.h);
+        }
+        py += segH(s);
       }
     });
     c.rrect(x, top, w, h, 14, null, fixed.line, 1);
@@ -541,8 +579,11 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     c.circle(x + 14 + 14, r2 + nameBlock / 2, 14, onC);
     c.textCenter(b.badge, x + 28, r2 + nameBlock / 2 - 6.5, 13, f.head, b.colour);
     nameLines.forEach((l, i) => c.text(l, x + 14 + 37, r2 + (nameBlock - nameLines.length * 21) / 2 + i * 21 + 1.5, 18, f.head, onC));
-    let y = top + bandH + imgH + 12;
-    for (const it of items) { it.draw(c, x + 14, y); y += it.h; }
+    let y = top + bandH;
+    for (const s of segs) {
+      if (s.kind === "items") { let yy = y; for (const it of s.items) { it.draw(c, x + 14, yy); yy += it.h; } }
+      y += segH(s);
+    }
     return h;
   }
 
@@ -780,39 +821,29 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
       });
       y += headH + tallest * sc + 18;
     } else if (img) {
-      // Diagram on the left, boxes under it, steps on the right when that keeps it bigger.
-      const sw = (CW - 16) * 0.42, sx2 = M + sw + 16, sw2 = CW - sw - 16;
-      const room = bottom - y - colsH - 18;
-      const maxH = Math.max(190, Math.min(img.width >= img.height ? 330 : 400, room));
-      const sc = Math.min(CW / img.width, maxH / img.height);
-      const sideLeft = (cc: Canvas | null, t: number) => {
+      // One picture (Ken 2026-12-13: the side layout looked odd next to the phase pages).
+      // Picture on the left at phase-tile size (wider when the picture is landscape), set-up and
+      // the video beside it, then "How to play" across the page and the points boxes side by side.
+      const land = img.width > img.height * 1.2;
+      const gap = 16, pw = land ? (CW - gap) * 0.6 : (CW - gap) / 2, rx2 = M + pw + gap, rw2 = CW - pw - gap;
+      const ph = Math.min(pw * img.height / img.width, 360), pw2 = ph * img.width / img.height;
+      const sideH = (cc: Canvas | null, t: number) => {
         let yy = t;
-        const s2 = Math.min(sw / img.width, 300 / img.height);
-        const iw = img.width * s2, ih = img.height * s2;
-        if (cc) { cc.clipped(M, yy, iw, ih, 12, () => cc.image(img, M, yy, iw, ih)); cc.rrect(M, yy, iw, ih, 12, null, fixed.line, 1); }
-        yy += ih + 14;
-        for (const fn of [
-          (k: Canvas | null, tt: number) => gBox(k, "Coaching points", pts, M, tt, sw, th.pTint, th.pText, th.p, "check", th.onP),
-          (k: Canvas | null, tt: number) => gBox(k, "Make it harder", vars, M, tt, sw, th.sTint, th.sText, th.s, "up", th.onS),
-          (k: Canvas | null, tt: number) => gVideo(k, b.video, M, tt, sw),
-        ]) { const h = fn(cc, yy); if (h) yy += h + 10; }
+        const a = gSection(cc, "How to set up", setup, rx2, yy, rw2); if (a) yy += a + 12;
+        const v = gVideo(cc, b.video, rx2, yy, rw2); if (v) yy += v;
         return yy - t;
       };
-      const sideRight = (cc: Canvas | null, t: number) => {
-        const a = gSection(cc, "How to set up", setup, sx2, t, sw2);
-        return a + (a ? 12 : 0) + gPlay(cc, b.desc, labels, sx2, t + a + (a ? 12 : 0), sw2);
-      };
-      const normalFits = y + img.height * sc + 18 + colsH <= bottom;
-      const squeezed = img.width * sc < sw;
-      const sideH = Math.max(sideLeft(null, 0), sideRight(null, 0));
-      if ((!normalFits || squeezed) && img.height >= img.width * 0.8 && y + sideH <= bottom) {
-        sideLeft(c, y); sideRight(c, y);
-        return y + sideH + 12;
-      }
-      const iw = img.width * sc, ih = img.height * sc, ix = M + (CW - iw) / 2;
-      c.clipped(ix, y, iw, ih, 12, () => c.image(img, ix, y, iw, ih));
-      c.rrect(ix, y, iw, ih, 12, null, fixed.line, 1);
-      y += ih + 18;
+      const vidBeside = !!b.video;
+      const rowH = Math.max(ph, sideH(null, 0));
+      c.clipped(M, y, pw2, ph, 12, () => c.image(img, M, y, pw2, ph));
+      c.rrect(M, y, pw2, ph, 12, null, fixed.line, 1);
+      sideH(c, y);
+      y += rowH + 18;
+      const playH = gPlay(null, b.desc, labels, M, 0, CW);
+      if (playH) { if (y + playH > bottom) newCont(); gPlay(c, b.desc, labels, M, y, CW); y += playH + 18; }
+      const boxH = boxesRow(null, 0, !vidBeside);
+      if (boxH) { if (y + boxH > bottom) newCont(); boxesRow(c, y, !vidBeside); y += boxH + 12; }
+      return y;
     }
     if (y + colsH <= bottom) {
       let ly = y;
