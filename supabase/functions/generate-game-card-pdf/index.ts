@@ -38,7 +38,7 @@ serve(async (req) => {
     }
 
     const body = await req.json();
-    const { game_id, game_ids, user_id: userId, platform } = body;
+    const { game_id, game_ids, user_id: userId, platform, brand_as } = body;
     const isMobile = platform === 'mobile';
 
     // Accept either a single game_id or an array of game_ids
@@ -83,10 +83,25 @@ serve(async (req) => {
       third_colour: null,
     };
 
-    if (userRes.data?.default_club) {
+    // brand_as (v3, Ken 2026-12-13): a game linked to two or more of the coach's clubs is
+    // branded with the club they pick, if they are on a team there (or it is their default).
+    let brandClub: number | null = userRes.data?.default_club ?? null;
+    const brandAs = Number(brand_as) || 0;
+    if (brandAs && userId && brandAs !== brandClub) {
+      const { data: um } = await supabase.from("user_member_link").select("member_id").eq("user_id", userId).eq("status", "active");
+      const mids = (um ?? []).map((r: any) => r.member_id);
+      if (mids.length) {
+        const { data: links } = await supabase.from("member_team_link")
+          .select("teams!member_team_link_team_id_fkey(club_id)")
+          .in("member_id", mids).eq("status", "active");
+        if ((links ?? []).some((l: any) => Number(l.teams?.club_id) === brandAs)) brandClub = brandAs;
+      }
+    }
+
+    if (brandClub) {
       const clubRes = await supabase.from("clubs")
         .select("club_name,crest,primary_colour,secondary_colour,third_colour")
-        .eq("club_id", userRes.data.default_club)
+        .eq("club_id", brandClub)
         .maybeSingle();
       if (clubRes.data) {
         clubData = {
@@ -99,12 +114,12 @@ serve(async (req) => {
       }
     }
 
-    // A game shared with the coach's default club (game_clubs, Ken 2026-12-12) uses that
+    // A game shared with the card's club (game_clubs, Ken 2026-12-12) uses that
     // club's own pictures, drawn in the club's colours; the card is branded with it already.
-    if (userRes.data?.default_club) {
+    if (brandClub) {
       const { data: shares } = await supabase.from("game_clubs")
         .select("game_id,game_image,game_images")
-        .eq("club_id", userRes.data.default_club)
+        .eq("club_id", brandClub)
         .in("game_id", gameIds);
       for (const sh of (shares ?? []) as any[]) {
         const g = (gamesRes.data as any[]).find((x) => String(x.game_id) === String(sh.game_id));
