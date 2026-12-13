@@ -89,6 +89,29 @@ async function teamMember(db: SupabaseClient, uid: string, teamId: number): Prom
   return (await teamLinks(db, uid)).some((l) => Number(l.team_id) === teamId);
 }
 
+// "Brand as" choices (Ken 2026-12-13): the coach's clubs (role 30+) in the same sport as
+// the plan's default club. Shown in the share sheet only when there are two or more.
+async function brandChoices(db: SupabaseClient, uid: string, defaultClub: number | null) {
+  const ids = [...await coachClubs(db, uid)];
+  if (defaultClub && !ids.includes(Number(defaultClub))) ids.push(Number(defaultClub));
+  if (!ids.length) return [];
+  const { data } = await db.from("clubs").select("club_id, club_name, sport_id").in("club_id", ids);
+  const rows = (data ?? []) as any[];
+  const sportOf = (c: any) => Number(c?.sport_id) || 1;
+  const def = rows.find((c) => Number(c.club_id) === Number(defaultClub));
+  const sport = def ? sportOf(def) : null;
+  return rows.filter((c) => sport == null || sportOf(c) === sport)
+    .map((c) => ({ club_id: Number(c.club_id), club_name: String(c.club_name ?? "").trim(), crest: crestOf(Number(c.club_id)) }))
+    .sort((a, b) => (a.club_id === Number(defaultClub) ? -1 : b.club_id === Number(defaultClub) ? 1 : a.club_name.localeCompare(b.club_name)));
+}
+
+// The plan's default club for a share: the session's club, else the uploaded plan's
+// club (plan_json.brand_club_id, plan-import), else the coach's default club, else the plan's.
+async function planDefaultClub(db: SupabaseClient, uid: string, p: any, ev: any): Promise<number | null> {
+  const { data: me } = await db.from("users").select("default_club").eq("user_id", uid).maybeSingle();
+  return ev?.club_id ?? (Number(p?.brand_club_id) || null) ?? me?.default_club ?? p?.club_id ?? null;
+}
+
 async function clubInfo(db: SupabaseClient, clubId: number | null) {
   if (!clubId) return { club_id: null, club_name: "", crest: null, accent: "#14181b", colours: [] as string[] };
   const { data: c } = await db.from("clubs")
@@ -210,7 +233,7 @@ async function eventInfo(db: SupabaseClient, eventId: number | null) {
 
 const linkOf = (s: any) => `${SITE}/s/${s.club_id ?? 0}/?k=${s.token}`;
 const shareOut = (s: any) => ({
-  share_id: s.share_id, url: linkOf(s), audience: s.audience, expires_at: s.expires_at,
+  share_id: s.share_id, url: linkOf(s), audience: s.audience, club_id: s.club_id, expires_at: s.expires_at,
   opens: s.opens, created_at: s.created_at, last_opened_at: s.last_opened_at,
 });
 
@@ -252,9 +275,8 @@ serve(async (req) => {
       const p = await currentPlan(db, s);
       if (!p) return json({ state: "off", club });
       const pj: any = p.plan_json ?? {};
-      // Uploaded plans carry the team's club in brand_club_id: brand with it, as the PDF does.
-      const brandId = Number(pj.brand_club_id) || 0;
-      const brand = brandId && brandId !== Number(s.club_id) ? await clubInfo(db, brandId) : club;
+      // The link's club (default or the coach's "Brand as" pick) brands the page.
+      const brand = club;
       const ev = await eventInfo(db, p.event_id ?? s.event_id);
       const { data: by } = await db.from("users").select("first_name, last_name").eq("user_id", s.created_by).maybeSingle();
       const blocks: any[] = [];
@@ -300,11 +322,16 @@ serve(async (req) => {
       }
       const eventId = Number(body.event_id) || p.event_id || null;
       const ev = await eventInfo(db, eventId);
-      const { data: me } = await db.from("users").select("default_club").eq("user_id", uid).maybeSingle();
-      // The club whose coaches can open it, and whose crest and colours brand it:
-      // the session's club, else the uploaded plan's club, else the coach's default club, else the plan's.
-      // Uploaded plans carry the team's club in plan_json.brand_club_id (plan-import).
-      const clubId = ev?.club_id ?? (Number((p as any).brand_club_id) || null) ?? me?.default_club ?? p.club_id ?? null;
+      // The club whose coaches can open it, and whose crest and colours brand it: the
+      // coach's "Brand as" pick (one of their clubs in the same sport), else the default.
+      const defClub = await planDefaultClub(db, uid, p, ev);
+      let clubId = defClub;
+      const pick = Number(body.club_id) || 0;
+      if (pick && pick !== defClub) {
+        const ok = (await brandChoices(db, uid, defClub)).some((c) => c.club_id === pick);
+        if (!ok) return json({ error: "not_your_club" }, 403);
+        clubId = pick;
+      }
       if (audience === "club" && !clubId) return json({ error: "no_club" }, 400);
       if (audience === "team" && !ev?.team_id) return json({ error: "no_team" }, 400);
 
@@ -342,7 +369,14 @@ serve(async (req) => {
         .eq("plan_id", planId).eq("created_by", uid).is("revoked_at", null)
         .order("share_id", { ascending: false });
       const live = (data ?? []).filter((s: any) => !s.expires_at || new Date(s.expires_at) > now);
-      return json({ shares: live.map(shareOut) });
+      const { data: p } = await db.from("session_plans").select("plan_id, event_id, club_id, brand_club_id:plan_json->brand_club_id").eq("plan_id", planId).maybeSingle();
+      const ev = await eventInfo(db, Number(body.event_id) || p?.event_id || null);
+      const defClub = p ? await planDefaultClub(db, uid, p, ev) : null;
+      const clubs = await brandChoices(db, uid, defClub);
+      const ids = [...new Set(live.map((x: any) => x.club_id).filter(Boolean))];
+      const { data: names } = ids.length ? await db.from("clubs").select("club_id, club_name").in("club_id", ids) : { data: [] as any[] };
+      const nameOf = (id: any) => String((names ?? []).find((c: any) => Number(c.club_id) === Number(id))?.club_name ?? "").trim();
+      return json({ shares: live.map((x: any) => ({ ...shareOut(x), club_name: nameOf(x.club_id) })), club_id: defClub, clubs: clubs.length > 1 ? clubs : [] });
     }
 
     if (action === "revoke") {
