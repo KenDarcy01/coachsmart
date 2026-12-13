@@ -22,6 +22,7 @@ import '../session_plan/v3_session_plan_api.dart';
 import '../session_plan/v3_session_plan_models.dart';
 import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
+import '../plan_upload/v3_plan_import_cards.dart';
 import '../v3_theme.dart';
 import 'v3_plan_api.dart';
 import 'v3_plan_models.dart';
@@ -244,10 +245,20 @@ class _V3PlansViewState extends State<V3PlansView> {
       if (newPlan != null)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: SpButton('New plan',
-              key: const ValueKey('new-plan'),
-              icon: Icons.add,
-              onPressed: () => newPlan(context)),
+          child: V3UploadPlanButton(
+            builder: (upload) => Row(children: [
+              Expanded(
+                child: SpButton('New plan',
+                    key: const ValueKey('new-plan'),
+                    icon: Icons.add,
+                    onPressed: () => newPlan(context)),
+              ),
+              if (upload != null) ...[
+                const SizedBox(width: 10),
+                Expanded(child: upload),
+              ],
+            ]),
+          ),
         ),
       Expanded(
         child: RefreshIndicator(
@@ -334,6 +345,7 @@ class _V3PlansViewState extends State<V3PlansView> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
         if (!_picking) ...[
+          const V3PlanImportCards(),
           const _SectionLabel('On events'),
           if (_eventsFailed)
             const _Note('The plans on your events could not be loaded. '

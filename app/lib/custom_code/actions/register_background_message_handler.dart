@@ -1478,8 +1478,12 @@ Future<void> _handlePushTap(RemoteMessage message,
     final bool isVideo =
         (message.data['drill_video_game']?.toString() ?? '').isNotEmpty;
 
-    final String expected =
-        isVideo ? '/g' : (isLive ? 'liveUpdate' : 'eventDetails');
+    final bool isPlan =
+        (message.data['plan_import_id']?.toString() ?? '').isNotEmpty;
+
+    final String expected = isPlan
+        ? 'planCheck'
+        : (isVideo ? '/g' : (isLive ? 'liveUpdate' : 'eventDetails'));
 
     _logStep('ColdStart', 'Check | location=$location | expected=$expected');
 
@@ -1511,6 +1515,26 @@ Future<void> _openPushTarget(RemoteMessage message, String linkPage) async {
       }
     } catch (e) {
       _logError('[PushTap] Live page navigation failed, opening the event', e);
+    }
+  }
+
+  // "Your plan is ready to check" (plan-import edge function, Ken
+  // 2026-12-13): open Check your plan.
+  final String planImport = message.data['plan_import_id']?.toString() ?? '';
+
+  if (planImport.isNotEmpty && !kIsWeb) {
+    try {
+      _refreshNavigatorContext();
+
+      if (_navigatorContext != null && _navigatorContext!.mounted) {
+        _navigatorContext!.push('/planCheck?id=$planImport');
+
+        _log('[PushTap] Navigated to plan upload $planImport ✓');
+
+        return;
+      }
+    } catch (e) {
+      _logError('[PushTap] Plan check navigation failed', e);
     }
   }
 

@@ -21,6 +21,8 @@ import '../session_plan/v3_session_plan_api.dart';
 import '../session_plan/v3_session_plan_models.dart';
 import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
+import '../plan_upload/v3_plan_import_cards.dart';
+import '../plan_upload/v3_plan_upload_api.dart';
 import '../v3_theme.dart';
 import 'v3_plan_api.dart';
 import 'v3_plan_builder_page.dart';
@@ -28,7 +30,7 @@ import 'v3_plan_draft.dart';
 import 'v3_plan_models.dart';
 import 'v3_plans_view.dart';
 
-enum _Start { existing, fresh, saved, repeat }
+enum _Start { existing, fresh, saved, repeat, upload }
 
 class _Choice {
   const _Choice(this.start, this.load, [this.last]);
@@ -164,6 +166,8 @@ Future<void> openEventPlan(
       if (id != null && nav.mounted) await attach(id);
     case _Start.repeat:
       await attach(pick.last!.planId);
+    case _Start.upload:
+      await openPlanUpload(nav.context, eventId: eventId);
   }
 }
 
@@ -182,11 +186,15 @@ class _EventPlanSheetState extends State<_EventPlanSheet> {
   SpLoad? _load;
   PlanItem? _last;
   bool _failed = false;
+  bool _upload = false;
 
   @override
   void initState() {
     super.initState();
     _boot();
+    planUploadAllowed().then((v) {
+      if (mounted && v) setState(() => _upload = true);
+    });
   }
 
   Future<void> _boot() async {
@@ -299,6 +307,15 @@ class _EventPlanSheetState extends State<_EventPlanSheet> {
                       title: "Repeat last session's plan",
                       sub: planLine(_last!),
                       onTap: () => _pick(_Start.repeat)),
+                ],
+                if (_upload) ...[
+                  const SizedBox(height: 10),
+                  _ChoiceButton(
+                      key: const ValueKey('upload-my-plan'),
+                      icon: Icons.upload_file,
+                      title: 'Upload my plan',
+                      sub: 'Photos or a document. We build it for you',
+                      onTap: () => _pick(_Start.upload)),
                 ],
                 const SizedBox(height: 16),
                 Text(

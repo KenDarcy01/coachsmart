@@ -502,6 +502,15 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => V3SharedPlanPage(
                   k: params.getParam('k', ParamType.String) ?? ''),
             ),
+            // Upload a plan: "Check your plan" (the ready push opens it),
+            // Ken 2026-12-13.
+            FFRoute(
+              name: V3PlanCheckPage.routeName,
+              path: V3PlanCheckPage.routePath,
+              requireAuth: true,
+              builder: (context, params) => V3PlanCheckPage(
+                  id: params.getParam('id', ParamType.int) ?? 0),
+            ),
             FFRoute(
               name: 'ResourcesAdd',
               path: 'resourcesAdd',
