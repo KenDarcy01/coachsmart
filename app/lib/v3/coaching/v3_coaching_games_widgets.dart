@@ -168,10 +168,14 @@ class CoachingGameCard extends StatelessWidget {
       if (stage.isNotEmpty) V3GameTag(stage, color: V3.green),
       for (final t in g.types) V3GameTag(t, color: typeColor),
       for (final s in g.skills.take(2)) V3GameTag(s),
-      if (g.clubId != null)
-        V3GameTag(
-            c.clubNameOf(g.clubId).isNotEmpty ? c.clubNameOf(g.clubId) : 'Club',
-            color: kVideoBlue),
+      // One tag per club of mine the game is linked to (a shared game shows
+      // both, Ken 2026-12-13); a club whose name is unknown is left out,
+      // except the first, which falls back to 'Club'.
+      for (final (i, id) in g.tagClubIds.indexed)
+        if (c.clubNameOf(id).isNotEmpty || i == 0)
+          V3GameTag(
+              c.clubNameOf(id).isNotEmpty ? c.clubNameOf(id) : 'Club',
+              color: kVideoBlue),
     ];
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),

@@ -136,20 +136,31 @@ V3Game applyShare(V3Game g, Iterable<V3GameShare> shares,
       if (s.gameId == g.gameId) s
   ];
   if (mine.isEmpty) return g;
+  // Every club of mine the game is linked to (Ken 2026-12-13: one tag each).
+  final inHome = home == myClubId || myClubs.contains(home);
+  final linked = <int>{
+    if (inHome) home,
+    for (final s in mine) s.clubId,
+  };
+  List<int> others(int shown) => [
+        for (final c in linked)
+          if (c != shown) c
+      ];
   V3GameShare? pick;
   for (final s in mine) {
     if (s.clubId == myClubId) pick = s;
   }
   if (pick == null) {
-    if (home == myClubId || myClubs.contains(home)) return g;
+    if (inHome) return g.copyWith(alsoClubIds: others(home));
     pick = mine.first;
   }
-  if (pick.clubId == home) return g;
+  if (pick.clubId == home) return g.copyWith(alsoClubIds: others(home));
   return g.copyWith(
     clubId: pick.clubId,
     homeClubId: home,
     image: pick.image.isNotEmpty ? pick.image : null,
     pictures: pick.pictures.isNotEmpty ? pick.pictures : null,
+    alsoClubIds: others(pick.clubId),
   );
 }
 
@@ -180,6 +191,7 @@ class V3Game {
     this.pictures = const [],
     this.clubId,
     this.homeClubId,
+    this.alsoClubIds = const [],
     this.createdBy = '',
     this.sportId = 1,
   });
@@ -201,6 +213,11 @@ class V3Game {
         pictures: parsePictures(j['game_images']),
         clubId: _iN(j['club_id']),
         homeClubId: _iN(j['home_club_id']),
+        alsoClubIds: [
+          if (j['also_club_ids'] is List)
+            for (final c in j['also_club_ids'] as List)
+              if (_i(c) != 0) _i(c)
+        ],
         createdBy: _s(j['created_by']),
         sportId: _iN(j['sport_id']) ?? 1,
       );
@@ -236,6 +253,14 @@ class V3Game {
   /// through sharing with [clubId]; null otherwise.
   final int? homeClubId;
 
+  /// Other clubs of mine the same game is linked to (owner or game_clubs),
+  /// besides [clubId]: the lists tag each one too.
+  final List<int> alsoClubIds;
+
+  /// [clubId] then [alsoClubIds]: every club of mine to tag the game with.
+  List<int> get tagClubIds =>
+      [if (clubId != null) clubId!, ...alsoClubIds];
+
   /// The owning club: [homeClubId] for a shared game, else [clubId].
   int? get ownerClubId => homeClubId ?? clubId;
 
@@ -262,6 +287,7 @@ class V3Game {
         'game_images': [for (final p in pictures) p.toJson()],
         'club_id': clubId,
         if (homeClubId != null) 'home_club_id': homeClubId,
+        if (alsoClubIds.isNotEmpty) 'also_club_ids': alsoClubIds,
         'created_by': createdBy,
         'sport_id': sportId,
       };
@@ -279,6 +305,7 @@ class V3Game {
     List<V3GamePicture>? pictures,
     int? clubId,
     int? homeClubId,
+    List<int>? alsoClubIds,
   }) =>
       V3Game(
         gameId: gameId,
@@ -297,6 +324,7 @@ class V3Game {
         pictures: pictures ?? this.pictures,
         clubId: clubId ?? this.clubId,
         homeClubId: homeClubId ?? this.homeClubId,
+        alsoClubIds: alsoClubIds ?? this.alsoClubIds,
         createdBy: createdBy,
         sportId: sportId,
       );
