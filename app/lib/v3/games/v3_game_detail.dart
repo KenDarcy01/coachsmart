@@ -874,8 +874,7 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
   /// A game linked to two or more of my clubs: which club's crest and
   /// colours go on the card (Ken 2026-12-13). Null = cancelled.
   Future<int?> _pickBrand(List<int> ids) async {
-    final (names, def) =
-        await (widget.api.clubNames(ids), widget.api.myClubId()).wait;
+    final names = await widget.api.clubNames(ids);
     if (!mounted) return null;
     return showModalBottomSheet<int>(
       context: context,
@@ -900,8 +899,6 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
                     size: 36),
                 title: Text(names[id] ?? 'Club',
                     style: V3.inter(17, weight: FontWeight.w600)),
-                trailing:
-                    id == def ? const Icon(Icons.check, color: V3.green) : null,
                 onTap: () => Navigator.of(ctx).pop(id),
               ),
           ]),
