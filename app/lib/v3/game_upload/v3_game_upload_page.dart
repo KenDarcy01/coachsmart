@@ -1,12 +1,12 @@
 // v3 Add Game / Drill: a native copy of webviews/game-upload.html (the page
-// the ResourcesAdd route shows in a web view). Add a game from a photo, a
-// sketch or (AI users) a written or spoken description; the AI drafts the
+// the ResourcesAdd route shows in a web view). Add a game from a photo or
+// (AI users) a written or spoken description; the AI drafts the
 // fields (ai-process-game) and draws a clean diagram (diagram-to-drawio,
 // drawn here by the CSScene port in v3_scene.dart); the coach checks the
 // draft, can fix the drawing or revise the text by voice, and saves.
 //
-// Coaches without AI features type the details, add a photo or sketch and
-// save. "Import from a document" stays hidden (Ken, 2026-11-10: needs
+// Coaches without AI features type the details, add a photo and save. The
+// in-app sketch pad was removed (Ken, 2026-12-13: never used). "Import from a document" stays hidden (Ken, 2026-11-10: needs
 // refinement, too expensive), so it is not built here.
 import 'dart:async';
 import 'dart:convert';
@@ -98,9 +98,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   _Stage _stage = _Stage.create;
 
   // Create.
-  GuMedia _tab = GuMedia.photo;
+  static const GuMedia _tab = GuMedia.photo;
   final List<GuPhoto> _photos = [];
-  final DrillSketchController _sketch = DrillSketchController();
   final TextEditingController _desc = TextEditingController();
   bool _picking = false;
 
@@ -142,7 +141,6 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   void initState() {
     super.initState();
     _desc.addListener(() => setState(() {}));
-    _sketch.addListener(() => setState(() {}));
     _loadAi();
     _loadSport();
   }
@@ -165,7 +163,6 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   void dispose() {
     _timer?.cancel();
     _wake(false);
-    _sketch.dispose();
     for (final c in [
       _desc,
       _video,
@@ -225,7 +222,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         _procStatus = sub;
       });
 
-  bool get _drawn => _sketch.hasContent;
+  static const bool _drawn = false;
 
   /// The draft will have one picture per photo.
   bool get _phased =>
@@ -483,12 +480,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         _say(missing, error: true);
         return;
       }
-      if (_tab == GuMedia.sketch) {
-        source = GuImage(await _svc.sketchPng(_sketch.sketch), 'image/png');
-      } else {
-        source = _photos.first.form;
-        diagramImg = _photos.first.hires;
-      }
+      source = _photos.first.form;
+      diagramImg = _photos.first.hires;
     }
     if (!mounted) return;
 
@@ -819,7 +812,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       children: [
         Row(children: [
           Expanded(
-            child: _Label('Diagram / Sketch',
+            child: _Label('Diagram',
                 required: !_ai, optional: _ai ? '(optional)' : null),
           ),
           if (_ai)
@@ -829,23 +822,13 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
                 onTap: () => _showDrawingHelp(context)),
         ]),
         const SizedBox(height: 10),
-        _Tabs(
-            value: _tab,
-            onChanged: (t) {
-              FocusScope.of(context).unfocus();
-              setState(() => _tab = t);
-            }),
-        const SizedBox(height: 12),
-        if (_tab == GuMedia.photo) ...[
-          _photoPanel(),
-          if (guCanPhase(tab: _tab, photos: _photos.length)) ...[
-            const SizedBox(height: 12),
-            _PhasesSwitch(
-                value: _asPhases,
-                onChanged: (v) => setState(() => _asPhases = v)),
-          ],
-        ] else
-          DrillSketchPad(controller: _sketch),
+        _photoPanel(),
+        if (guCanPhase(tab: _tab, photos: _photos.length)) ...[
+          const SizedBox(height: 12),
+          _PhasesSwitch(
+              value: _asPhases,
+              onChanged: (v) => setState(() => _asPhases = v)),
+        ],
         const SizedBox(height: 22),
         _Label('Description',
             optional: _ai ? '(or use this instead)' : '(optional)'),
@@ -875,7 +858,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         if (_ai) ...[
           const SizedBox(height: 8),
           Text(
-              "No sketch or photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw it for you.",
+              "No photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw it for you.",
               style: V3.inter(15, color: V3.muted, height: 1.45)),
         ],
       ],
@@ -1421,54 +1404,6 @@ class _Chips extends StatelessWidget {
             }),
         ],
       );
-}
-
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.value, required this.onChanged});
-  final GuMedia value;
-  final void Function(GuMedia) onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tab(GuMedia m, IconData icon, String label) {
-      final on = value == m;
-      return Expanded(
-        child: Material(
-          color: on ? V3.greenTint : Colors.transparent,
-          borderRadius: BorderRadius.circular(11),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(11),
-            onTap: () => onChanged(m),
-            child: SizedBox(
-              height: 46,
-              child:
-                  Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                Icon(icon, size: 20, color: on ? V3.green : V3.muted),
-                const SizedBox(width: 8),
-                Text(label,
-                    style: V3.inter(16,
-                        weight: FontWeight.w600,
-                        color: on ? V3.green : V3.muted)),
-              ]),
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-          color: V3.card,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: V3.line)),
-      child: Row(children: [
-        tab(GuMedia.photo, Icons.photo_camera_outlined, 'Photo'),
-        const SizedBox(width: 4),
-        tab(GuMedia.sketch, Icons.edit_outlined, 'Sketch'),
-      ]),
-    );
-  }
 }
 
 class _PrimaryButton extends StatelessWidget {

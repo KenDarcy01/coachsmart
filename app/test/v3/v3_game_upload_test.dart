@@ -422,8 +422,8 @@ void main() {
   });
 
   group('page', () {
-    testWidgets('without AI: sketch, form and save checks', (tester) async {
-      final svc = FakeServices();
+    testWidgets('without AI: photo, form and save checks', (tester) async {
+      final svc = FakeServices(photos: 1);
       await pump(tester, V3GameUploadPage(services: svc, testAiEnabled: false));
       expect(find.text('Add Game / Drill'), findsOneWidget);
       expect(find.text('Import from a document'), findsNothing);
@@ -432,9 +432,10 @@ void main() {
       final cont = find.widgetWithText(FilledButton, 'Continue');
       expect(tester.widget<FilledButton>(cont).onPressed, isNull);
 
-      await tester.tap(find.text('Sketch'));
+      expect(find.text('Sketch'), findsNothing);
+      await tester.tap(find.text('Tap to add photo'));
       await tester.pumpAndSettle();
-      await tester.tap(find.byType(DrillSketchPad), warnIfMissed: false);
+      await tester.tap(find.text('Choose from library'));
       await tester.pumpAndSettle();
       expect(tester.widget<FilledButton>(cont).onPressed, isNotNull);
       await tester.tap(cont);

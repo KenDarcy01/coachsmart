@@ -1,13 +1,12 @@
 // Edit a club game (Edit Game in webviews/games-resource-v2.html): name,
 // sport, type, set-up, how to play, variations, teaching points, video and
-// the picture (keep, remove, or replace with a sketch). Saved through the
+// the picture (keep or remove; sketching removed, Ken 2026-12-13). Saved through the
 // ai-process-game edge function (action update_game). Pops with the saved
 // [V3Game], or null when left without saving.
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 import '../v3_theme.dart';
-import 'v3_drill_diagram.dart';
 import 'v3_game_models.dart';
 import 'v3_games_api.dart';
 import '../sport/v3_sport.dart';
@@ -17,7 +16,7 @@ import '../sport/v3_sport.dart';
 /// Type choices on the edit form (one at a time).
 const List<String> kEditTypes = ['Game', 'Warmup', 'Drill', 'Skills', 'Video'];
 
-enum _Pic { current, none, sketch }
+enum _Pic { current, none }
 
 class V3GameEditPage extends StatefulWidget {
   const V3GameEditPage({super.key, required this.game, required this.api});
@@ -50,8 +49,6 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
   late final bool _hadImage = widget.game.image.trim().isNotEmpty;
   late _Pic _pic = _hadImage ? _Pic.current : _Pic.none;
   bool _removed = false;
-  bool _sketchReplacing = false;
-  final _sketch = DrillSketchController();
   bool _saving = false;
 
   @override
@@ -59,34 +56,12 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
     for (final c in [_name, _setup, _how, _vars, _tps, _video]) {
       c.dispose();
     }
-    _sketch.dispose();
     super.dispose();
   }
-
-  Future<void> _showSketch(bool replacing) async {
-    setState(() {
-      _sketch.clear();
-      _sketchReplacing = replacing;
-      _pic = _Pic.sketch;
-    });
-    if (replacing && _hadImage && !_removed) {
-      final img = await loadDrillBackground(widget.game.image.trim());
-      if (img != null && mounted && _pic == _Pic.sketch)
-        _sketch.background = img;
-    }
-  }
-
-  void _hideSketch() => setState(() {
-        _sketch.clear();
-        _pic = (_hadImage && !_removed) ? _Pic.current : _Pic.none;
-      });
 
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
-      final png = _pic == _Pic.sketch && _sketch.hasContent
-          ? await renderDrillSketchPng(_sketch.sketch)
-          : null;
       final edit = GameEdit(
         name: _name.text.trim(),
         codes: _sport.pickCode
@@ -104,8 +79,7 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
         variations: _vars.text.trim(),
         teachingPoints: _tps.text.trim(),
         video: _video.text.trim(),
-        imagePng: png,
-        removeImage: png == null && _removed,
+        removeImage: _removed,
       );
       final saved = await widget.api.updateGame(widget.game, edit);
       if (mounted) Navigator.of(context).pop(saved);
@@ -218,8 +192,8 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
           _field(_tps, 'Coaching cues…', minLines: 3, multi: true),
           _label('Video URL'),
           _field(_video, 'https://youtube.com/…', type: TextInputType.url),
-          _label('Image / Sketch'),
           if (_pic == _Pic.current) ...[
+            _label('Image'),
             ClipRRect(
               borderRadius: BorderRadius.circular(14),
               child: CachedNetworkImage(
@@ -240,21 +214,7 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
                         _removed = true;
                         _pic = _Pic.none;
                       })),
-              _chip('Replace with Sketch', false, () => _showSketch(true)),
             ]),
-          ],
-          if (_pic == _Pic.none)
-            Align(
-                alignment: Alignment.centerLeft,
-                child: _chip('Add Sketch', false, () => _showSketch(false))),
-          if (_pic == _Pic.sketch) ...[
-            DrillSketchPad(controller: _sketch),
-            if (_sketchReplacing) ...[
-              const SizedBox(height: 8),
-              Align(
-                  alignment: Alignment.centerLeft,
-                  child: _chip('Cancel', false, _hideSketch)),
-            ],
           ],
         ],
       ),
