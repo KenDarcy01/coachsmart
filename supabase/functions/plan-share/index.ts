@@ -167,7 +167,7 @@ async function eventInfo(db: SupabaseClient, eventId: number | null) {
   };
 }
 
-const linkOf = (s: any) => `${SITE}/s/${s.club_id ?? 0}?k=${s.token}`;
+const linkOf = (s: any) => `${SITE}/s/${s.club_id ?? 0}/?k=${s.token}`;
 const shareOut = (s: any) => ({
   share_id: s.share_id, url: linkOf(s), audience: s.audience, expires_at: s.expires_at,
   opens: s.opens, created_at: s.created_at, last_opened_at: s.last_opened_at,
