@@ -486,6 +486,22 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               builder: (context, params) => V3SharedGamePage(
                   gameId: params.getParam('id', ParamType.int) ?? 0),
             ),
+            // Shared session plan link (coachsmart.app/s/<club>?k=<token>),
+            // Ken 2026-12-13. The page checks who may open it.
+            FFRoute(
+              name: V3SharedPlanPage.routeName,
+              path: V3SharedPlanPage.routePath,
+              requireAuth: true,
+              builder: (context, params) => V3SharedPlanPage(
+                  k: params.getParam('k', ParamType.String) ?? ''),
+            ),
+            FFRoute(
+              name: '${V3SharedPlanPage.routeName}Path',
+              path: '${V3SharedPlanPage.routePath}/:club',
+              requireAuth: true,
+              builder: (context, params) => V3SharedPlanPage(
+                  k: params.getParam('k', ParamType.String) ?? ''),
+            ),
             FFRoute(
               name: 'ResourcesAdd',
               path: 'resourcesAdd',

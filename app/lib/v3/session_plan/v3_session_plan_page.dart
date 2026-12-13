@@ -37,6 +37,7 @@ import 'v3_session_plan_api.dart';
 import 'v3_session_plan_models.dart';
 import 'v3_session_plan_widgets.dart';
 import '../v3_share.dart';
+import 'v3_plan_link_sheet.dart';
 import '../v3_speech_tidy.dart';
 
 enum _Screen { loading, off, error, setup, plan }
@@ -1081,6 +1082,9 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text('Share the plan', style: V3.tight(20)),
             const SizedBox(height: 8),
+            _pdfOption(ctx, Icons.link, 'Share as a link',
+                'Club colours and animations; you pick who can open it',
+                'link'),
             _pdfOption(ctx, Icons.phone_iphone, 'Phone version',
                 'Easy to read on a phone; good for WhatsApp', 'mobile'),
             _pdfOption(ctx, Icons.description_outlined, 'A4 print version',
@@ -1089,7 +1093,32 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         ),
       ),
     );
-    if (format != null) await _exportPdf(format);
+    if (format == 'link') {
+      await _shareLink();
+    } else if (format != null) {
+      await _exportPdf(format);
+    }
+  }
+
+  /// "Share as a link": saves the plan first so the link has a plan to show.
+  Future<void> _shareLink() async {
+    if (_plan == null || _sharing) return;
+    FocusScope.of(context).unfocus();
+    if (_planId == null || _dirty) {
+      setState(() => _sharing = true);
+      final ok = await _persist().catchError((_) => false);
+      if (!mounted) return;
+      setState(() => _sharing = false);
+      if (!ok || _planId == null) {
+        _snack('Save the plan first, then share it', warn: true);
+        return;
+      }
+    }
+    await showPlanLinkSheet(context,
+        planId: '$_planId',
+        title: '${_plan?['session_title'] ?? 'Session plan'}',
+        eventId: _eventId,
+        call: (fn, b) => _callFn(fn, b));
   }
 
   Widget _pdfOption(BuildContext ctx, IconData icon, String title, String sub,

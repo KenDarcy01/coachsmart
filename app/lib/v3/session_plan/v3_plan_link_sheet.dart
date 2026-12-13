@@ -1,0 +1,348 @@
+// "Share as a link" for a session plan (Ken 2026-12-13, thread "Design branded
+// share link for session plans"). The link opens a branded page on
+// coachsmart.app/s/<club>?k=<token> that loads the plan live, so it can be
+// turned off later. Ken picked all three audiences, club coaches by default:
+//   club    signed-in coaches of the club
+//   team    signed-in members of the session's team (plans on a session only)
+//   anyone  no sign-in; runs out after 24 hours, 7 days or at the session
+// Backend: the plan-share edge function (create / list / revoke).
+import 'package:flutter/material.dart';
+
+import '../tracking/v3_track.dart';
+import '../v3_share.dart';
+import '../v3_theme.dart';
+import 'v3_session_plan_api.dart';
+import 'v3_session_plan_widgets.dart';
+
+const String kPlanShareFn = 'plan-share';
+
+/// One link already out, as the `list` action returns it.
+class PlanLink {
+  PlanLink(
+      {required this.id,
+      required this.url,
+      required this.audience,
+      this.expiresAt,
+      this.opens = 0,
+      this.createdAt});
+
+  factory PlanLink.fromJson(Map j) => PlanLink(
+        id: (j['share_id'] as num?)?.toInt() ?? 0,
+        url: '${j['url'] ?? ''}',
+        audience: '${j['audience'] ?? 'club'}',
+        expiresAt: DateTime.tryParse('${j['expires_at'] ?? ''}')?.toLocal(),
+        opens: (j['opens'] as num?)?.toInt() ?? 0,
+        createdAt: DateTime.tryParse('${j['created_at'] ?? ''}')?.toLocal(),
+      );
+
+  final int id;
+  final String url, audience;
+  final DateTime? expiresAt, createdAt;
+  final int opens;
+}
+
+const _days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const _months = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec'
+];
+
+String _when(DateTime d) {
+  final hh = d.hour.toString().padLeft(2, '0');
+  final mm = d.minute.toString().padLeft(2, '0');
+  return '${_days[d.weekday - 1]} ${d.day} ${_months[d.month - 1]} $hh:$mm';
+}
+
+/// Who a link is for, in words.
+String planLinkLabel(PlanLink l, String clubName) => switch (l.audience) {
+      'team' => 'My team',
+      'anyone' => 'Anyone with the link',
+      _ => clubName.isEmpty ? 'Club coaches' : '$clubName coaches',
+    };
+
+/// The line under a link: how often it was opened and when it runs out.
+String planLinkSub(PlanLink l) {
+  final opened = l.opens == 0
+      ? 'not opened yet'
+      : 'opened ${l.opens} time${l.opens == 1 ? '' : 's'}';
+  final end = l.expiresAt == null
+      ? 'until you turn it off'
+      : 'ends ${_when(l.expiresAt!)}';
+  return '$opened · $end';
+}
+
+/// Opens the sheet. [planId] must be a saved plan.
+Future<void> showPlanLinkSheet(BuildContext context,
+    {required String planId,
+    required String title,
+    int? eventId,
+    required SpCall call}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: V3.card,
+    shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+    builder: (_) => PlanLinkSheet(
+        planId: planId, title: title, eventId: eventId, call: call),
+  );
+}
+
+class PlanLinkSheet extends StatefulWidget {
+  const PlanLinkSheet(
+      {super.key,
+      required this.planId,
+      required this.title,
+      this.eventId,
+      required this.call});
+  final String planId, title;
+  final int? eventId;
+  final SpCall call;
+
+  @override
+  State<PlanLinkSheet> createState() => _PlanLinkSheetState();
+}
+
+class _PlanLinkSheetState extends State<PlanLinkSheet> {
+  String _audience = 'club';
+  String _expires = '7d';
+  bool _busy = false;
+  String _clubName = '';
+  List<PlanLink> _links = [];
+  final Set<int> _turningOff = {};
+
+  bool get _onSession => widget.eventId != null;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLinks();
+  }
+
+  Future<void> _loadLinks() async {
+    final r = await widget
+        .call(kPlanShareFn, {'action': 'list', 'plan_id': widget.planId});
+    if (!mounted || !r.ok) return;
+    final rows = r.map['shares'];
+    setState(() => _links = [
+          if (rows is List)
+            for (final s in rows)
+              if (s is Map) PlanLink.fromJson(s)
+        ]);
+  }
+
+  void _snack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+
+  Future<void> _share() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    try {
+      final r = await widget.call(kPlanShareFn, {
+        'action': 'create',
+        'plan_id': widget.planId,
+        'audience': _audience,
+        if (_audience == 'anyone') 'expires': _expires,
+        if (widget.eventId != null) 'event_id': widget.eventId,
+      });
+      if (!mounted) return;
+      final share = r.map['share'];
+      if (!r.ok || share is! Map) {
+        _snack(switch ('${r.map['error'] ?? ''}') {
+          'no_club' => 'No club found on your account',
+          'no_team' => 'Only plans on a session can go to the team',
+          'session_over' => 'That session is over, pick 24 hours or 7 days',
+          _ => 'Could not make the link, please try again',
+        });
+        return;
+      }
+      _clubName = '${r.map['club_name'] ?? _clubName}';
+      final link = PlanLink.fromJson(share);
+      V3Track.event('plan_link_share', {'audience': _audience});
+      await V3Share.text(context, '${widget.title}\n${link.url}',
+          subject: widget.title);
+      await _loadLinks();
+    } catch (_) {
+      if (mounted) _snack('Network error');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _turnOff(PlanLink l) async {
+    setState(() => _turningOff.add(l.id));
+    final r = await widget
+        .call(kPlanShareFn, {'action': 'revoke', 'share_id': l.id}).catchError(
+            (_) => const SpResult(false, null));
+    if (!mounted) return;
+    setState(() => _turningOff.remove(l.id));
+    if (r.ok && r.map['ok'] == true) {
+      V3Track.event('plan_link_off', {'audience': l.audience});
+      _snack('Link turned off. It no longer opens for anyone.');
+      _loadLinks();
+    } else {
+      _snack('Could not turn the link off');
+    }
+  }
+
+  Widget _option(String value, String title, String sub,
+      {bool enabled = true, Widget? extra}) {
+    final on = _audience == value;
+    return Opacity(
+      opacity: enabled ? 1 : 0.45,
+      child: GestureDetector(
+        key: ValueKey('plan-link-$value'),
+        behavior: HitTestBehavior.opaque,
+        onTap: enabled ? () => setState(() => _audience = value) : null,
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            color: on ? V3.greenTint : V3.card2,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: on ? V3.green : V3.line, width: 1.5),
+          ),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Icon(
+                  on ? Icons.radio_button_checked : Icons.radio_button_off,
+                  color: on ? V3.green : V3.muted,
+                  size: 22),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: V3.inter(16, weight: FontWeight.w700)),
+                    const SizedBox(height: 3),
+                    Text(sub,
+                        style: V3.inter(14, color: V3.muted, height: 1.35)),
+                    if (on && extra != null) ...[
+                      const SizedBox(height: 10),
+                      extra
+                    ],
+                  ]),
+            ),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _chip(String value, String label) {
+    final on = _expires == value;
+    return GestureDetector(
+      key: ValueKey('plan-link-exp-$value'),
+      onTap: () => setState(() => _expires = value),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: on ? V3.green : Colors.transparent,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: on ? V3.green : V3.line),
+        ),
+        child: Text(label,
+            style: V3.inter(14,
+                weight: FontWeight.w600, color: on ? Colors.black87 : V3.text)),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+            18, 14, 18, 16 + MediaQuery.of(context).viewInsets.bottom),
+        child: SingleChildScrollView(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Share as a link', style: V3.tight(22)),
+                const SizedBox(height: 4),
+                Text(
+                    'A page in your club colours with the animations. '
+                    'Nothing to download, and you can turn it off.',
+                    style: V3.inter(14, color: V3.muted, height: 1.35)),
+                const SizedBox(height: 14),
+                _option('club', 'Club coaches',
+                    'Opens only for signed-in coaches of your club. Everyone else sees the crest and nothing else.'),
+                _option(
+                    'team',
+                    'My team',
+                    _onSession
+                        ? 'Coaches, players and parents of this team, signed in.'
+                        : 'Only for plans on a session.',
+                    enabled: _onSession),
+                _option('anyone', 'Anyone with the link',
+                    'No sign-in. It stops working when it runs out, or when you turn it off.',
+                    extra: Wrap(spacing: 8, runSpacing: 8, children: [
+                      _chip('24h', '24 hours'),
+                      _chip('7d', '7 days'),
+                      if (_onSession) _chip('session', 'Until the session'),
+                    ])),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: double.infinity,
+                  child: SpButton('Share link',
+                      key: const ValueKey('plan-link-share'),
+                      icon: Icons.ios_share,
+                      busy: _busy,
+                      onPressed: _busy ? null : _share),
+                ),
+                if (_links.isNotEmpty) ...[
+                  const SizedBox(height: 18),
+                  const Divider(color: V3.line, height: 1),
+                  const SizedBox(height: 12),
+                  Text('Links already out',
+                      style: V3.inter(15, weight: FontWeight.w700)),
+                  const SizedBox(height: 4),
+                  for (final l in _links)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(children: [
+                        Expanded(
+                          child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(planLinkLabel(l, _clubName),
+                                    style:
+                                        V3.inter(15, weight: FontWeight.w600)),
+                                const SizedBox(height: 2),
+                                Text(planLinkSub(l),
+                                    style: V3.inter(13, color: V3.muted)),
+                              ]),
+                        ),
+                        TextButton(
+                          key: ValueKey('plan-link-off-${l.id}'),
+                          onPressed: _turningOff.contains(l.id)
+                              ? null
+                              : () => _turnOff(l),
+                          style: TextButton.styleFrom(
+                              minimumSize: const Size(48, 44)),
+                          child: Text('Turn off',
+                              style: V3.inter(15,
+                                  weight: FontWeight.w700, color: V3.redText)),
+                        ),
+                      ]),
+                    ),
+                ],
+              ]),
+        ),
+      ),
+    );
+  }
+}
