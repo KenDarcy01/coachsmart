@@ -540,6 +540,35 @@ void main() {
     expect(find.text('Bulldog'), findsNothing);
   });
 
+  testWidgets('the bottom menu stays on Coaching, not on the games picker',
+      (tester) async {
+    phone(tester);
+    var taps = 0;
+    Widget bar() => SizedBox(
+        height: 60,
+        child:
+            TextButton(onPressed: () => taps++, child: const Text('menu-bar')));
+    await tester.pumpWidget(MaterialApp(
+        home: V3CoachingPage(
+            testData: data(),
+            draft: V3PlanDraft(persist: false),
+            bottomBar: bar())));
+    await tester.pumpAndSettle();
+    expect(find.text('menu-bar'), findsOneWidget);
+    await tester.tap(find.text('menu-bar'));
+    expect(taps, 1);
+
+    await tester.pumpWidget(MaterialApp(
+        home: V3CoachingPage(
+            key: UniqueKey(),
+            pickMode: true,
+            testData: data(),
+            draft: V3PlanDraft(persist: false),
+            bottomBar: bar())));
+    await tester.pumpAndSettle();
+    expect(find.text('menu-bar'), findsNothing);
+  });
+
   testWidgets('no pathway: the flat games list, with Age', (tester) async {
     final draft = V3PlanDraft(persist: false);
     await pumpPage(tester, data(pathway: false), draft: draft);
