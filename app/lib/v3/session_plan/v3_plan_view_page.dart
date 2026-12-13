@@ -11,7 +11,6 @@ import 'package:printing/printing.dart';
 import '../v3_theme.dart';
 import 'v3_session_plan_api.dart';
 import 'v3_session_plan_models.dart';
-import '../v3_share.dart';
 
 /// The event's active plan id, or null when it has none (or can't be read).
 Future<String?> spEventPlanId(int eventId, {SpCall call = spLiveCall}) async {
@@ -104,42 +103,17 @@ class _V3PlanViewPageState extends State<V3PlanViewPage> {
                         style: V3.inter(15, color: V3.muted)),
                   ]),
                 )
-              : Column(children: [
-                  Expanded(
-                    child: PdfPreview(
-                      build: (_) async => bytes,
-                      useActions: false,
-                      canChangeOrientation: false,
-                      canChangePageFormat: false,
-                      canDebug: false,
-                      pdfFileName: _name,
-                      scrollViewDecoration: const BoxDecoration(color: V3.bg),
-                    ),
-                  ),
-                  SafeArea(
-                    top: false,
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-                      child: SizedBox(
-                        width: double.infinity,
-                        height: 52,
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                              backgroundColor: V3.green,
-                              foregroundColor: V3.bg,
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14))),
-                          onPressed: () =>
-                              V3Share.pdf(context, bytes, name: _name),
-                          icon: const Icon(Icons.ios_share),
-                          label: Text('Share plan',
-                              style: V3.inter(17,
-                                  weight: FontWeight.w700, color: V3.bg)),
-                        ),
-                      ),
-                    ),
-                  ),
-                ]),
+              // View only (Ken 2026-12-13): no Share button here; the plan was put on
+              // the event by someone else and is shared from the plan screen.
+              : PdfPreview(
+                  build: (_) async => bytes,
+                  useActions: false,
+                  canChangeOrientation: false,
+                  canChangePageFormat: false,
+                  canDebug: false,
+                  pdfFileName: _name,
+                  scrollViewDecoration: const BoxDecoration(color: V3.bg),
+                ),
     );
   }
 }
