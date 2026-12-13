@@ -172,14 +172,15 @@ serve(async (req) => {
     };
 
     const teamFemale = eventRow?.teams?.team_female === true;
-    // Uploaded plans without an event (plan-import) carry their own team, code and time.
+    // Uploaded plans without an event (plan-import) carry their own code and type.
+    // Plans are generic (Ken 2026-12-13): no team name or date unless on an event.
     const up = (planJsonResolved as any)?.plan_import_id ? (planJsonResolved as any) : null;
     const eventData: EventData = {
       event_title: eventRow?.event_title                || null,
-      event_date:  eventRow?.event_date_time            || up?.date_time || null,
+      event_date:  eventRow?.event_date_time            || null,
       squad_name:  squadRaw?.squad_name                 || null,
       squad_grade: squadRaw?.grade                      || null,
-      team_name:   eventRow?.teams?.team_name           || up?.team_name || null,
+      team_name:   eventRow?.teams?.team_name           || null,
       event_type:  applyCamogie(eventRow?.event_types?.event_type || null, teamFemale) || up?.event_type || null,
       event_code:  applyCamogie(eventRow?.event_codes?.event_code || null, teamFemale) || up?.event_code || null,
       team_female: teamFemale,

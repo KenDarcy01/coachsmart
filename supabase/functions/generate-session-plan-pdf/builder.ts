@@ -172,7 +172,9 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     if (ok.length >= 2) b.phases = ok;
   }
 
-  const teamLine = T(event.team_name || club.club_name);
+  // Not on an event: the plan is generic, so its title heads the PDF (Ken 2026-12-13).
+  const titleOnTop = !event.team_name && !!T(plan.session_title || "").trim();
+  const teamLine = T(event.team_name || (titleOnTop ? plan.session_title : "") || club.club_name);
   const contLeft = [event.team_name, typeCode].filter(Boolean).join(" · ") || T(plan.session_title) || "Session plan";
   const contRight = start ? `${start.date} · ${start.time}` : "";
   const footSub = T([event.team_name, typeCode].filter(Boolean).join(" · ") || plan.session_title || "Session plan");
@@ -268,12 +270,12 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
   }
 
   function focus(c: Canvas, top: number): number {
-    const title = T(plan.session_title || "");
+    const title = titleOnTop ? "" : T(plan.session_title || "");
     const obj = T(stripWeatherFromObjective(plan.session_objective ?? ""));
     if (!title.trim() && !obj.trim()) return 0;
     const pl = 16, pr = 14, pt = 12, w = CW - pl - pr;
     const ts = mobile ? 16 : 15, tl = ts * 1.27, os = mobile ? 10.5 : 9.5, ol = os * 1.5;
-    const tLines = wrap(title, f.head, ts, w), oLines = wrap(obj, f.reg, os, w);
+    const tLines = title.trim() ? wrap(title, f.head, ts, w) : [], oLines = wrap(obj, f.reg, os, w);
     const h = pt + 7.5 + 6 + tLines.length * tl + (oLines.length ? 3 + oLines.length * ol : 0) + pt - 2;
     c.clipped(M, top, CW, h, 11, () => {
       c.rect(M, top, CW, h, fixed.tint);
