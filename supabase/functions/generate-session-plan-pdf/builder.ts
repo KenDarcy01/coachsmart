@@ -8,6 +8,7 @@ import {
   makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine, wrapRuns, drawRuns, textW,
   drawCrest, drawStripes, drawFooters, drawContBand, drawPill, pillW, label, sectionHead,
   videoRow, iconList, callout, calloutList, splitIdeas, splitSteps, splitWeather, irishParts, clock,
+  toPoints, splitPhases,
 } from "../_shared/pdf-kit.ts";
 
 export type { ClubData };
@@ -20,6 +21,7 @@ export interface DrillData {
   variation?: string;
   game_image?: string;
   game_video?: string | null;
+  setup?: string | string[] | null;
   /** Phase pictures (games.game_images): two or more are drawn one per phase. */
   game_images?: { url: string; label?: string }[] | null;
 }
@@ -83,6 +85,8 @@ interface Block {
   image: PDFImage | null;
   video: string;
   colour: RGB;
+  /** "How to set up" lines (plan drills carry the game's set-up). */
+  setup?: string[];
   /** Phase pictures; drawn instead of [image] when two or more load. */
   phaseUrls?: { url: string; label: string }[];
   phases?: { image: PDFImage; label: string }[];
@@ -123,7 +127,8 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     const lab = `${isStations ? "Station" : "Drill"} ${i + 1}`;
     add({ kind: "drill", badge: String(i + 1), label: lab, short: lab, name: T(d.game_name || lab), dur: d.duration_mins || 0,
       desc: T(d.description), points: (d.coaching_points || []).map(T), variation: T(d.variation || ""), imageUrl: d.game_image || null,
-      video: d.game_video?.trim() || "", colour: i % 2 ? th.s : th.p, phaseUrls: phaseList(d.game_images) });
+      video: d.game_video?.trim() || "", colour: i % 2 ? th.s : th.p, phaseUrls: phaseList(d.game_images),
+      setup: (Array.isArray(d.setup) ? d.setup.map(String) : toPoints(String(d.setup ?? ""))).map(T).filter(Boolean) });
   });
   const cd = plan.cool_down;
   if (cd && (cd.description?.trim() || cd.coaching_points?.length)) {
@@ -541,6 +546,299 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     return h;
   }
 
+  // ── A4 drill page, game card style ──
+  const G = { step: 9.5, slh: 14.25, pt: 9.5, plh: 13.8, lab: 7.5, h1: 23 };
+  const A4BOTTOM = 841.89 - FOOT - 6;
+
+  function drillHero(c: Canvas, b: Block): number {
+    const padY = 18, crestW = 70, crestH = 80, badgeW = b.dur ? 56 : 0;
+    const tx0 = M + (crest ? crestW + 16 : 0), tw = PW - M - tx0 - (badgeW ? badgeW + 14 : 0);
+    const nameLines = wrap(b.name, f.head, G.h1, tw).slice(0, 2);
+    const nameLH = G.h1 * 1.12;
+    const textH = 8.5 + 6 + nameLines.length * nameLH;
+    const h = Math.max(crest ? crestH : 0, textH) + padY * 2;
+    c.rect(0, 0, PW, h, th.p);
+    drawCrest(c, crest, M, (h - crestH) / 2, crestW, crestH);
+    let y = (h - textH) / 2;
+    const kick = [b.label, range(b), T(event.team_name || "")].filter(Boolean).join(" · ").toUpperCase();
+    label(c, fitLine(kick, f.bold, 8.5, 7, tw)[0], tx0, y, 8.5, th.onP, f);
+    y += 8.5 + 6;
+    nameLines.forEach(l => { c.text(l, tx0, y + (nameLH - G.h1) / 2, G.h1, f.head, th.onP); y += nameLH; });
+    if (badgeW) {
+      const bh = 50, bt = (h - bh) / 2, bx = PW - M - badgeW;
+      c.rrect(bx, bt, badgeW, bh, 11, fixed.white);
+      c.textCenter(String(b.dur), bx + badgeW / 2, bt + 8, 22, f.head, th.pText);
+      c.textCenter("MINS", bx + badgeW / 2, bt + 35, 7, f.bold, th.pText, 1);
+    }
+    return h + drawStripes(c, h, th, 6);
+  }
+
+  const gSteps = (c: Canvas | null, items: string[], x: number, top: number, w: number) => {
+    let y = top;
+    const d = G.step * 1.8;
+    items.forEach((it, i) => {
+      const lines = wrap(it, f.reg, G.step, w - d - 8);
+      if (c) {
+        c.circle(x + d / 2, y + G.slh / 2, d / 2, th.s);
+        c.textCenter(String(i + 1), x + d / 2, y + G.slh / 2 - G.step * 0.42, G.step * 0.88, f.head, th.onS);
+        lines.forEach((l, k) => c.text(l, x + d + 8, y + k * G.slh + (G.slh - G.step) / 2, G.step, f.reg, fixed.body));
+      }
+      y += lines.length * G.slh + 5;
+    });
+    return y - top;
+  };
+  const gText = (c: Canvas | null, t: string, x: number, top: number, w: number, color = fixed.body, size = G.step, lh = G.slh) => {
+    const ls = wrap(t, f.reg, size, w);
+    if (c) ls.forEach((l, k) => c.text(l, x, top + k * lh + (lh - size) / 2, size, f.reg, color));
+    return ls.length * lh;
+  };
+  const gSection = (c: Canvas | null, title: string, items: string[], x: number, top: number, w: number) => {
+    if (!items.length) return 0;
+    const head = 10 + 9 + 2;
+    if (c) sectionHead(c, title, x, top, w, f, 10);
+    return head + gSteps(c, items, x, top + head, w);
+  };
+  const gBox = (c: Canvas | null, title: string, items: string[], x: number, top: number, w: number, bg: RGB, fg: RGB, dot: RGB, icon: "check" | "up", onDot: RGB) => {
+    if (!items.length) return 0;
+    const pad = 12;
+    const listH = iconList(null, items, 0, 0, w - pad * 2, f, G.pt, G.plh, dot, icon, 3);
+    const h = pad + G.lab + 8 + listH + pad - 3;
+    if (c) {
+      c.rrect(x, top, w, h, 11, bg);
+      label(c, title, x + pad, top + pad, G.lab, fg, f);
+      iconList(c, items, x + pad, top + pad + G.lab + 8, w - pad * 2, f, G.pt, G.plh, dot, icon, 3, onDot);
+    }
+    return h;
+  };
+  const gVideo = (c: Canvas | null, url: string, x: number, top: number, w: number) => {
+    if (!url) return 0;
+    const o = { qr: 54, title: 10.5, sub: 8.5, boxed: true, subText: w < 260 ? "Scan, or tap here" : "Scan with your phone camera, or tap here" };
+    if (c) videoRow(c, url, x, top, w, f, th, o);
+    return o.qr + 16;
+  };
+  const phaseTag = (text: string, i: number): [string, string] => {
+    const m = /^(phase\s*\d+)\s*[:,\-–]?\s*(.*)$/i.exec(text);
+    return m ? [m[1].replace(/\s+/g, " ").toUpperCase(), m[2]] : [`PHASE ${i + 1}`, text];
+  };
+  const gPhaseHead = (c: Canvas | null, text: string, i: number, x: number, top: number, w: number) => {
+    const ps = 7.5, ts = 10.5, ph = ps * 2;
+    const [tag, title] = phaseTag(text, i);
+    const pw = pillW(tag, f, ps);
+    if (c) {
+      drawPill(c, tag, x, top, ps, th.p, th.onP, f);
+      if (title) {
+        const [t, sz] = fitLine(title, f.head, ts, ts - 2, w - pw - 8);
+        c.text(t, x + pw + 8, top + (ph - sz) / 2, sz, f.head, fixed.ink);
+      }
+    }
+    return ph;
+  };
+  /** "How to play" with phase headings, steps numbered from 1 in each phase. */
+  const gPlay = (c: Canvas | null, raw: string, labels: string[], x: number, top: number, w: number) => {
+    const blocksP = splitPhases(raw, labels);
+    if (!blocksP) {
+      const { intro, steps } = splitSteps(raw);
+      if (!intro.length && !steps.length) return 0;
+      const head = 10 + 9 + 2;
+      if (c) sectionHead(c, "How to play", x, top, w, f, 10);
+      let y = top + head;
+      for (const t of intro) y += gText(c, t, x, y, w) + 5;
+      return y - top + gSteps(c, steps, x, y, w);
+    }
+    const head = 10 + 9 + 2;
+    if (c) sectionHead(c, "How to play", x, top, w, f, 10);
+    let y = top + head;
+    blocksP.forEach((pb, bi) => {
+      if (pb.tag) {
+        if (bi) y += 6;
+        y += gPhaseHead(c, `${pb.tag}: ${pb.title}`, bi, x, y, w) + 4;
+        if (pb.sub) y += gText(c, pb.sub, x, y, w, fixed.muted, G.step * 0.9, G.slh * 0.9);
+        y += 5;
+      }
+      for (const t of pb.intro) y += gText(c, t, x, y, w) + 5;
+      y += gSteps(c, pb.steps, x, y, w);
+    });
+    return y - top;
+  };
+  const harder = (b: Block) => (b.variation ? splitIdeas(b.variation) : []);
+
+  /** One block on its own A4 page (more pages if it is very long). Returns y where it ended. */
+  function a4Drill(c0: Canvas, b: Block): number {
+    let c = c0;
+    let y = drillHero(c, b) + 18;
+    const bottom = A4BOTTOM;
+    const setup = b.setup ?? [];
+    const pts = b.points, vars = harder(b);
+    const pics = b.phases ?? [];
+    const img = pics.length ? null : b.image;
+    const labels = pics.map(p => p.label);
+    const pb = pics.length ? splitPhases(b.desc, labels) : null;
+    const tagged = pb ? pb.filter(x => x.tag) : [];
+    const lead = pb ? pb.filter(x => !x.tag) : [];
+    const perPhase = pics.length >= 2 && tagged.length === pics.length && pb!.indexOf(tagged[0]) === lead.length;
+    const newCont = () => { c = newPage(); y = drawContBand(c, th, f, b.name, contRight, M) + 18; };
+    const boxesRow = (cc: Canvas | null, top: number, withVideo = true) => {
+      // Coaching points | Make it harder side by side, video under the shorter one.
+      const half = (CW - 16) / 2;
+      const one = !pts.length || !vars.length;
+      const wA = one ? CW : half, xB = one ? M : M + half + 16;
+      const a = gBox(cc, "Coaching points", pts, M, top, wA, th.pTint, th.pText, th.p, "check", th.onP);
+      const bTop = one && a ? top + a + 10 : top;
+      const bh = gBox(cc, "Make it harder", vars, xB, bTop, one ? CW : half, th.sTint, th.sText, th.s, "up", th.onS);
+      const leftEnd = top + a, rightEnd = bTop + bh;
+      let end = Math.max(leftEnd, rightEnd);
+      if (b.video && withVideo) {
+        const vx = one ? M : (leftEnd <= rightEnd ? M : xB), vw = one ? CW : half;
+        const vt = (one ? end : Math.min(leftEnd, rightEnd)) + (pts.length || vars.length ? 10 : 0);
+        end = Math.max(end, vt + gVideo(cc, b.video, vx, vt, vw));
+      }
+      return end - top;
+    };
+
+    if (perPhase) {
+      const gap = 14, n = pics.length, colW = (CW - gap * (n - 1)) / n;
+      const headH = gPhaseHead(null, "", 0, 0, 0, colW) + 8;
+      const colText = (cc: Canvas | null, k: number, x: number, top: number) => {
+        const blk = tagged[k];
+        let yy = top;
+        if (blk.sub) yy += gText(cc, blk.sub, x, yy, colW, fixed.muted, G.step * 0.9, G.slh * 0.9) + 4;
+        for (const t of blk.intro) yy += gText(cc, t, x, yy, colW) + 5;
+        yy += gSteps(cc, blk.steps, x, yy, colW);
+        return yy - top;
+      };
+      let leadH = 0;
+      for (const l of lead) for (const t of l.intro) leadH += gText(null, t, 0, 0, CW, fixed.muted) + 4;
+      const textH = Math.max(...tagged.map((_, k) => colText(null, k, 0, 0)));
+      const setupH = gSection(null, "How to set up", setup, 0, 0, CW);
+      const tallest = Math.max(...pics.map(p => colW * p.image.height / p.image.width));
+      // As on the Diagonal Delivery card: when phase 1 has the longest text, "How to set up"
+      // sits under the other phases, beside phase 1's steps.
+      const colH = tagged.map((_, k) => colText(null, k, 0, 0));
+      const besideW = CW - colW - gap;
+      const besideSetupH = setup.length ? gSection(null, "How to set up", setup, 0, 0, besideW) : 0;
+      const otherH = Math.max(0, ...colH.slice(1));
+      const beside = n >= 2 && setup.length > 0 && colH[0] > otherH + 24;
+      const underH = beside ? Math.max(colH[0], otherH + 18 + besideSetupH) : textH + (setupH ? 18 + setupH : 0);
+      // The video QR goes under phase 1's steps when there is room beside the set-up.
+      const vidH = gVideo(null, b.video, 0, 0, colW);
+      const vidUnder = beside && !!vidH && colH[0] + 14 + vidH <= underH;
+      const boxH = boxesRow(null, 0, !vidUnder);
+      // Everything on one page when the pictures can stay a good size; otherwise keep the
+      // pictures big and let the points boxes go over to the next page.
+      const room = bottom - y - leadH - headH - 12 - underH - 18 - (boxH ? boxH + 4 : 0);
+      const room2 = bottom - y - leadH - headH - 12 - underH - 18;
+      const sc = Math.min(1, (room >= Math.min(140, tallest * 0.55) ? room : Math.max(150, room2)) / tallest);
+      for (const l of lead) for (const t of l.intro) y += gText(c, t, M, y, CW, fixed.muted) + 4;
+      if (leadH) y += 4;
+      const picTop = y;
+      const tTop = picTop + headH + tallest * sc + 12;
+      pics.forEach((p, k) => {
+        const x = M + k * (colW + gap);
+        const iw = colW * sc, ih = iw * p.image.height / p.image.width, ix = x + (colW - iw) / 2;
+        gPhaseHead(c, p.label || `${tagged[k].tag}: ${tagged[k].title}`, k, x, picTop, colW);
+        c.clipped(ix, picTop + headH, iw, ih, 10, () => c.image(p.image, ix, picTop + headH, iw, ih));
+        c.rrect(ix, picTop + headH, iw, ih, 10, null, fixed.line, 1);
+        colText(c, k, x, tTop);
+      });
+      if (beside) {
+        gSection(c, "How to set up", setup, M + colW + gap, tTop + otherH + 18, besideW);
+        if (vidUnder) gVideo(c, b.video, M, tTop + colH[0] + 14, colW);
+        y = tTop + underH + 18;
+      } else {
+        y = tTop + textH + 18;
+        if (setupH) {
+          if (y + setupH > bottom) newCont();
+          gSection(c, "How to set up", setup, M, y, CW); y += setupH + 16;
+        }
+      }
+      if (boxH) { if (y + boxH > bottom) newCont(); boxesRow(c, y, !vidUnder); y += boxH + 12; }
+      return y;
+    }
+
+    // Pictures on top (phases side by side, or the one diagram), then set-up and how to play
+    // on the left and the boxes on the right, as on the game card.
+    const lw = (CW - 16) * 0.545, rw = CW - lw - 16, rx = M + lw + 16;
+    const leftH = () => { const a = gSection(null, "How to set up", setup, 0, 0, lw), p = gPlay(null, b.desc, labels, 0, 0, lw); return a + (a && p ? 12 : 0) + p; };
+    const rightParts = [
+      (cc: Canvas | null, t: number) => gBox(cc, "Coaching points", pts, rx, t, rw, th.pTint, th.pText, th.p, "check", th.onP),
+      (cc: Canvas | null, t: number) => gBox(cc, "Make it harder", vars, rx, t, rw, th.sTint, th.sText, th.s, "up", th.onS),
+      (cc: Canvas | null, t: number) => gVideo(cc, b.video, rx, t, rw),
+    ];
+    const rightH = () => rightParts.map(p => p(null, 0)).filter(Boolean).reduce((a, h, i) => a + h + (i ? 10 : 0), 0);
+    const colsH = Math.max(leftH(), rightH());
+    if (pics.length) {
+      const gap = 14, colW = (CW - gap * (pics.length - 1)) / pics.length;
+      const headH = gPhaseHead(null, "", 0, 0, 0, colW) + 8;
+      const tallest = Math.max(...pics.map(p => colW * p.image.height / p.image.width));
+      const sc = Math.min(1, Math.max(150, bottom - y - headH - colsH - 18) / tallest);
+      pics.forEach((p, i) => {
+        const x = M + i * (colW + gap);
+        const iw = colW * sc, ih = iw * p.image.height / p.image.width, ix = x + (colW - iw) / 2;
+        gPhaseHead(c, p.label, i, ix, y, iw);
+        c.clipped(ix, y + headH, iw, ih, 10, () => c.image(p.image, ix, y + headH, iw, ih));
+        c.rrect(ix, y + headH, iw, ih, 10, null, fixed.line, 1);
+      });
+      y += headH + tallest * sc + 18;
+    } else if (img) {
+      // Diagram on the left, boxes under it, steps on the right when that keeps it bigger.
+      const sw = (CW - 16) * 0.42, sx2 = M + sw + 16, sw2 = CW - sw - 16;
+      const room = bottom - y - colsH - 18;
+      const maxH = Math.max(190, Math.min(img.width >= img.height ? 330 : 400, room));
+      const sc = Math.min(CW / img.width, maxH / img.height);
+      const sideLeft = (cc: Canvas | null, t: number) => {
+        let yy = t;
+        const s2 = Math.min(sw / img.width, 300 / img.height);
+        const iw = img.width * s2, ih = img.height * s2;
+        if (cc) { cc.clipped(M, yy, iw, ih, 12, () => cc.image(img, M, yy, iw, ih)); cc.rrect(M, yy, iw, ih, 12, null, fixed.line, 1); }
+        yy += ih + 14;
+        for (const fn of [
+          (k: Canvas | null, tt: number) => gBox(k, "Coaching points", pts, M, tt, sw, th.pTint, th.pText, th.p, "check", th.onP),
+          (k: Canvas | null, tt: number) => gBox(k, "Make it harder", vars, M, tt, sw, th.sTint, th.sText, th.s, "up", th.onS),
+          (k: Canvas | null, tt: number) => gVideo(k, b.video, M, tt, sw),
+        ]) { const h = fn(cc, yy); if (h) yy += h + 10; }
+        return yy - t;
+      };
+      const sideRight = (cc: Canvas | null, t: number) => {
+        const a = gSection(cc, "How to set up", setup, sx2, t, sw2);
+        return a + (a ? 12 : 0) + gPlay(cc, b.desc, labels, sx2, t + a + (a ? 12 : 0), sw2);
+      };
+      const normalFits = y + img.height * sc + 18 + colsH <= bottom;
+      const squeezed = img.width * sc < sw;
+      const sideH = Math.max(sideLeft(null, 0), sideRight(null, 0));
+      if ((!normalFits || squeezed) && img.height >= img.width * 0.8 && y + sideH <= bottom) {
+        sideLeft(c, y); sideRight(c, y);
+        return y + sideH + 12;
+      }
+      const iw = img.width * sc, ih = img.height * sc, ix = M + (CW - iw) / 2;
+      c.clipped(ix, y, iw, ih, 12, () => c.image(img, ix, y, iw, ih));
+      c.rrect(ix, y, iw, ih, 12, null, fixed.line, 1);
+      y += ih + 18;
+    }
+    if (y + colsH <= bottom) {
+      let ly = y;
+      const a = gSection(c, "How to set up", setup, M, ly, lw); if (a) ly += a + 12;
+      ly += gPlay(c, b.desc, labels, M, ly, lw);
+      let ry = y;
+      for (const p of rightParts) { const h = p(c, ry); if (h) ry += h + 10; }
+      return Math.max(ly, ry) + 12;
+    }
+    // Long: one column flowing over pages.
+    const flow: ((cc: Canvas | null, t: number) => number)[] = [
+      (cc, t) => gSection(cc, "How to set up", setup, M, t, CW),
+      (cc, t) => gPlay(cc, b.desc, labels, M, t, CW),
+      (cc, t) => gBox(cc, "Coaching points", pts, M, t, CW, th.pTint, th.pText, th.p, "check", th.onP),
+      (cc, t) => gBox(cc, "Make it harder", vars, M, t, CW, th.sTint, th.sText, th.s, "up", th.onS),
+      (cc, t) => gVideo(cc, b.video, M, t, CW),
+    ];
+    for (const fn of flow) {
+      const h = fn(null, 0);
+      if (!h) continue;
+      if (y + h > bottom) newCont();
+      fn(c, y); y += h + 12;
+    }
+    return y;
+  }
+
   // ── Compose ──
   if (!mobile) {
     // Page 1: overview
@@ -566,27 +864,28 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     }
     if (sessionImg) pitchLayout(pages[0], rightX, colTop, rightW, bottom - colTop);
 
-    // Cards, packed onto A4 pages
-    c = newPage();
-    const contTop = drawContBand(c, th, f, T(contLeft), contRight, M) + 18;
-    y = contTop;
-    const fullH = bottom - contTop;
+    // Blocks with a picture get a page each, laid out like the A4 game card (Ken 2026-12-13:
+    // "follow this formatting", the Diagonal Delivery card): hero band, phase pictures side by
+    // side with each phase's steps under its picture, set-up, then the points boxes. Blocks with
+    // no picture (pre-session, a plain warm up) stay small cards packed onto the pages.
+    // Small cards before the first drill (pre-session, a plain warm up) can sit under the
+    // run sheet when the overview page has room.
+    c = pages[pages.length - 1];
+    let cardTop = sessionImg ? 0 : ly + 18;
+    y = sessionImg ? bottom + 1 : ly + 18;
     for (const b of blocks) {
-      const L = a4Layout(b, CW);
-      if (y + L.h > bottom && y > contTop) {
-        c = newPage(); y = drawContBand(c, th, f, T(contLeft), contRight, M) + 18;
+      if (b.image || b.phases) {
+        c = newPage();
+        y = a4Drill(c, b);
+        c = pages[pages.length - 1];
+        cardTop = 0;
+        continue;
       }
-      if (L.h > fullH) {
-        // Flow layout for an unusually long card: header, then items with page breaks.
-        c.rrect(M, y, CW, HEAD, 10, fixed.head, fixed.line, 1);
-        cardHeader(c, b, M, y, CW);
-        y += HEAD + 10;
-        if (b.image) {
-          const iw = Math.min(CW, 320), ih = iw * b.image.height / b.image.width;
-          if (y + ih > bottom) { c = newPage(); y = drawContBand(c, th, f, T(contLeft), contRight, M) + 18; }
-          c.clipped(M, y, iw, ih, 7, () => c.image(b.image!, M, y, iw, ih));
-          y += ih + 10;
-        }
+      const L = a4Layout(b, CW);
+      if (y + L.h > bottom) {
+        c = newPage(); y = drawContBand(c, th, f, T(contLeft), contRight, M) + 18; cardTop = y;
+      }
+      if (L.h > bottom - cardTop && y === cardTop) {
         for (const it of bodyItems(b, CW, A4S, true)) {
           if (y + it.h > bottom) { c = newPage(); y = drawContBand(c, th, f, T(contLeft), contRight, M) + 18; }
           it.draw(c, M, y); y += it.h;
