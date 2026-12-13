@@ -525,27 +525,27 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
     // Diagrams run the full card width; only very tall ones are capped (page height follows content).
     // Phases (Ken 2026-12-13): "Phase N" strip, its picture, then that phase's steps, then the next
     // phase; coaching points, make it harder and the video come after the last phase.
-    const PSTRIP = 26, tw = w - 28;
+    const PSTRIP = 34, tw = w - 28;
     const picH = (im: PDFImage) => Math.min(w * im.height / im.width, w * 1.25);
     const pb = b.phases ? splitPhases(b.desc, b.phases.map(p => p.label)) : null;
     const tagged = pb ? pb.filter(q => q.tag) : [];
     const lead = pb ? pb.filter(q => !q.tag) : [];
     const interleave = !!b.phases && tagged.length === b.phases.length && pb!.indexOf(tagged[0]) === lead.length;
     // Segments: pictures (drawn inside the card clip) and text items, top to bottom.
-    type Seg = { kind: "strip"; label: string } | { kind: "pic"; image: PDFImage; h: number } | { kind: "items"; items: Item[] } | { kind: "gap"; h: number };
+    type Seg = { kind: "strip"; label: string; i: number } | { kind: "pic"; image: PDFImage; h: number } | { kind: "items"; items: Item[] } | { kind: "gap"; h: number };
     const segs: Seg[] = [];
     if (interleave) {
       const leadText = lead.flatMap(l => l.intro);
       if (leadText.length) segs.push({ kind: "gap", h: 12 }, { kind: "items", items: stepItems(leadText, [], tw, PHS, fixed.muted) }, { kind: "gap", h: 10 });
       b.phases!.forEach((p, i) => {
         const blk = tagged[i];
-        segs.push({ kind: "strip", label: p.label }, { kind: "pic", image: p.image, h: picH(p.image) }, { kind: "gap", h: 12 });
+        segs.push({ kind: "strip", label: p.label, i }, { kind: "pic", image: p.image, h: picH(p.image) }, { kind: "gap", h: 12 });
         if (blk.sub) segs.push({ kind: "items", items: stepItems([blk.sub], [], tw, { ...PHS, body: PHS.body * 0.92 }, fixed.muted) }, { kind: "gap", h: 4 });
         segs.push({ kind: "items", items: stepItems(blk.intro, blk.steps, tw, PHS) }, { kind: "gap", h: 12 });
       });
       segs.push({ kind: "items", items: bodyItems(b, tw, PHS, true, false) });
     } else {
-      if (b.phases) b.phases.forEach(p => segs.push({ kind: "strip", label: p.label }, { kind: "pic", image: p.image, h: picH(p.image) }));
+      if (b.phases) b.phases.forEach((p, i) => segs.push({ kind: "strip", label: p.label, i }, { kind: "pic", image: p.image, h: picH(p.image) }));
       else if (b.image) segs.push({ kind: "pic", image: b.image, h: picH(b.image) });
       segs.push({ kind: "gap", h: 12 }, { kind: "items", items: bodyItems(b, tw, PHS, true) });
     }
@@ -557,8 +557,14 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
       let py = top + bandH;
       for (const s of segs) {
         if (s.kind === "strip") {
-          c.rect(x, py, w, PSTRIP, fixed.head);
-          c.text(fitLine(s.label, f.bold, 10.5, 8, w - 28)[0], x + 14, py + (PSTRIP - 10.5) / 2, 10.5, f.bold, fixed.ink);
+          // Phase pill + title, as on the A4 page (Ken 2026-12-13: keep the phase pills).
+          const [tag, title] = phaseTag(s.label, s.i);
+          const ps = 9, pH = ps * 2, pw2 = pillW(tag, f, ps), pt = py + (PSTRIP - pH) / 2;
+          drawPill(c, tag, x + 14, pt, ps, th.p, th.onP, f);
+          if (title) {
+            const [t, sz] = fitLine(title, f.head, 12, 9, w - 28 - pw2 - 8);
+            c.text(t, x + 14 + pw2 + 8, pt + (pH - sz) / 2, sz, f.head, fixed.ink);
+          }
         } else if (s.kind === "pic") {
           const iw = s.h * s.image.width / s.image.height;
           if (iw < w - 1) c.rect(x, py, w, s.h, fixed.tint);
@@ -736,6 +742,44 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
       return end - top;
     };
 
+    if (perPhase && pics.length > 3) {
+      // Ken 2026-12-13: at most 3 pictures in a row on A4. Four phases go in two rows of two,
+      // each phase's steps under its picture.
+      const n = pics.length, per = Math.ceil(n / Math.ceil(n / 3));
+      const gap = 14, colW = (CW - gap * (per - 1)) / per;
+      const headH = gPhaseHead(null, "", 0, 0, 0, colW) + 8;
+      const colText = (cc: Canvas | null, k: number, x: number, top: number) => {
+        const blk = tagged[k];
+        let yy = top;
+        if (blk.sub) yy += gText(cc, blk.sub, x, yy, colW, fixed.muted, G.step * 0.9, G.slh * 0.9) + 4;
+        for (const t of blk.intro) yy += gText(cc, t, x, yy, colW) + 5;
+        yy += gSteps(cc, blk.steps, x, yy, colW);
+        return yy - top;
+      };
+      for (const l of lead) for (const t of l.intro) y += gText(c, t, M, y, CW, fixed.muted) + 4;
+      for (let r = 0; r < n; r += per) {
+        const ks = Array.from({ length: Math.min(per, n - r) }, (_, j) => r + j);
+        const tallest = Math.max(...ks.map(k => colW * pics[k].image.height / pics[k].image.width));
+        const sc = Math.min(1, 190 / tallest);
+        const textH = Math.max(...ks.map(k => colText(null, k, 0, 0)));
+        const rowH = headH + tallest * sc + 12 + textH;
+        if (y + rowH > bottom && r) newCont();
+        ks.forEach((k, j) => {
+          const x = M + j * (colW + gap), p = pics[k];
+          const iw = colW * sc, ih = iw * p.image.height / p.image.width, ix = x + (colW - iw) / 2;
+          gPhaseHead(c, p.label || `${tagged[k].tag}: ${tagged[k].title}`, k, x, y, colW);
+          c.clipped(ix, y + headH, iw, ih, 10, () => c.image(p.image, ix, y + headH, iw, ih));
+          c.rrect(ix, y + headH, iw, ih, 10, null, fixed.line, 1);
+          colText(c, k, x, y + headH + tallest * sc + 12);
+        });
+        y += rowH + 18;
+      }
+      const setupH = gSection(null, "How to set up", setup, M, 0, CW);
+      if (setupH) { if (y + setupH > bottom) newCont(); gSection(c, "How to set up", setup, M, y, CW); y += setupH + 16; }
+      const boxH = boxesRow(null, 0);
+      if (boxH) { if (y + boxH > bottom) newCont(); boxesRow(c, y); y += boxH + 12; }
+      return y;
+    }
     if (perPhase) {
       const gap = 14, n = pics.length, colW = (CW - gap * (n - 1)) / n;
       const headH = gPhaseHead(null, "", 0, 0, 0, colW) + 8;
