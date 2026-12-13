@@ -1245,6 +1245,20 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
     return Scaffold(
       backgroundColor: V3.bg,
       appBar: spAppBar(context, 'Session plan', actions: [
+        // Take the plan off this session from the top (Ken 2026-12-13: it
+        // was at the very bottom). Saved plans in the library are untouched.
+        if (onPlan && !_readOnly && _eventId != null && _planId != null)
+          TextButton.icon(
+            key: const ValueKey('remove-plan'),
+            onPressed: _removing ? null : _removeFromSession,
+            style: TextButton.styleFrom(
+                minimumSize: const Size(48, 44),
+                padding: const EdgeInsets.symmetric(horizontal: 8)),
+            icon: const Icon(Icons.link_off, color: V3.redText, size: 20),
+            label: Text('Remove',
+                style:
+                    V3.inter(16, weight: FontWeight.w700, color: V3.redText)),
+          ),
         if (onPlan)
           Padding(
             padding: const EdgeInsets.only(right: 8),
@@ -1701,22 +1715,6 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
           if (_ai && !_readOnly && _refusal != null) ...[
             _refusalBox(),
             const SizedBox(height: 12)
-          ],
-          // Take a plan off a session, e.g. one attached by mistake (Ken,
-          // 2026-11-12). Saved plans in the library are not touched.
-          if (!_readOnly && _eventId != null && _planId != null) ...[
-            const SizedBox(height: 8),
-            Center(
-              child: TextButton.icon(
-                key: const ValueKey('remove-plan'),
-                onPressed: _removing ? null : _removeFromSession,
-                style: TextButton.styleFrom(foregroundColor: V3.redText),
-                icon: const Icon(Icons.delete_outline, size: 20),
-                label: Text('Remove plan from this session',
-                    style: V3.inter(15,
-                        weight: FontWeight.w600, color: V3.redText)),
-              ),
-            ),
           ],
           if (!_readOnly &&
               _eventId == null &&
