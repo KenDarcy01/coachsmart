@@ -95,14 +95,19 @@ async function notify(sb: any, id: number) {
     const { data: e } = await sb.from("events").select("event_date_time").eq("event_id", p.event_id).maybeSingle();
     when = dayLabel(e?.event_date_time ?? null);
   }
-  const games = p.kind === "games";
+  const games = p.kind === "games" || p.kind === "game";
+  const one = p.kind === "game";
   const title = games
-    ? (p.status === "ready" ? "Your games are ready to check" : "We couldn't build your games")
+    ? (p.status === "ready"
+      ? (one ? "Your game is ready to check" : "Your games are ready to check")
+      : (one ? "We couldn't build your game" : "We couldn't build your games"))
     : (p.status === "ready" ? "Your plan is ready to check" : "We couldn't build your plan");
   const body = games
     ? (p.status === "ready"
-      ? `${p.title || "Your games"}: have a quick look before they go into your club library.`
-      : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`)
+      ? (one
+        ? `${p.title || "Your game"}: have a quick look before it goes into your club library.`
+        : `${p.title || "Your games"}: have a quick look before they go into your club library.`)
+      : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your weekly limit.`)
     : p.status === "ready"
     ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""}: have a quick look before it goes live.`
     : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`;

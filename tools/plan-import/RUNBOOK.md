@@ -117,3 +117,15 @@ claim: check `kind` (`select kind from plan_imports where id=<id>`; `plan_worker
   games live in the club library (no plan is made). A redo (`fix_note`) updates the same games.
 - Not games (e.g. a session plan, a fixture list) or unreadable: `plan_worker_fail` as above, with a sentence that
   says what to send instead ("This looks like a session plan: use Coaching > Plans > Upload a plan.").
+
+## Single games from Add Game (`kind = 'game'`)
+Added 2026-12-13 (Ken picked "Queue only, keep voice tidy"): v3 Add Game / Drill no longer drafts with Gemini or
+Fable. The coach sends up to 6 photos (one drill, or its phases in order) and/or a description in `note` (typed, or
+spoken and already tidied); words alone are allowed. Limits 10 a week per coach, 30 per club.
+- Build exactly one game (phases when the photos or words have progressions), as in steps 0 to 4: text in the coach's
+  words, tidied; picture(s) following the coach's photo layout; animation. DRILL-RULES.md applies.
+- If the same game is already in the club/public library, still make it (the coach asked to add it) but add a flag
+  naming the existing one.
+- Finish: `select public.plan_worker_finish_games(<id>, '<game name>', $f$[...flags...]$f$::jsonb);` (push says
+  "Your game is ready to check"; "Looks good, add to library" makes it live).
+- Not a drill (e.g. a fixture list) or unreadable: `plan_worker_fail` with one plain sentence.
