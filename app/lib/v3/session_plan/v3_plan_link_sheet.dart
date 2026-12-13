@@ -372,13 +372,7 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
                     'club',
                     _brandName.isEmpty ? 'Club coaches' : '$_brandName coaches',
                     'Opens only for signed-in coaches of ${_brandName.isEmpty ? 'your club' : _brandName}. Everyone else sees the crest and nothing else.'),
-                _option(
-                    'team',
-                    'My team',
-                    _onSession
-                        ? 'Coaches, players and parents of this team, signed in.'
-                        : 'Only for plans on a session.',
-                    enabled: _onSession),
+                // "My team" taken off (Ken 2026-12-13: overkill for now).
                 _option('anyone', 'Anyone with the link',
                     'No sign-in. It stops working when it runs out, or when you turn it off.',
                     extra: Wrap(spacing: 8, runSpacing: 8, children: [

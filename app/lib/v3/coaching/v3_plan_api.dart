@@ -66,13 +66,45 @@ class V3PlanApi {
     return await SupaFlow.client
         .from('session_plans')
         .select('plan_id, session_title, created_at, event_id, plan_json, '
+            'club_id, '
             'events!session_plans_event_id_fkey(event_id, event_title, '
             'event_date_time, event_date_time_2, team_id, '
-            'teams!events_team_id_fkey(team_name))')
+            'teams!events_team_id_fkey(team_name, club_id))')
         .eq('created_by', userId)
         .eq('is_active', true)
         .order('created_at', ascending: false)
         .limit(60);
+  }
+
+  /// users.default_club for the signed-in user, or null.
+  Future<int?> myClubId() async {
+    if (userId.isEmpty) return null;
+    final r = await SupaFlow.client
+        .from('users')
+        .select('default_club')
+        .eq('user_id', userId)
+        .maybeSingle();
+    final v = r?['default_club'];
+    return v is int ? v : int.tryParse('${v ?? ''}');
+  }
+
+  /// Club colours for the plan cards, by club id.
+  Future<Map<int, List<String>>> clubColours(Iterable<int> ids) async {
+    final list = ids.toSet().toList();
+    if (list.isEmpty) return const {};
+    final rows = await SupaFlow.client
+        .from('clubs')
+        .select('club_id, primary_colour, secondary_colour, third_colour')
+        .inFilter('club_id', list);
+    return {
+      for (final r in rows)
+        if (r['club_id'] is int)
+          r['club_id'] as int: [
+            '${r['primary_colour'] ?? ''}',
+            '${r['secondary_colour'] ?? ''}',
+            '${r['third_colour'] ?? ''}',
+          ]
+    };
   }
 
   /// The games picked for a plan, with their text, picture and video.

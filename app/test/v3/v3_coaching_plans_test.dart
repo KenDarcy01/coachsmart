@@ -755,14 +755,15 @@ void main() {
       final api = full();
       var asked = 0;
       await pumpView(t, api, onNewPlan: (_) => asked++);
-      expect(find.text('ON EVENTS'), findsOneWidget);
-      expect(find.text('REUSABLE'), findsOneWidget);
+      // One list, no section labels (Ken 2026-12-13).
+      expect(find.text('ON EVENTS'), findsNothing);
+      expect(find.text('REUSABLE'), findsNothing);
       expect(find.text('U12 Tuesday training'), findsOneWidget);
-      expect(find.text('Tue 17 Nov'), findsOneWidget);
-      expect(find.text('U12 Boys'), findsWidgets);
+      expect(find.textContaining('Tue 17 Nov'), findsOneWidget);
+      expect(find.textContaining('U12 Boys'), findsWidgets);
       expect(find.text('Wet night indoors'), findsOneWidget);
-      expect(find.text('Shared with club'), findsOneWidget);
-      // Newest event first.
+      expect(find.text('shared with club'), findsOneWidget);
+      // Newest first.
       expect(t.getTopLeft(find.text('U12 Tuesday training')).dy,
           lessThan(t.getTopLeft(find.text('U12 Thursday training')).dy));
       // Pills sit on the left.

@@ -24,6 +24,7 @@ import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
 import '../plan_upload/v3_plan_import_cards.dart';
 import '../plan_upload/v3_plan_upload_api.dart';
+import '../v3_crest_image.dart';
 import '../v3_theme.dart';
 import 'v3_plan_api.dart';
 import 'v3_plan_models.dart';
@@ -63,6 +64,8 @@ class _V3PlansViewState extends State<V3PlansView> {
   List<PlanItem> _onEvents = [], _reusable = [], _clubPlans = [];
   bool _eventsFailed = false;
   bool _uploadOn = false; // "Upload a plan" is switched on for me
+  int? _myClub; // default club: colours for plans with no club of their own
+  Map<int, List<String>> _colours = {};
 
   bool get _picking => widget.onPick != null;
 
@@ -110,9 +113,28 @@ class _V3PlansViewState extends State<V3PlansView> {
         _eventsFailed = rows == null;
         _mineState = _Load.ok;
       });
+      _loadColours();
     } catch (_) {
       if (mounted && !quiet) setState(() => _mineState = _Load.failed);
     }
+  }
+
+  /// The clubs' colours for the cards' bands (best effort: grey without).
+  Future<void> _loadColours() async {
+    try {
+      _myClub ??= await widget.api.myClubId();
+      final ids = <int>{
+        if (_myClub != null) _myClub!,
+        for (final p in [..._onEvents, ..._reusable])
+          if (p.brandClubId != null) p.brandClubId!,
+      }..removeAll(_colours.keys);
+      if (ids.isEmpty) {
+        if (mounted) setState(() {});
+        return;
+      }
+      final c = await widget.api.clubColours(ids);
+      if (mounted) setState(() => _colours = {..._colours, ...c});
+    } catch (_) {}
   }
 
   Future<void> _loadClub({bool quiet = false}) async {
@@ -399,24 +421,30 @@ class _V3PlansViewState extends State<V3PlansView> {
       padding: const EdgeInsets.fromLTRB(16, 6, 16, 32),
       children: [
         if (!_picking) ...[
+          // One list (Ken 2026-12-13): no "On events" / "Reusable" split;
+          // a plan on an event says so on its card.
           const V3PlanImportCards(compact: true, title: 'Being built'),
-          _SectionLabel('On events', count: events.length),
           if (_eventsFailed)
-            const _Note('The plans on your events could not be loaded. '
-                'Pull down to try again.')
-          else if (events.isEmpty)
-            const _Hint(),
-          for (final p in events) _swipe(p, club: false),
+            const _Note('Some plans could not be loaded. '
+                'Pull down to try again.'),
+          const SizedBox(height: 8),
+          for (final p in _allMine()) _swipe(p, club: false),
+        ] else ...[
+          _SectionLabel('Reusable', count: _reusable.length),
+          if (_reusable.isEmpty) const _Note('None yet.'),
+          for (final p in _reusable) _swipe(p, club: false),
         ],
-        _SectionLabel('Reusable', count: _reusable.length),
-        if (_reusable.isEmpty)
-          _Note(_picking
-              ? 'None yet.'
-              : 'None yet. A plan made without an event is kept here to use '
-                  'again.'),
-        for (final p in _reusable) _swipe(p, club: false),
       ],
     );
+  }
+
+  /// My plans in one list, newest first (a plan on an event by its event's
+  /// date, others by when they were made).
+  List<PlanItem> _allMine() {
+    final never = DateTime.fromMillisecondsSinceEpoch(0);
+    DateTime when(PlanItem p) => p.event?.start ?? p.createdAt ?? never;
+    return [..._onEvents, ..._reusable]
+      ..sort((a, b) => when(b).compareTo(when(a)));
   }
 
   Widget _clubList() {
@@ -445,6 +473,8 @@ class _V3PlansViewState extends State<V3PlansView> {
           key: ValueKey('plan-${p.planId}'),
           plan: p,
           club: club,
+          clubId: p.brandClubId ?? _myClub,
+          colours: _colours[p.brandClubId ?? _myClub],
           onTap: () => _open(p)),
     );
     if (_picking || (club && !p.isOwn)) return card;
@@ -515,58 +545,6 @@ class _Note extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(2, 0, 2, 10),
         child: Text(text, style: V3.inter(15, color: V3.muted, height: 1.45)),
       );
-}
-
-/// No plans on events yet: one dashed line, not a paragraph.
-class _Hint extends StatelessWidget {
-  const _Hint();
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: CustomPaint(
-          painter: _DashedBox(),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-            child: Row(children: [
-              const Icon(Icons.calendar_month_outlined,
-                  color: V3.muted, size: 22),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text.rich(
-                    TextSpan(children: [
-                      const TextSpan(text: 'No plans on events yet. '),
-                      TextSpan(
-                          text: 'Open a training and tap Session plan.',
-                          style: V3.inter(15,
-                              weight: FontWeight.w600, color: V3.text)),
-                    ]),
-                    style: V3.inter(15, color: V3.muted, height: 1.4)),
-              ),
-            ]),
-          ),
-        ),
-      );
-}
-
-class _DashedBox extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = V3.line
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final path = Path()
-      ..addRRect(RRect.fromRectAndRadius(
-          Offset.zero & size, const Radius.circular(14)));
-    for (final m in path.computeMetrics()) {
-      for (var d = 0.0; d < m.length; d += 10) {
-        canvas.drawPath(m.extractPath(d, d + 5), paint);
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 class _NewButton extends StatelessWidget {
@@ -650,90 +628,178 @@ class _TrayOption extends StatelessWidget {
       );
 }
 
-/// A plan: title, chips and the "at a glance" bar (no pictures, Ken
-/// 2026-12-13). Club plans keep the grey line.
+/// A plan card, style B (Ken 2026-12-13): a band in the club's colour with
+/// the crest, "SESSION PLAN · 75 MIN" and the title; then the time bar with
+/// labels under it, the drill names, and the team or event. Club plans show
+/// who shared it instead.
 class _PlanCard extends StatelessWidget {
   const _PlanCard(
-      {super.key, required this.plan, this.club = false, this.onTap});
+      {super.key,
+      required this.plan,
+      this.club = false,
+      this.clubId,
+      this.colours,
+      this.onTap});
   final PlanItem plan;
   final bool club;
+  final int? clubId;
+  final List<String>? colours;
   final VoidCallback? onTap;
+
+  static Color? _hex(String v) {
+    final h = v.trim().replaceFirst('#', '');
+    if (!RegExp(r'^[0-9a-fA-F]{6}$').hasMatch(h)) return null;
+    return Color(0xFF000000 | int.parse(h, radix: 16));
+  }
+
+  static double _lum(Color c) => 0.299 * c.r + 0.587 * c.g + 0.114 * c.b;
+
+  /// The band colour: the club's first colour that isn't near white.
+  static Color bandColour(List<String>? colours) {
+    for (final v in colours ?? const <String>[]) {
+      final c = _hex(v);
+      if (c != null && _lum(c) < 0.92) return c;
+    }
+    return V3.card2;
+  }
 
   @override
   Widget build(BuildContext context) {
     final p = plan;
-    final chips = club ? const <({String text, bool green})>[] : planChips(p);
-    final line = club ? clubPlanLine(p) : '';
+    final band = bandColour(colours);
+    final onBand = _lum(band) > 0.6 ? const Color(0xFF14181B) : Colors.white;
+    // Drill bars on the dark card: lift a very dark club colour.
+    final bar = _lum(band) < 0.3 || band == V3.card2
+        ? (band == V3.card2 ? V3.green : Color.lerp(band, Colors.white, 0.45)!)
+        : band;
+    final bar2 = Color.lerp(bar, Colors.white, 0.4)!;
+    final names = p.drillNames;
+    final where = club ? clubPlanLine(p) : p.whereLine;
+    final kicker = [
+      'SESSION PLAN',
+      if ((p.minutes ?? 0) > 0) '${p.minutes} MIN',
+    ].join(' · ');
     return Material(
       color: V3.card,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
           side: const BorderSide(color: V3.line)),
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(p.title,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: V3.inter(17, weight: FontWeight.w700, height: 1.25)),
-            if (line.isNotEmpty) ...[
-              const SizedBox(height: 3),
-              Text(line, style: V3.inter(15, color: V3.muted)),
-            ],
-            if (chips.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(spacing: 6, runSpacing: 6, children: [
-                for (final c in chips) _Chip(c.text, green: c.green),
-              ]),
-            ],
-            if (p.blocks.length > 1) ...[
-              const SizedBox(height: 10),
-              _Glance(p.blocks),
-            ],
-          ]),
-        ),
+        child:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(
+            color: band,
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(children: [
+              if (clubId != null) ...[
+                V3CrestImage(
+                    'https://gyfporsbdftvtakdvukt.supabase.co/storage/v1/object/public/crests/club-$clubId-e.png',
+                    size: 34),
+                const SizedBox(width: 11),
+              ],
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(kicker,
+                          style: V3.inter(11,
+                              weight: FontWeight.w800,
+                              color: onBand.withValues(alpha: 0.85),
+                              letterSpacing: 1.2)),
+                      const SizedBox(height: 2),
+                      Text(p.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: V3.inter(17,
+                              weight: FontWeight.w800,
+                              color: onBand,
+                              height: 1.2)),
+                    ]),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 13),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              if (p.blocks.length > 1) ...[
+                _Glance(p.blocks, drill: bar, drill2: bar2),
+                const SizedBox(height: 10),
+              ],
+              if (names.isNotEmpty) ...[
+                Text(names.join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: V3.inter(15, height: 1.4)),
+                const SizedBox(height: 6),
+              ],
+              Text(
+                  where.isNotEmpty
+                      ? where
+                      : [
+                          if ((p.games ?? 0) > 0) gamesCount(p.games!),
+                          if (p.createdAt != null) planDate(p.createdAt!),
+                        ].join(' · '),
+                  style: V3.inter(14, color: V3.muted)),
+            ]),
+          ),
+        ]),
       ),
     );
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip(this.text, {this.green = false});
-  final String text;
-  final bool green;
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-        decoration: BoxDecoration(
-            color: green ? V3.green.withValues(alpha: 0.16) : V3.card2,
-            borderRadius: BorderRadius.circular(8)),
-        child: Text(text,
-            style: V3.inter(13,
-                weight: FontWeight.w700, color: green ? V3.green : V3.text)),
-      );
-}
-
-/// The plan's parts as one bar, each part as long as its minutes.
+/// The plan's parts as one bar, each part as long as its minutes, with
+/// short labels under the parts wide enough to hold one.
 class _Glance extends StatelessWidget {
-  const _Glance(this.blocks);
+  const _Glance(this.blocks, {required this.drill, required this.drill2});
   final List<PlanBlock> blocks;
+  final Color drill, drill2;
+
+  Color _colour(int i) {
+    final b = blocks[i];
+    if (b.tone != 'drill') return spToneColor(b.tone);
+    var n = 0;
+    for (var j = 0; j < i; j++) {
+      if (blocks[j].tone == 'drill') n++;
+    }
+    return n.isEven ? drill : drill2;
+  }
+
   @override
-  Widget build(BuildContext context) => ClipRRect(
-        borderRadius: BorderRadius.circular(3),
+  Widget build(BuildContext context) {
+    final total = blocks.fold<int>(0, (t, b) => t + b.mins);
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      ClipRRect(
+        borderRadius: BorderRadius.circular(5),
         child: SizedBox(
-          height: 6,
+          height: 10,
           child: Row(children: [
             for (var i = 0; i < blocks.length; i++) ...[
               if (i > 0) const SizedBox(width: 2),
               Expanded(
-                  flex: blocks[i].mins,
-                  child: ColoredBox(color: spToneColor(blocks[i].tone))),
+                  flex: blocks[i].mins, child: ColoredBox(color: _colour(i))),
             ],
           ]),
         ),
-      );
+      ),
+      const SizedBox(height: 4),
+      Row(children: [
+        for (var i = 0; i < blocks.length; i++) ...[
+          if (i > 0) const SizedBox(width: 2),
+          Expanded(
+            flex: blocks[i].mins,
+            child: blocks[i].mins / total >= 0.14
+                ? Text(blocks[i].label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: V3.inter(12, color: V3.muted))
+                : const SizedBox.shrink(),
+          ),
+        ],
+      ]),
+    ]);
+  }
 }

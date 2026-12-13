@@ -53,8 +53,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Links already out'), findsOneWidget);
     expect(find.textContaining('opened 4 times'), findsOneWidget);
-    // Not on a session: the team option says so.
-    expect(find.text('Only for plans on a session.'), findsOneWidget);
+    // No "My team" option (Ken 2026-12-13).
+    expect(find.text('My team'), findsNothing);
     await tester.tap(find.byKey(const ValueKey('plan-link-off-7')));
     await tester.pumpAndSettle();
     expect(calls.any((c) => c['action'] == 'revoke' && c['share_id'] == 7),

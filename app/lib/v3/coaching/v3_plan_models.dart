@@ -77,6 +77,7 @@ class PlanEvent {
     this.end,
     this.teamId,
     this.teamName = '',
+    this.clubId,
   });
 
   /// From `events` with `teams(team_name)` embedded.
@@ -89,6 +90,7 @@ class PlanEvent {
       end: DateTime.tryParse(_s(j['event_date_time_2']))?.toLocal(),
       teamId: _iN(j['team_id']),
       teamName: t is Map ? _s(t['team_name']).trim() : '',
+      clubId: t is Map ? _iN(t['club_id']) : null,
     );
   }
 
@@ -96,6 +98,9 @@ class PlanEvent {
   final String title, teamName;
   final DateTime? start, end;
   final int? teamId;
+
+  /// The team's club (for the card's colours); null when not read.
+  final int? clubId;
 
   /// "Tue 17 Nov · 19:00 · U12 Boys".
   String get line => [
@@ -204,6 +209,8 @@ class PlanItem {
     this.event,
     this.pictures = const [],
     this.blocks = const [],
+    this.brandClubId,
+    this.teamName = '',
   });
 
   final String planId, title, createdBy;
@@ -224,13 +231,44 @@ class PlanItem {
 
   /// The plan's parts in running order, for the "at a glance" bar.
   final List<PlanBlock> blocks;
+
+  /// The club the card is coloured in: an uploaded plan's brand club, else
+  /// the event team's club, else the plan's club; null = my default club.
+  final int? brandClubId;
+
+  /// The team an uploaded plan was written for (plan_json.team_name).
+  final String teamName;
+
+  /// The drills' names in running order (no warm-up or cool-down).
+  List<String> get drillNames => [
+        for (final b in blocks)
+          if (b.tone == 'drill' && b.name.isNotEmpty) b.name
+      ];
+
+  /// The line under the drill names on the card: the event ("Tue 17 Nov ·
+  /// 19:00 · U12 Boys"), or the team and "not on an event yet".
+  String get whereLine {
+    if (event != null) return event!.line;
+    return [
+      if (teamName.isNotEmpty) teamName,
+      if (shared) 'shared with club',
+      if (teamName.isNotEmpty) 'not on an event yet',
+    ].join(' · ');
+  }
 }
 
-/// One part of a plan: its minutes and tone ('warm', 'drill', 'cool').
+/// One part of a plan: its minutes, tone ('warm', 'drill', 'cool') and name.
 class PlanBlock {
-  const PlanBlock(this.mins, this.tone);
+  const PlanBlock(this.mins, this.tone, [this.name = '']);
   final int mins;
-  final String tone;
+  final String tone, name;
+
+  /// The short label under the card's time bar.
+  String get label => switch (tone) {
+        'warm' => 'Warm up',
+        'cool' => 'Cool down',
+        _ => name.isEmpty ? 'Drill' : name,
+      };
 }
 
 /// The chips under a plan's title (Ken picked layout A 2026-12-13):
@@ -290,8 +328,17 @@ List<String> planPictures(dynamic plan) {
 List<PlanBlock> planBlocks(dynamic plan) => [
       for (final (m, tone) in _planParts(plan))
         if ((_iN(m['duration_mins']) ?? 0) > 0)
-          PlanBlock(_iN(m['duration_mins'])!, tone)
+          PlanBlock(_iN(m['duration_mins'])!, tone, _s(m['game_name']).trim())
     ];
+
+int? _brandOf(Map r, PlanEvent? e) {
+  final pj = r['plan_json'];
+  return (pj is Map ? _iN(pj['brand_club_id']) : null) ??
+      e?.clubId ??
+      _iN(r['club_id']);
+}
+
+String _teamOf(dynamic pj) => pj is Map ? _s(pj['team_name']).trim() : '';
 
 /// "3 Nov 2026".
 String planDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
@@ -359,6 +406,8 @@ List<PlanItem> eventPlanItems(dynamic rows) {
       pictures: planPictures(r['plan_json']),
       blocks: planBlocks(r['plan_json']),
       event: e,
+      brandClubId: _brandOf(r, e),
+      teamName: _teamOf(r['plan_json']),
     ));
   }
   final never = DateTime.fromMillisecondsSinceEpoch(0);
@@ -392,6 +441,10 @@ List<PlanItem> reusablePlanItems(dynamic userPlans, [dynamic rows]) {
             games: _planGames(byId['${p['plan_id']}']?['plan_json']),
             pictures: planPictures(byId['${p['plan_id']}']?['plan_json']),
             blocks: planBlocks(byId['${p['plan_id']}']?['plan_json']),
+            brandClubId: byId['${p['plan_id']}'] == null
+                ? _iN(p['club_id'])
+                : _brandOf(byId['${p['plan_id']}']!, null),
+            teamName: _teamOf(byId['${p['plan_id']}']?['plan_json']),
           )
   ];
 }
