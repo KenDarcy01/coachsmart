@@ -142,70 +142,6 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
     }
   }
 
-  Future<void> _redo() async {
-    final ctl = TextEditingController();
-    final note = await showModalBottomSheet<String>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: V3.card,
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (c) => Padding(
-        padding: EdgeInsets.fromLTRB(
-            20, 18, 20, 16 + MediaQuery.of(c).viewInsets.bottom),
-        child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text("What's wrong?",
-                  textAlign: TextAlign.center, style: V3.tight(21)),
-              const SizedBox(height: 6),
-              Text(
-                  'We fix it and send it back, usually within 1 to 2 hours. '
-                  'You can send a plan back once.',
-                  textAlign: TextAlign.center,
-                  style: V3.inter(15, color: V3.muted, height: 1.4)),
-              const SizedBox(height: 14),
-              TextField(
-                controller: ctl,
-                autofocus: true,
-                minLines: 3,
-                maxLines: 6,
-                style: V3.inter(16),
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(
-                  hintText: 'e.g. Game 2 is a 4 v 2, not 3 v 2. The warm-up '
-                      'is 15 minutes.',
-                  hintStyle: V3.inter(15, color: V3.muted),
-                  filled: true,
-                  fillColor: V3.bg,
-                  border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: V3.line)),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SpButton('Send it back',
-                  onPressed: () => Navigator.of(c).pop(ctl.text.trim())),
-            ]),
-      ),
-    );
-    if (note == null || note.isEmpty || !mounted) return;
-    try {
-      final r = await widget.api.redo(widget.id, note);
-      if (!mounted) return;
-      if (r['error'] != null) {
-        spSnack(context, '${r['error']}', warn: true);
-        return;
-      }
-      planUploadsChanged.value++;
-      spSnack(context, "Sent back. We'll send you a push when it's fixed.");
-      Navigator.of(context).maybePop();
-    } catch (_) {
-      if (mounted) spSnack(context, 'Network error.', warn: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -378,12 +314,14 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
                   busy: _saving,
                   onPressed: _saving ? null : _save),
             ),
-            if ((_int(d['redo_count']) ?? 0) < 1)
-              TextButton(
-                  onPressed: _saving ? null : _redo,
-                  child: Text("Something's wrong? Tell us",
-                      style: V3.inter(16,
-                          weight: FontWeight.w600, color: V3.green))),
+            if (!_games)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                    'You can change anything after saving, like any plan.',
+                    textAlign: TextAlign.center,
+                    style: V3.inter(14.5, color: V3.muted)),
+              ),
           ]),
         ),
       ),

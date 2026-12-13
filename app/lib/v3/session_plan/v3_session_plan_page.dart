@@ -1640,21 +1640,24 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
             if (pill != null) _savePill(pill),
           ]),
           const SizedBox(height: 12),
+          // Players and coaches only once the plan is on an event (Ken 2026-12-13).
           Row(children: [
-            SpStat(
-                path: 'player_count',
-                value: intOf('player_count'),
-                label: 'Players',
-                version: _version,
-                onChanged: onNumber),
-            const SizedBox(width: 8),
-            SpStat(
-                path: 'coach_count',
-                value: intOf('coach_count'),
-                label: 'Coaches',
-                version: _version,
-                onChanged: onNumber),
-            const SizedBox(width: 8),
+            if (_eventId != null) ...[
+              SpStat(
+                  path: 'player_count',
+                  value: intOf('player_count'),
+                  label: 'Players',
+                  version: _version,
+                  onChanged: onNumber),
+              const SizedBox(width: 8),
+              SpStat(
+                  path: 'coach_count',
+                  value: intOf('coach_count'),
+                  label: 'Coaches',
+                  version: _version,
+                  onChanged: onNumber),
+              const SizedBox(width: 8),
+            ],
             SpStat(
                 path: 'total_duration_mins',
                 value: intOf('total_duration_mins') ?? _minutes,
