@@ -226,7 +226,7 @@ form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:
       return `<div class="blk${r.blocks.length <= 3 ? ' open' : ''}" id="b${i}">
         <div class="row" data-t="${i}"><div class="t">${b.mins || '–'}<small>MIN</small></div><div class="nm"><div class="kind">${esc(label)}</div><b>${esc(b.name || label)}</b></div><div class="chev">›</div></div>
         ${pic}${b.video ? `<a class="vid" href="${esc(b.video)}" target="_blank" rel="noopener">▶ Watch the video</a>` : ''}
-        <div class="det">${list('Set-up', b.setup)}${list('How to play', b.how, true)}${list('Coaching points', b.points)}${list('Variations', b.variations)}</div></div>`;
+        <div class="det">${list('Set-up', b.setup)}${list('How to play', b.how)}${list('Coaching points', b.points)}${list('Variations', b.variations)}</div></div>`;
     };
 
     app.innerHTML = `<div class="hero">
