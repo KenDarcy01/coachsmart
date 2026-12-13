@@ -111,6 +111,12 @@ Future<void> showPlanLinkSheet(BuildContext context,
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    // Leaves a strip of the page showing above the tray, so a tap there closes it
+    // (Ken 2026-12-13: hard to slide down when it fills the screen).
+    constraints:
+        BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.86),
     backgroundColor: V3.card,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
@@ -332,13 +338,21 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
     return SafeArea(
       child: Padding(
         padding: EdgeInsets.fromLTRB(
-            18, 14, 18, 16 + MediaQuery.of(context).viewInsets.bottom),
+            18, 0, 18, 16 + MediaQuery.of(context).viewInsets.bottom),
         child: SingleChildScrollView(
           child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Share as a link', style: V3.tight(22)),
+                Row(children: [
+                  Expanded(child: Text('Share as a link', style: V3.tight(22))),
+                  IconButton(
+                    key: const ValueKey('plan-link-close'),
+                    tooltip: 'Close',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close, color: V3.muted, size: 26),
+                  ),
+                ]),
                 const SizedBox(height: 4),
                 Text(
                     'A page in your club colours with the animations. '
