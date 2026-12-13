@@ -292,7 +292,7 @@ serve(async (req) => {
       const planId = Number(body.plan_id);
       const audience = String(body.audience ?? "club");
       if (!Number.isInteger(planId) || !["club", "team", "anyone"].includes(audience)) return json({ error: "Bad request" }, 400);
-      const { data: p } = await db.from("session_plans").select("plan_id, event_id, club_id, created_by, is_active").eq("plan_id", planId).maybeSingle();
+      const { data: p } = await db.from("session_plans").select("plan_id, event_id, club_id, created_by, is_active, brand_club_id:plan_json->brand_club_id").eq("plan_id", planId).maybeSingle();
       if (!p) return json({ error: "Plan not found" }, 404);
       if (p.created_by !== uid) {
         const mineClubs = await coachClubs(db, uid);
@@ -302,8 +302,9 @@ serve(async (req) => {
       const ev = await eventInfo(db, eventId);
       const { data: me } = await db.from("users").select("default_club").eq("user_id", uid).maybeSingle();
       // The club whose coaches can open it, and whose crest and colours brand it:
-      // the session's club, else the coach's default club, else the plan's.
-      const clubId = ev?.club_id ?? me?.default_club ?? p.club_id ?? null;
+      // the session's club, else the uploaded plan's club, else the coach's default club, else the plan's.
+      // Uploaded plans carry the team's club in plan_json.brand_club_id (plan-import).
+      const clubId = ev?.club_id ?? (Number((p as any).brand_club_id) || null) ?? me?.default_club ?? p.club_id ?? null;
       if (audience === "club" && !clubId) return json({ error: "no_club" }, 400);
       if (audience === "team" && !ev?.team_id) return json({ error: "no_team" }, 400);
 
