@@ -1,0 +1,97 @@
+# Uploaded session plans: hourly build run
+
+Ken approved 2026-12-13 (thread "Turn uploaded session docs into branded plans"). Coaches upload photos or a
+document of their session plan in v3 (Coaching > Plans > Upload a plan, or an event's Session plan > Upload my
+plan). A scheduled task wakes a thread every hour from 07:05 to 23:05 Dublin time; the thread follows this file.
+
+**Everything is done by hand in the session, on Ken's Max plan.** Never call a paid API (no drill-anim, Fable,
+Claude API, Gemini, import-games, diagram-to-drawio). Never create Supabase branches or anything that adds to a bill.
+The model is Ken's Dublin Minor 13 Dec plan (games with phases split, pictures, animations, club branding).
+
+## 0. Start
+- Read `website/drills/DRILL-RULES.md`, `tools/drills-kit/NIGHTLY.md` (how a game is built and checked) and this file.
+- `git fetch origin main`; work on your dev branch merged with main.
+
+## 1. Claim (Supabase connector, project gyfporsbdftvtakdvukt)
+```sql
+select id, user_id, team_id, club_id, event_id, files, note, fix_note, redo_count, plan_id, new_game_ids, worker_token
+from public.plan_worker_claim(2);
+```
+- Nothing back: stop. No commit, no message (empty runs must stay cheap).
+- At most 2 uploads a run. Rows a crashed run left over 3 hours ago come back by themselves.
+- Context: `select team_name, club_id from teams where team_id=..`; club colours
+  `select club_name, primary_colour, secondary_colour, third_colour from clubs where club_id=..`;
+  event `select event_title, event_date_time, location_name from events where event_id=..`
+  (event_date_time is Irish clock time labelled UTC); the team's code(s) from `club_code_link`/`event_codes`.
+
+## 2. Read the files
+`tools/plan-import/fetch.sh <id> <worker_token> /tmp/plan-<id>` (signed links, 1 hour). LOOK at every photo / page.
+Word/PowerPoint: unzip or `soffice --headless --convert-to pdf`, then render pages to PNG and look. Read the
+coach's `note` and, on a redo, `fix_note` (what they want fixed; the previous plan is `plan_id`, games `new_game_ids`).
+
+Not a session plan, or unreadable: `select public.plan_worker_fail(<id>, '<one plain sentence for the coach>');`
+(e.g. "The photos were too blurry to read. Try again in good light, one page per photo."). It does not count
+towards their limit. Then go to the next upload.
+
+Progress for the coach's waiting card (do this as you go):
+```sql
+select public.plan_worker_progress(<id>, 'building', '{"step":"building","blocks":5,"games":3,"reused":1,"new":2}'::jsonb, now() + interval '40 minutes', '<plan title>');
+```
+
+## 3. Games: reuse first
+For each drill block, look for the same game in the club's and the public library before making one:
+```sql
+select game_id, game_name, club_id, left(game_how_to_play, 200), game_video
+from games where is_active and (club_id is null or club_id = <club_id>) and game_name ilike '%<word>%';
+```
+Reuse when it really is the same drill (same set-up and aim). Otherwise make a new game. **At most 6 new games per
+plan**: more drills than that become text-only blocks with a flag.
+
+Warm-up, cool-down, chat, water breaks, a match/scrimmage with team selection: plan blocks only, never games.
+**Never put player names in a game** (a line-up stays in the plan text only, and children's names never at all).
+
+## 4. New games (as in NIGHTLY.md, steps 2 to 6)
+1. Create it hidden under the team's club, created by the coach:
+   ```sql
+   select public.plan_worker_add_game(<id>, $j${"game_name":"...","game_age":["U14"],"game_code":["Football"],
+     "game_skill":["Passing"],"game_type":["Drill"],"game_setup":"...","game_how_to_play":"...",
+     "game_variations":"...","game_teaching_points":"..."}$j$::jsonb);
+   ```
+   It returns the game_id (a redo with the same name gets the same game back).
+2. Engine `tools/drills-kit/games/<game_id>.js` (phases when the coach's plan has progressions), build, check.js,
+   still.js, look at frames next to the original. Club colour v white, receivers never stop, no hurleys, no arrows
+   on pictures, follow the coach's layout.
+3. Commit engine + pictures (`website/drills/engine-<N>.js`, `website/drills/pictures/<N>-<slug>.png` and phase
+   pictures) and merge to main; wait for 200 on both URLs.
+4. Point the game at them (this also moves the pictures into storage):
+   ```sql
+   select public.plan_worker_update_game(<id>, <game_id>, $j${"game_image":"https://coachsmart.app/drills/pictures/<N>-<slug>.png",
+     "game_images":[{"url":"...p1.png","label":"Phase 1: ...","w":1800,"h":1800}],
+     "game_video":"https://coachsmart.app/drills/play.html?game=<N>"}$j$::jsonb);
+   ```
+   Wait a minute, then read `game_image` back (it becomes a storage URL) for the plan.
+The games stay hidden until the coach taps "Looks good, save".
+
+## 5. The plan
+Build `plan_json` in generate-session-plan's shape (example: migration `20261210220000_dublin_minor_session_plan.sql`):
+`session_title` (short, ~30 chars), `session_objective`, `total_duration_mins`, `pre_session`, `warm_up`,
+`drills[]` (`game_id`, `game_name`, `duration_mins`, `setup`, `description` numbered steps, `coaching_points[]`,
+`variation`, `game_image` = the game's storage picture, `game_video`), `cool_down`, `post_session`,
+`station_setup` null. Keep the coach's times and order; with an event add `date_time` and `team_name`.
+Use the coach's words, tidied; hurling/camogie never says "kick".
+
+Flags: anything you had to guess, one short sentence each, on the game it belongs to:
+`[{"game_id":1234,"text":"Your photo was hard to read here. We took the middle box as a 3 v 2."}]`
+(no game_id = shown at the top).
+
+```sql
+select public.plan_worker_finish(<id>, $p${...plan_json...}$p$::jsonb, $f$[...flags...]$f$::jsonb);
+```
+This saves the plan hidden, marks the upload ready and pushes "Your plan is ready to check" to the coach.
+Check the branded PDF renders: the coach's check screen has "See the PDF" (generate-session-plan-pdf, plan_id).
+
+## 6. After the run
+- Commit `tools/plan-import/runs.md` (one line per upload: date, id, club, title, games reused/new, minutes).
+  Never write the coach's plan text, names or notes into git (the repo is public).
+- One short message in the thread for Ken: which clubs/teams, the plan titles, new games with a
+  `https://coachsmart.app/drills/play.html?game=<N>` link each and one picture inline, any failures and why.
