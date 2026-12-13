@@ -307,8 +307,21 @@ class V3GamesApi {
     return (base64Decode(pdf), name);
   }
 
+  /// Makes one of my private (uploaded) games a normal club game.
+  Future<bool> releaseGame(int gameId) async {
+    try {
+      final r = await SupaFlow.client
+          .rpc('game_release', params: {'p_game_id': gameId});
+      return r == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Saves an edit of a club game. Returns the game as now stored.
   Future<V3Game> updateGame(V3Game g, GameEdit e) async {
+    // Editing a private uploaded game puts it in the club library (Ken 2026-12-13).
+    if (g.isPrivate) await releaseGame(g.gameId);
     final payload = <String, dynamic>{
       'action': 'update_game',
       'game_id': g.gameId,
@@ -483,6 +496,12 @@ class V3OfflineGamesApi extends V3GamesApi {
   Future<(Uint8List, String)> gameCardPdf(int gameId, {int? brandAs}) async {
     calls.add(brandAs == null ? 'pdf:$gameId' : 'pdf:$gameId:$brandAs');
     throw V3GamesError('Offline');
+  }
+
+  @override
+  Future<bool> releaseGame(int gameId) async {
+    calls.add('release:$gameId');
+    return true;
   }
 
   @override

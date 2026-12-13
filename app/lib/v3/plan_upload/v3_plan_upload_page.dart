@@ -332,8 +332,8 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
           Text(
               widget.games
                   ? "Send a document of your games or drills. We draw each "
-                      "game, animate it and add it to your club library once "
-                      "you've checked it."
+                      "game and animate it. Only you see the new games until "
+                      "you add them to your club library."
                   : "Send photos of your written plan or the document. We draw the "
                       "games, animate them and build the plan in your club's colours.",
               style: V3.inter(16, color: V3.muted, height: 1.4)),

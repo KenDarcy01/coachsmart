@@ -14,7 +14,7 @@
 const String kGameColumns = 'game_id,game_name,game_age,game_code,game_type,'
     'game_skill,game_setup,game_how_to_play,game_variations,'
     'game_teaching_points,game_pdf,game_video,game_image,game_images,club_id,'
-    'created_by,sport_id';
+    'created_by,sport_id,private_to';
 
 /// Accounts that may delete any game (mirrors GAME_ADMINS in the web page
 /// and in the ai-process-game edge function, which enforces it).
@@ -194,6 +194,7 @@ class V3Game {
     this.alsoClubIds = const [],
     this.createdBy = '',
     this.sportId = 1,
+    this.isPrivate = false,
   });
 
   factory V3Game.fromJson(Map j) => V3Game(
@@ -220,6 +221,7 @@ class V3Game {
         ],
         createdBy: _s(j['created_by']),
         sportId: _iN(j['sport_id']) ?? 1,
+        isPrivate: j['private_to'] != null,
       );
 
   final int gameId;
@@ -266,6 +268,10 @@ class V3Game {
   /// auth user id of the coach who added it ('' for older rows).
   final String createdBy;
 
+  /// Built from the coach's upload and seen only by them until they edit it,
+  /// use it in a plan or add it to the club library (Ken 2026-12-13).
+  final bool isPrivate;
+
   /// games.sport_id: 1 GAA, 2 Soccer, 3 Rugby (V3Sport.fromId).
   final int sportId;
 
@@ -289,6 +295,7 @@ class V3Game {
         if (alsoClubIds.isNotEmpty) 'also_club_ids': alsoClubIds,
         'created_by': createdBy,
         'sport_id': sportId,
+        if (isPrivate) 'private_to': createdBy,
       };
 
   V3Game copyWith({
@@ -305,6 +312,7 @@ class V3Game {
     int? clubId,
     int? homeClubId,
     List<int>? alsoClubIds,
+    bool? isPrivate,
   }) =>
       V3Game(
         gameId: gameId,
@@ -326,6 +334,7 @@ class V3Game {
         alsoClubIds: alsoClubIds ?? this.alsoClubIds,
         createdBy: createdBy,
         sportId: sportId,
+        isPrivate: isPrivate ?? this.isPrivate,
       );
 
   Iterable<String> get _typesLower => types.map((t) => t.toLowerCase());

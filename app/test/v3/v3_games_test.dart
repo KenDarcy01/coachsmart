@@ -203,6 +203,28 @@ void main() {
   });
 
   group('widgets', () {
+    testWidgets('a private uploaded game offers Add to club library',
+        (tester) async {
+      const g = V3Game(
+          gameId: 801, name: 'Uploaded drill', clubId: 12, isPrivate: true);
+      final api = V3OfflineGamesApi(games: [g], clubId: 12, club: 'Dublin GAA');
+      tester.view.physicalSize = const Size(1000, 2400);
+      addTearDown(tester.view.resetPhysicalSize);
+      await tester.pumpWidget(MaterialApp(
+          home: V3GameDetailPage(
+              game: g,
+              api: api,
+              favourites: V3GameFavourites(api),
+              myClubId: 12,
+              showNotes: false)));
+      await tester.pumpAndSettle();
+      expect(find.text('Only you can see this game'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('game-release')));
+      await tester.pumpAndSettle();
+      expect(api.calls, contains('release:801'));
+      expect(find.text('Only you can see this game'), findsNothing);
+    });
+
     testWidgets('game card asks which club when linked to two of mine',
         (tester) async {
       const g = V3Game(

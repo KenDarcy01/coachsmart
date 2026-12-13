@@ -866,6 +866,15 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         backgroundColor: warn ? V3.amber : V3.green));
   }
 
+  /// A private game from my upload goes into the club library.
+  Future<void> _release() async {
+    final ok = await widget.api.releaseGame(_g.gameId);
+    if (!mounted) return;
+    if (ok) setState(() => _g = _g.copyWith(isPrivate: false));
+    _snack(ok ? 'Added to your club library' : 'Could not add it, try again',
+        warn: !ok);
+  }
+
   Future<void> _toggleFav() async {
     final msg = await widget.favourites.toggle(_g.gameId);
     _snack(msg, warn: msg.startsWith('Could'));
@@ -1029,12 +1038,19 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         game: _g,
         hero: true,
         clubName: _clubName,
-        heroActions: _GameActions(
-          game: _g,
-          api: widget.api,
-          pdfBusy: _pdfBusy,
-          onPdf: _pdf,
-        ),
+        heroActions:
+            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          if (_g.isPrivate) ...[
+            _PrivateBanner(onRelease: _release),
+            const SizedBox(height: 12),
+          ],
+          _GameActions(
+            game: _g,
+            api: widget.api,
+            pdfBusy: _pdfBusy,
+            onPdf: _pdf,
+          ),
+        ]),
         header: _MediaButton(
             icon: Icons.picture_as_pdf_outlined,
             label: _pdfBusy ? 'Generating…' : 'PDF Card',
@@ -1582,4 +1598,52 @@ class _MiniGameCard extends StatelessWidget {
       },
     );
   }
+}
+
+/// "Only you can see this game" on a game built from my upload, with
+/// "Add to club library" (Ken 2026-12-13: nothing lands in the club
+/// library unchecked).
+class _PrivateBanner extends StatelessWidget {
+  const _PrivateBanner({required this.onRelease});
+  final VoidCallback onRelease;
+  @override
+  Widget build(BuildContext context) => Container(
+        key: const ValueKey('game-private'),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+            color: V3.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: V3.line)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            const Icon(Icons.lock_outline, color: V3.amber, size: 20),
+            const SizedBox(width: 8),
+            Expanded(
+                child: Text('Only you can see this game',
+                    style: V3.inter(15, weight: FontWeight.w700))),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+              'We built it from your upload. Check it over, then add it to '
+              'your club library. Editing it or using it in a plan adds it too.',
+              style: V3.inter(14, color: V3.muted, height: 1.35)),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton.icon(
+              key: const ValueKey('game-release'),
+              onPressed: onRelease,
+              icon: const Icon(Icons.groups_outlined, size: 18),
+              label: const Text('Add to club library'),
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: V3.green,
+                  side: const BorderSide(color: V3.green),
+                  padding: const EdgeInsets.symmetric(vertical: 12),
+                  textStyle: V3.inter(15, weight: FontWeight.w700),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12))),
+            ),
+          ),
+        ]),
+      );
 }

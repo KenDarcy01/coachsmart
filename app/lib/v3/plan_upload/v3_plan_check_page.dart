@@ -198,7 +198,7 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
     if (status != 'ready' && !liveGames) {
       final msg = switch (status) {
         'saved' => _games
-            ? 'These games are in your club library.'
+            ? 'Only you can see these games until you add them to your club library.'
             : 'This plan is saved. Find it in Coaching > Plans.',
         'failed' => _games
             ? "We couldn't build these games. ${d['error'] ?? ''}"

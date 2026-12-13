@@ -353,7 +353,13 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
             ? '${reused ?? 0} already in your library, ${fresh ?? 0} new'
             : ''
       ),
-      (0, p.isGames ? 'In your club library' : 'Ready in your plans', ''),
+      (
+        0,
+        p.isGames
+            ? 'Ready: only you can see it for now'
+            : 'Ready in your plans',
+        ''
+      ),
     ];
     return [
       for (final (state, title, sub) in rows)
