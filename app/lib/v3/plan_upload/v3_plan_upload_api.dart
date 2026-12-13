@@ -88,9 +88,11 @@ class PlanImport {
   final List files;
   final Map progress;
 
-  /// 'plan', or 'games' for a document of games sent from Add Game.
+  /// 'plan'; 'games' for a document of games, 'game' for one game (both
+  /// sent from Add Game).
   final String kind;
-  bool get isGames => kind == 'games';
+  bool get isGames => kind != 'plan';
+  bool get isOneGame => kind == 'game';
 
   bool get waiting => const ['queued', 'redo'].contains(status);
   bool get working => const ['reading', 'building'].contains(status);
@@ -99,6 +101,7 @@ class PlanImport {
 
   /// "2 photos", "1 file".
   String get filesLabel {
+    if (fileCount == 0) return 'From your description';
     final photos = files
         .where((f) => '${(f as Map)['mime'] ?? ''}'.startsWith('image/'))
         .length;

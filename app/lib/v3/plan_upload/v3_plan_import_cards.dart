@@ -182,11 +182,16 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
         ],
         const SizedBox(height: 12),
         if (p.ready)
-          SpButton(p.isGames ? 'Check your games' : 'Check your plan',
+          SpButton(
+              p.isOneGame
+                  ? 'Check your game'
+                  : p.isGames
+                      ? 'Check your games'
+                      : 'Check your plan',
               key: ValueKey('check-${p.id}'),
               onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => V3PlanCheckPage(id: p.id))))
-        else if (p.failed)
+        else if (p.failed && !p.isOneGame)
           SpButton('Upload again',
               outline: true,
               onPressed: () => openPlanUpload(context,
@@ -209,16 +214,22 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
       (2, 'Sent', ''),
       (
         readDone ? 2 : (p.working ? 1 : 0),
-        p.isGames ? 'Read your document' : 'Read your plan',
+        p.isOneGame
+            ? 'Read your game'
+            : p.isGames
+                ? 'Read your document'
+                : 'Read your plan',
         readDone && blocks != null
-            ? (p.isGames
+            ? (p.isOneGame
+                ? ''
+                : p.isGames
                 ? '${games ?? blocks} games found'
                 : '$blocks blocks${games != null ? ', $games games found' : ''}')
             : ''
       ),
       (
         step == 'building' ? 1 : 0,
-        'Drawing and animating games',
+        p.isOneGame ? 'Drawing and animating it' : 'Drawing and animating games',
         step == 'building' && (reused != null || fresh != null)
             ? '${reused ?? 0} already in your library, ${fresh ?? 0} new'
             : ''

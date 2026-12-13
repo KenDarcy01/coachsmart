@@ -95,7 +95,7 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
   bool _failed = false, _saving = false;
 
   /// A document of games from Add Game: no plan, just the new games.
-  bool get _games => _d?['kind'] == 'games';
+  bool get _games => _d != null && '${_d!['kind'] ?? 'plan'}' != 'plan';
 
   @override
   void initState() {

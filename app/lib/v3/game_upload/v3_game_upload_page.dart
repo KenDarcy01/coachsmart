@@ -23,7 +23,7 @@ import '../games/v3_games.dart';
 import '../games/v3_scene.dart';
 import '../match_report/v3_voice_sheet.dart';
 import '../plan_upload/v3_plan_import_cards.dart';
-import '../plan_upload/v3_plan_upload_api.dart' show planUploadAllowed;
+import '../plan_upload/v3_plan_upload_api.dart';
 import '../session_plan/v3_session_plan_widgets.dart' show SpButton;
 import '../v3_theme.dart';
 import 'v3_game_upload_models.dart';
@@ -169,9 +169,104 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
     });
   }
 
+  // The instant AI draft (Gemini text + Fable drawing) is switched off (Ken
+  // 2026-12-13, "Queue only, keep voice tidy"): games go to the hourly queue
+  // and are built by hand. The code stays for tests and to bring it back.
   Future<void> _loadAi() async {
-    final on = widget.testAiEnabled ?? await _svc.aiEnabled();
+    final on = widget.testAiEnabled ?? false;
     if (mounted && on) setState(() => _ai = true);
+  }
+
+  /// Photo / description go to the hourly queue (plan upload is on for a
+  /// team I coach): mic, drawing help and "Send for building" show.
+  bool get _queue => _docOn && !_ai;
+  bool get _rich => _ai || _queue;
+
+  bool get _canQueue =>
+      _photos.isNotEmpty || _desc.text.trim().length >= kGuMinWords;
+  bool _sending = false;
+
+  Future<void> _sendToQueue() async {
+    FocusScope.of(context).unfocus();
+    const api = V3PlanUploadApi();
+    setState(() => _sending = true);
+    try {
+      final teams = (await api.teams()).where((t) => t.allowed).toList();
+      if (!mounted) return;
+      if (teams.isEmpty) {
+        setState(() => _sending = false);
+        _say('Sending games is not switched on for your teams yet.',
+            error: true);
+        return;
+      }
+      var team = teams.first;
+      if (teams.map((t) => t.clubId).toSet().length > 1) {
+        final pick = await showModalBottomSheet<PlanUploadTeam>(
+          context: context,
+          backgroundColor: V3.card,
+          shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+          builder: (c) => SafeArea(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 6),
+                child: Text('Which club library?',
+                    style: V3.tight(18, weight: FontWeight.w700)),
+              ),
+              for (final t in teams)
+                ListTile(
+                    title: Text(t.teamName, style: V3.inter(17)),
+                    subtitle: Text(t.clubName,
+                        style: V3.inter(14, color: V3.muted)),
+                    onTap: () => Navigator.of(c).pop(t)),
+            ]),
+          ),
+        );
+        if (!mounted) return;
+        if (pick == null) {
+          setState(() => _sending = false);
+          return;
+        }
+        team = pick;
+      }
+      final folder = DateTime.now().millisecondsSinceEpoch;
+      final files = <Map<String, String>>[];
+      for (final (i, ph) in _photos.indexed) {
+        final path = '${api.userId}/$folder/${i + 1}.jpg';
+        await api.upload(path, ph.hires.bytes, ph.hires.mimeType);
+        files.add(
+            {'path': path, 'name': 'photo-${i + 1}.jpg', 'mime': ph.hires.mimeType});
+      }
+      final note = [
+        _desc.text.trim(),
+        if (_photos.length > 1)
+          _asPhases
+              ? '(The photos are the phases of one drill, in order.)'
+              : '(Several photos of one drill.)',
+      ].where((x) => x.isNotEmpty).join('\n\n');
+      final r = await api.create(
+          teamId: team.teamId, files: files, note: note, kind: 'game');
+      if (!mounted) return;
+      setState(() => _sending = false);
+      if (r['error'] != null) {
+        _say('${r['error']}', error: true);
+        return;
+      }
+      planUploadsChanged.value++;
+      setState(() {
+        _photos.clear();
+        _desc.clear();
+        _asPhases = false;
+      });
+      _say("Sent. We'll draw and animate it and send you a push when it's "
+          "ready to check, usually within 1 to 2 hours.",
+          ms: 6000);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _sending = false);
+      _say('The upload failed. Check your connection and try again.',
+          error: true);
+    }
   }
 
   @override
@@ -340,7 +435,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   void _openDescVoice() => _voice(
         title: 'Describe the drill',
         subtitle:
-            'Setup, how to play, variations, coaching points. AI will also read any text in your image.',
+            'Setup, how to play, variations, coaching points. We'll also read any text in your photo.',
         placeholder: 'e.g. 4 v 2 in a 20m square, keep the ball for 5 passes…',
         text: _desc.text,
         submitLabel: 'Done',
@@ -791,10 +886,16 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         },
         // In the bottom bar so messages show above the button.
         bottomNavigationBar: switch (_stage) {
-          _Stage.create => _footer(_PrimaryButton(
-              label: _ai ? 'Create Draft' : 'Continue',
-              icon: Icons.layers_outlined,
-              onTap: _canCreate ? _createDraft : null)),
+          _Stage.create => _queue
+              ? _footer(_PrimaryButton(
+                  label: 'Send for building',
+                  icon: Icons.send_outlined,
+                  busy: _sending,
+                  onTap: _canQueue && !_sending ? _sendToQueue : null))
+              : _footer(_PrimaryButton(
+                  label: _ai ? 'Create Draft' : 'Continue',
+                  icon: Icons.layers_outlined,
+                  onTap: _canCreate ? _createDraft : null)),
           _Stage.processing => null,
           _Stage.review => _footer(_PrimaryButton(
               label: _saved
@@ -829,9 +930,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         Row(children: [
           Expanded(
             child: _Label('Diagram',
-                required: !_ai, optional: _ai ? '(optional)' : null),
+                required: !_rich, optional: _rich ? '(optional)' : null),
           ),
-          if (_ai)
+          if (_rich)
             _SmallButton(
                 icon: Icons.info_outline,
                 label: 'How to draw',
@@ -847,7 +948,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         ],
         const SizedBox(height: 22),
         _Label('Description',
-            optional: _ai ? '(or use this instead)' : '(optional)'),
+            optional: _rich ? '(or use this instead)' : '(optional)'),
         const SizedBox(height: 10),
         Stack(children: [
           _Field(
@@ -855,8 +956,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
               hint:
                   'Describe the drill — setup, how to play, variations, coaching points…',
               minLines: 4,
-              rightPad: _ai ? 60 : 14),
-          if (_ai)
+              rightPad: _rich ? 60 : 14),
+          if (_rich)
             Positioned(
               right: 6,
               top: 6,
@@ -871,10 +972,10 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
               ),
             ),
         ]),
-        if (_ai) ...[
+        if (_rich) ...[
           const SizedBox(height: 8),
           Text(
-              "No photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw it for you.",
+              "No photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw and animate it for you.",
               style: V3.inter(15, color: V3.muted, height: 1.45)),
         ],
         if (_docOn) ...[
