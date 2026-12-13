@@ -7,7 +7,7 @@
 //   -> { files: [{ name, mime, url }] }  signed links (1 hour) to the upload's files, only
 //      while the upload is being built and only with the worker_token plan_worker_claim gave.
 // POST { action: "notify", id }          (service role, from plan_worker_finish / _fail)
-//   -> push to the coach: "Your plan is ready to check" or "We couldn't build your plan".
+//   -> push to the coach: "Your plan is ready" or "We couldn't build your plan".
 // POST { action: "tidy" }                (service role, daily cron)
 //   -> deletes the files of uploads finished more than 30 days ago.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
@@ -87,7 +87,7 @@ function dayLabel(ts: string | null): string {
 async function notify(sb: any, id: number) {
   const { data: p } = await sb.from("plan_imports")
     .select("id, user_id, status, title, error, event_id, kind").eq("id", id).maybeSingle();
-  if (!p || !["ready", "failed"].includes(p.status)) return { sent: 0 };
+  if (!p || !["ready", "saved", "failed"].includes(p.status)) return { sent: 0 };
   const { data: u } = await sb.from("users").select("fcm_token").eq("user_id", p.user_id).maybeSingle();
   if (!u?.fcm_token) return { sent: 0, reason: "no token" };
   let when = "";
@@ -97,19 +97,20 @@ async function notify(sb: any, id: number) {
   }
   const games = p.kind === "games" || p.kind === "game";
   const one = p.kind === "game";
+  const ok = p.status !== "failed";
+  // Built uploads go live straight away (Ken 2026-12-13); the coach edits them like any other.
   const title = games
-    ? (p.status === "ready"
-      ? (one ? "Your game is ready to check" : "Your games are ready to check")
+    ? (ok ? (one ? "Your game is ready" : "Your games are ready")
       : (one ? "We couldn't build your game" : "We couldn't build your games"))
-    : (p.status === "ready" ? "Your plan is ready to check" : "We couldn't build your plan");
+    : (ok ? "Your plan is ready" : "We couldn't build your plan");
   const body = games
-    ? (p.status === "ready"
+    ? (ok
       ? (one
-        ? `${p.title || "Your game"}: have a quick look before it goes into your club library.`
-        : `${p.title || "Your games"}: have a quick look before they go into your club library.`)
+        ? `${p.title || "Your game"} is in your club library. Tap to see it.`
+        : `${p.title || "Your games"}: now in your club library. Tap to see them.`)
       : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your weekly limit.`)
-    : p.status === "ready"
-    ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""}: have a quick look before it goes live.`
+    : ok
+    ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""} is in your plans. Tap to open it.`
     : `${p.error || "We couldn't read it."} Tap to try again. It doesn't count towards your 3 a week.`;
   const res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);
   if (res === "dead") await sb.from("users").update({ fcm_token: null }).eq("user_id", p.user_id);

@@ -94,7 +94,9 @@ Flags: anything you had to guess, one short sentence each, on the game it belong
 ```sql
 select public.plan_worker_finish(<id>, $p${...plan_json...}$p$::jsonb, $f$[...flags...]$f$::jsonb);
 ```
-This saves the plan hidden, marks the upload ready and pushes "Your plan is ready to check" to the coach.
+Since Ken 2026-12-13 this puts it LIVE at once (plan active, on its event if any; new games active in the club
+library), marks the upload saved and pushes "Your plan is ready". There is no check step any more, so flags are not
+shown to the coach: put anything you had to guess as a short line in the drill's own text instead.
 Check the branded PDF renders: the coach's check screen has "See the PDF" (generate-session-plan-pdf, plan_id).
 
 ## 6. After the run
@@ -116,8 +118,7 @@ claim: check `kind` (`select kind from plan_imports where id=<id>`; `plan_worker
   ```sql
   select public.plan_worker_finish_games(<id>, '4 passing games', $f$[...flags...]$f$::jsonb);
   ```
-  This marks it ready and pushes "Your games are ready to check". The coach's "Looks good, save" puts the new
-  games live in the club library (no plan is made). A redo (`fix_note`) updates the same games.
+  This puts the games live in the club library at once (Ken 2026-12-13) and pushes "Your games are ready". A redo (`fix_note`) updates the same games.
 - Not games (e.g. a session plan, a fixture list) or unreadable: `plan_worker_fail` as above, with a sentence that
   says what to send instead ("This looks like a session plan: use Coaching > Plans > Upload a plan.").
 
