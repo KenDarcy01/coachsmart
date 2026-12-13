@@ -1394,7 +1394,8 @@ class _V3EventPageState extends State<V3EventPage> {
       }
     } else if (_role >= 30) {
       // View plan: the branded phone PDF for coaches and admins once the
-      // session has a plan. Create / Edit plan: admins only (Ken, 2026-11-12).
+      // session has a plan. Create / Edit plan: coaches and admins too
+      // (Ken 2026-12-13; was admins only).
       final planId = _planId;
       if (planId != null) {
         out.add(_Tool(
@@ -1404,10 +1405,8 @@ class _V3EventPageState extends State<V3EventPage> {
                 settings: const RouteSettings(name: 'V3PlanViewPage'),
                 builder: (_) => V3PlanViewPage(planId: planId)))));
       }
-      if (_admin) {
-        out.add(_Tool(planId == null ? 'Create plan' : 'Edit plan',
-            Icons.assignment_outlined, _editPlan));
-      }
+      out.add(_Tool(planId == null ? 'Create plan' : 'Edit plan',
+          Icons.assignment_outlined, _editPlan));
     }
     return out;
   }
