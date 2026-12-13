@@ -94,6 +94,9 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
   Map? _d;
   bool _failed = false, _saving = false;
 
+  /// A document of games from Add Game: no plan, just the new games.
+  bool get _games => _d?['kind'] == 'games';
+
   @override
   void initState() {
     super.initState();
@@ -126,9 +129,11 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
       planUploadsChanged.value++;
       spSnack(
           context,
-          _d?['event_id'] != null
-              ? 'Saved on your event ✓'
-              : 'Saved in your plans ✓');
+          _games
+              ? 'Added to your club library ✓'
+              : _d?['event_id'] != null
+                  ? 'Saved on your event ✓'
+                  : 'Saved in your plans ✓');
       Navigator.of(context).maybePop();
     } catch (_) {
       if (!mounted) return;
@@ -213,7 +218,8 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
         leading: IconButton(
             icon: const Icon(Icons.chevron_left, color: V3.green, size: 40),
             onPressed: () => Navigator.of(context).maybePop()),
-        title: Text('Check your plan', style: V3.tight(17)),
+        title: Text(_games ? 'Check your games' : 'Check your plan',
+            style: V3.tight(17)),
       ),
       body: _body(),
     );
@@ -237,8 +243,12 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
     final status = '${d['status'] ?? ''}';
     if (status != 'ready') {
       final msg = switch (status) {
-        'saved' => 'This plan is saved. Find it in Coaching > Plans.',
-        'failed' => "We couldn't build this plan. ${d['error'] ?? ''}",
+        'saved' => _games
+            ? 'These games are in your club library.'
+            : 'This plan is saved. Find it in Coaching > Plans.',
+        'failed' => _games
+            ? "We couldn't build these games. ${d['error'] ?? ''}"
+            : "We couldn't build this plan. ${d['error'] ?? ''}",
         'cancelled' => 'This upload was cancelled.',
         _ => "It's still being built. We'll send you a push when it's ready.",
       };
@@ -258,7 +268,14 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
     final flags = (d['flags'] is List ? d['flags'] as List : const [])
         .whereType<Map>()
         .toList();
-    final blocks = planBlocks(plan);
+    final blocks = _games
+        ? [
+            for (final g in games.values)
+              _Block(null, '${g['game_name'] ?? 'Game'}', '',
+                  gameId: _int(g['game_id']),
+                  image: g['game_image'] as String?)
+          ]
+        : planBlocks(plan);
     final accent = clubAccent(d);
     final when = puClock(d['event_date_time']);
     final total = _int(plan['total_duration_mins']);
@@ -302,7 +319,9 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
                     ]),
                     const SizedBox(height: 10),
                     Text(
-                        '${plan['session_title'] ?? d['title'] ?? 'Session plan'}',
+                        _games
+                            ? '${d['title'] ?? 'Your games'}'
+                            : '${plan['session_title'] ?? d['title'] ?? 'Session plan'}',
                         style: V3.tight(26,
                             weight: FontWeight.w800, color: Colors.white)),
                     if (headSub.isNotEmpty) ...[
@@ -313,7 +332,7 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
             ),
             for (final f in loose) _flag('${f['text'] ?? ''}'),
             const SizedBox(height: 18),
-            Text('RUN SHEET',
+            Text(_games ? 'GAMES' : 'RUN SHEET',
                 style: V3.inter(12.5,
                     weight: FontWeight.w700,
                     color: V3.muted,
@@ -327,8 +346,11 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
                       _int(f['game_id']) == b.gameId && b.gameId != null)),
             const SizedBox(height: 12),
             Text(
-                'New games join your club library only when you save. '
-                'Nothing is shared until then.',
+                _games
+                    ? 'Tap a game to see it. They join your club library only '
+                        'when you save. Nothing is shared until then.'
+                    : 'New games join your club library only when you save. '
+                        'Nothing is shared until then.',
                 style: V3.inter(14, color: V3.muted, height: 1.45)),
             if (planId != null) ...[
               const SizedBox(height: 14),
@@ -351,7 +373,8 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
             SizedBox(
               width: double.infinity,
               height: 52,
-              child: SpButton('Looks good, save',
+              child: SpButton(
+                  _games ? 'Looks good, add to library' : 'Looks good, save',
                   key: const ValueKey('save-import'),
                   busy: _saving,
                   onPressed: _saving ? null : _save),

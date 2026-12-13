@@ -6,8 +6,12 @@
 // draft, can fix the drawing or revise the text by voice, and saves.
 //
 // Coaches without AI features type the details, add a photo and save. The
-// in-app sketch pad was removed (Ken, 2026-12-13: never used). "Import from a document" stays hidden (Ken, 2026-11-10: needs
-// refinement, too expensive), so it is not built here.
+// in-app sketch pad was removed (Ken, 2026-12-13: never used).
+// "Upload a document" (Ken 2026-12-13) sends a file of games to the
+// plan-upload queue: the hourly thread builds the games by hand (no paid
+// API) and the coach checks them; it shows when plan upload is on for a team
+// they coach. The old AI "Import from a document" stays hidden (Ken,
+// 2026-11-10: too expensive).
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -18,6 +22,9 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 import '../games/v3_games.dart';
 import '../games/v3_scene.dart';
 import '../match_report/v3_voice_sheet.dart';
+import '../plan_upload/v3_plan_import_cards.dart';
+import '../plan_upload/v3_plan_upload_api.dart' show planUploadAllowed;
+import '../session_plan/v3_session_plan_widgets.dart' show SpButton;
 import '../v3_theme.dart';
 import 'v3_game_upload_models.dart';
 import 'v3_game_upload_services.dart';
@@ -106,6 +113,9 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   /// The photos are the phases of one drill, one picture each.
   bool _asPhases = false;
 
+  /// "Upload a document" shows (plan upload switched on for a team I coach).
+  bool _docOn = false;
+
   // Processing.
   String _procTitle = 'Creating your draft…';
   String _procStatus = 'Reading your diagram…';
@@ -143,6 +153,11 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
     _desc.addListener(() => setState(() {}));
     _loadAi();
     _loadSport();
+    if (widget.testAiEnabled == null) {
+      planUploadAllowed().then((v) {
+        if (mounted && v) setState(() => _docOn = true);
+      });
+    }
   }
 
   Future<void> _loadSport() async {
@@ -810,6 +825,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       key: const PageStorageKey('v3-game-create'),
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
+        if (_docOn) const V3PlanImportCards(games: true),
         Row(children: [
           Expanded(
             child: _Label('Diagram',
@@ -860,6 +876,22 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           Text(
               "No photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw it for you.",
               style: V3.inter(15, color: V3.muted, height: 1.45)),
+        ],
+        if (_docOn) ...[
+          const SizedBox(height: 22),
+          SizedBox(
+            height: 50,
+            child: SpButton('Upload a document instead',
+                key: const ValueKey('v3-game-upload-doc'),
+                icon: Icons.upload_file,
+                outline: true,
+                onPressed: () => openPlanUpload(context, games: true)),
+          ),
+          const SizedBox(height: 6),
+          Text(
+              "Got your games in a PDF, Word or PowerPoint file? Send it and "
+              "we'll draw and animate each game. Ready in 1 to 2 hours.",
+              style: V3.inter(14, color: V3.muted, height: 1.45)),
         ],
       ],
     );

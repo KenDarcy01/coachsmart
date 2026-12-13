@@ -2,6 +2,10 @@
 // PDF / Word / PowerPoint file, the team (its club brands the plan), an
 // optional event and a note. "Send my plan" uploads the files to the
 // private plan-uploads bucket and queues the build (plan_import_create).
+//
+// games: true (Add Game / Drill > Upload a document, Ken 2026-12-13): one
+// document of games or drills, no event; the same hourly thread draws and
+// animates each game and the coach checks them before they join the library.
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -42,8 +46,12 @@ String _mimeOf(String name) {
 
 class V3PlanUploadPage extends StatefulWidget {
   const V3PlanUploadPage(
-      {super.key, this.eventId, this.api = const V3PlanUploadApi()});
+      {super.key,
+      this.eventId,
+      this.games = false,
+      this.api = const V3PlanUploadApi()});
   final int? eventId;
+  final bool games;
   final V3PlanUploadApi api;
 
   @override
@@ -101,7 +109,7 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
     });
     try {
       final ev = await widget.api.events(t.teamId);
-      if (mounted && _team == t) setState(() => _events = ev);
+      if (mounted && _team == t && !widget.games) setState(() => _events = ev);
     } catch (_) {}
   }
 
@@ -150,7 +158,10 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
     try {
       final r = await FilePicker.platform.pickFiles(
           type: FileType.custom,
-          allowedExtensions: [..._docExt, 'jpg', 'jpeg', 'png'],
+          allowedExtensions: [
+            ..._docExt,
+            if (!widget.games) ...['jpg', 'jpeg', 'png']
+          ],
           withData: true);
       final f = r?.files.firstOrNull;
       if (f != null && f.bytes != null) {
@@ -184,7 +195,12 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
       return;
     }
     if (_files.isEmpty) {
-      spSnack(context, 'Add a photo or a file of your plan.', warn: true);
+      spSnack(
+          context,
+          widget.games
+              ? 'Add the document first.'
+              : 'Add a photo or a file of your plan.',
+          warn: true);
       return;
     }
     setState(() => _busy = true);
@@ -204,8 +220,9 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
       final r = await widget.api.create(
           teamId: team.teamId,
           files: out,
-          eventId: _eventId,
-          note: _note.text.trim());
+          eventId: widget.games ? null : _eventId,
+          note: _note.text.trim(),
+          kind: widget.games ? 'games' : 'plan');
       if (!mounted) return;
       if (r['error'] != null) {
         setState(() => _busy = false);
@@ -238,7 +255,8 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
         leading: IconButton(
             icon: const Icon(Icons.chevron_left, color: V3.green, size: 40),
             onPressed: () => Navigator.of(context).maybePop()),
-        title: Text('Upload a plan', style: V3.tight(17)),
+        title: Text(widget.games ? 'Upload a document' : 'Upload a plan',
+            style: V3.tight(17)),
       ),
       body: _body(),
     );
@@ -263,7 +281,10 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
       return Padding(
         padding: const EdgeInsets.all(28),
         child: Center(
-          child: Text('Upload a plan is not switched on for your teams yet.',
+          child: Text(
+              widget.games
+                  ? 'Uploading a document is not switched on for your teams yet.'
+                  : 'Upload a plan is not switched on for your teams yet.',
               textAlign: TextAlign.center,
               style: V3.inter(17, color: V3.muted, height: 1.4)),
         ),
@@ -274,23 +295,33 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 4, 16, 28),
         children: [
-          Text('Turn your plan into CoachSmart',
+          Text(
+              widget.games
+                  ? 'Turn your document into games'
+                  : 'Turn your plan into CoachSmart',
               style: V3.tight(24, weight: FontWeight.w700)),
           const SizedBox(height: 6),
           Text(
-              "Send photos of your written plan or the document. We draw the "
-              "games, animate them and build the plan in your club's colours.",
+              widget.games
+                  ? "Send a document of your games or drills. We draw each "
+                      "game, animate it and add it to your club library once "
+                      "you've checked it."
+                  : "Send photos of your written plan or the document. We draw the "
+                      "games, animate them and build the plan in your club's colours.",
               style: V3.inter(16, color: V3.muted, height: 1.4)),
-          const _Label('Your plan'),
+          _Label(widget.games ? 'Your document' : 'Your plan'),
           _thumbs(),
           const SizedBox(height: 8),
-          Text('Up to 6 photos, or one PDF, Word or PowerPoint file.',
+          Text(
+              widget.games
+                  ? 'One PDF, Word or PowerPoint file.'
+                  : 'Up to 6 photos, or one PDF, Word or PowerPoint file.',
               style: V3.inter(14, color: V3.muted)),
-          const _Label('For'),
+          _Label(widget.games ? 'Team' : 'For'),
           Wrap(spacing: 8, runSpacing: 8, children: [
             for (final t in teams) _teamChip(t),
           ]),
-          if (_team != null) ...[
+          if (_team != null && !widget.games) ...[
             const _Label('Event (optional)'),
             _eventRow(),
           ],
@@ -302,8 +333,9 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
             style: V3.inter(16),
             textCapitalization: TextCapitalization.sentences,
             decoration: InputDecoration(
-              hintText:
-                  'e.g. 22 players, half the pitch, the box on page 2 is a 4 v 2',
+              hintText: widget.games
+                  ? 'e.g. only the games on pages 2 and 3, they are for U12s'
+                  : 'e.g. 22 players, half the pitch, the box on page 2 is a 4 v 2',
               hintStyle: V3.inter(15, color: V3.muted),
               filled: true,
               fillColor: V3.card,
@@ -322,7 +354,7 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
           const SizedBox(height: 22),
           SizedBox(
             height: 54,
-            child: SpButton('Send my plan',
+            child: SpButton(widget.games ? 'Send my document' : 'Send my plan',
                 key: const ValueKey('send-plan'),
                 busy: _busy,
                 onPressed: _busy ? null : _send),
@@ -330,7 +362,7 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
           const SizedBox(height: 10),
           Text(
               "Usually ready in 1 to 2 hours, 7am to 11pm. We'll send you a "
-              "push.\nYou can send 3 plans a week.",
+              "push.\nYou can send 3 ${widget.games ? 'documents' : 'plans'} a week.",
               textAlign: TextAlign.center,
               style: V3.inter(14, color: V3.muted, height: 1.45)),
         ],
@@ -390,11 +422,11 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
               ),
             ]),
           ),
-        if (!_hasDoc && _photoCount < 6)
+        if (widget.games ? _files.isEmpty : (!_hasDoc && _photoCount < 6))
           InkWell(
             key: const ValueKey('add-plan-file'),
             borderRadius: BorderRadius.circular(10),
-            onTap: _picking ? null : _addSheet,
+            onTap: _picking ? null : (widget.games ? _addFile : _addSheet),
             child: Container(
               width: 96,
               height: 120,
@@ -412,7 +444,7 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
                           const Icon(Icons.add, color: V3.green, size: 30),
-                          Text('Photo or file',
+                          Text(widget.games ? 'Choose file' : 'Photo or file',
                               style: V3.inter(13,
                                   weight: FontWeight.w600, color: V3.green)),
                         ]),

@@ -16,9 +16,10 @@ import 'v3_plan_upload_page.dart';
 String puTime(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-Future<void> openPlanUpload(BuildContext context, {int? eventId}) =>
-    Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => V3PlanUploadPage(eventId: eventId)));
+Future<void> openPlanUpload(BuildContext context,
+        {int? eventId, bool games = false}) =>
+    Navigator.of(context).push(MaterialPageRoute(
+        builder: (_) => V3PlanUploadPage(eventId: eventId, games: games)));
 
 /// "Upload a plan", only when it is switched on for a team I coach.
 class V3UploadPlanButton extends StatefulWidget {
@@ -57,8 +58,11 @@ class _V3UploadPlanButtonState extends State<V3UploadPlanButton> {
 }
 
 /// My uploads still in play, as cards. Nothing when there are none.
+/// games: the game documents (on Add Game) instead of the plans (on Plans).
 class V3PlanImportCards extends StatefulWidget {
-  const V3PlanImportCards({super.key, this.api = const V3PlanUploadApi()});
+  const V3PlanImportCards(
+      {super.key, this.games = false, this.api = const V3PlanUploadApi()});
+  final bool games;
   final V3PlanUploadApi api;
 
   @override
@@ -93,7 +97,10 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
   Future<void> _load() async {
     try {
       final l = await widget.api.list();
-      if (mounted) setState(() => _list = l);
+      if (mounted) {
+        setState(() =>
+            _list = l.where((p) => p.isGames == widget.games).toList());
+      }
     } catch (_) {}
   }
 
@@ -175,14 +182,15 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
         ],
         const SizedBox(height: 12),
         if (p.ready)
-          SpButton('Check your plan',
+          SpButton(p.isGames ? 'Check your games' : 'Check your plan',
               key: ValueKey('check-${p.id}'),
               onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => V3PlanCheckPage(id: p.id))))
         else if (p.failed)
           SpButton('Upload again',
               outline: true,
-              onPressed: () => openPlanUpload(context, eventId: p.eventId))
+              onPressed: () => openPlanUpload(context,
+                  eventId: p.eventId, games: p.isGames))
         else if (p.waiting)
           SpButton('Cancel',
               outline: true,
@@ -201,9 +209,11 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
       (2, 'Sent', ''),
       (
         readDone ? 2 : (p.working ? 1 : 0),
-        'Read your plan',
+        p.isGames ? 'Read your document' : 'Read your plan',
         readDone && blocks != null
-            ? '$blocks blocks${games != null ? ', $games games found' : ''}'
+            ? (p.isGames
+                ? '${games ?? blocks} games found'
+                : '$blocks blocks${games != null ? ', $games games found' : ''}')
             : ''
       ),
       (

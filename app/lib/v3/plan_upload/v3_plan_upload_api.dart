@@ -76,7 +76,8 @@ class PlanImport {
         error = '${j['error'] ?? ''}',
         title = '${j['title'] ?? ''}',
         planId = (j['plan_id'] as num?)?.toInt(),
-        redoCount = (j['redo_count'] as num?)?.toInt() ?? 0;
+        redoCount = (j['redo_count'] as num?)?.toInt() ?? 0,
+        kind = '${j['kind'] ?? 'plan'}';
 
   final int id;
   final String status; // queued reading building ready failed redo
@@ -86,6 +87,10 @@ class PlanImport {
   final int fileCount, redoCount;
   final List files;
   final Map progress;
+
+  /// 'plan', or 'games' for a document of games sent from Add Game.
+  final String kind;
+  bool get isGames => kind == 'games';
 
   bool get waiting => const ['queued', 'redo'].contains(status);
   bool get working => const ['reading', 'building'].contains(status);
@@ -158,12 +163,14 @@ class V3PlanUploadApi {
       {required int teamId,
       required List<Map<String, String>> files,
       int? eventId,
-      String? note}) async {
+      String? note,
+      String kind = 'plan'}) async {
     final r = await _db.rpc('plan_import_create', params: {
       'p_team_id': teamId,
       'p_files': files,
       'p_event_id': eventId,
       'p_note': note,
+      if (kind != 'plan') 'p_kind': kind,
     });
     return r is Map ? r : {'error': 'Something went wrong. Try again.'};
   }
