@@ -121,8 +121,38 @@ const asList = (v: unknown): string[] =>
   Array.isArray(v) ? v.map((x) => String(x ?? "").trim()).filter(Boolean)
     : String(v ?? "").split(/\n/).map((x) => x.replace(/^[\s•\-–*]+/, "").trim()).filter(Boolean);
 
-async function block(db: SupabaseClient, p: any, kind: string): Promise<Record<string, any> | null> {
+// Plans keep a copy of each game's picture from the day they were made. Games
+// get reworked (new pictures, animations), so show the game's current picture
+// and animation when the drill matches an active game: by game_id, else by name,
+// preferring the link's club, then public games (Ken 2026-12-13).
+type LiveGame = { game_id: number; game_name: string; club_id: number | null; game_image: string | null; game_video: string | null };
+async function liveGames(db: SupabaseClient, pj: any, clubId: number | null): Promise<(p: any) => LiveGame | null> {
+  const parts = [pj?.pre_session, pj?.warm_up, ...(Array.isArray(pj?.drills) ? pj.drills : []), pj?.cool_down, pj?.post_session].filter((x) => x && typeof x === "object");
+  const names = [...new Set(parts.map((x: any) => String(x.game_name ?? "").trim()).filter(Boolean))];
+  const ids = [...new Set(parts.map((x: any) => Number(x.game_id)).filter((n) => Number.isInteger(n) && n > 0))];
+  const rows: LiveGame[] = [];
+  if (names.length) {
+    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video").eq("is_active", true).in("game_name", names);
+    rows.push(...((data ?? []) as LiveGame[]));
+  }
+  if (ids.length) {
+    const { data } = await db.from("games").select("game_id, game_name, club_id, game_image, game_video").eq("is_active", true).in("game_id", ids);
+    rows.push(...((data ?? []) as LiveGame[]));
+  }
+  const rank = (g: LiveGame) => (clubId != null && Number(g.club_id) === Number(clubId) ? 0 : g.club_id == null ? 1 : 2);
+  return (p: any) => {
+    const id = Number(p?.game_id);
+    const byId = rows.find((g) => g.game_id === id);
+    if (byId) return byId;
+    const n = String(p?.game_name ?? "").trim();
+    const m = rows.filter((g) => g.game_name === n).sort((a, b) => rank(a) - rank(b));
+    return m[0] ?? null;
+  };
+}
+
+async function block(db: SupabaseClient, p: any, kind: string, live?: LiveGame | null): Promise<Record<string, any> | null> {
   if (!p || typeof p !== "object") return null;
+  if (live) p = { ...p, game_image: live.game_image || p.game_image, game_video: live.game_video || p.game_video };
   const video = String(p.game_video ?? "").trim();
   const anim = /^https:\/\/coachsmart\.app\/drills\/play\.html\?/.test(video) ? video : "";
   return {
@@ -214,10 +244,11 @@ serve(async (req) => {
       const ev = await eventInfo(db, p.event_id ?? s.event_id);
       const { data: by } = await db.from("users").select("first_name, last_name").eq("user_id", s.created_by).maybeSingle();
       const blocks: any[] = [];
-      for (const k2 of ["pre_session", "warm_up"]) { const b = await block(db, pj[k2], k2); if (b) blocks.push(b); }
+      const match = await liveGames(db, pj, s.club_id ?? null);
+      for (const k2 of ["pre_session", "warm_up"]) { const b = await block(db, pj[k2], k2, match(pj[k2])); if (b) blocks.push(b); }
       let n = 0;
-      for (const d of (Array.isArray(pj.drills) ? pj.drills : [])) { const b = await block(db, d, "drill"); if (b) { b.n = ++n; blocks.push(b); } }
-      for (const k2 of ["cool_down", "post_session"]) { const b = await block(db, pj[k2], k2); if (b) blocks.push(b); }
+      for (const d of (Array.isArray(pj.drills) ? pj.drills : [])) { const b = await block(db, d, "drill", match(d)); if (b) { b.n = ++n; blocks.push(b); } }
+      for (const k2 of ["cool_down", "post_session"]) { const b = await block(db, pj[k2], k2, match(pj[k2])); if (b) blocks.push(b); }
       const total = blocks.reduce((t, b) => t + (b.mins || 0), 0) || Number(pj.total_duration_mins) || null;
 
       if (!mine) {
