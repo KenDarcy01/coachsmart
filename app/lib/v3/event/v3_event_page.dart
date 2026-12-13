@@ -1007,55 +1007,164 @@ class _V3EventPageState extends State<V3EventPage> {
         style: V3.inter(12,
             weight: FontWeight.w500, color: V3.muted, letterSpacing: .5));
 
+    // Option C (Ken, 2026-12-13): a tear-off calendar page beside the
+    // meet time with a countdown chip, and a drawn map behind the venue with
+    // a red pin when there are directions.
+    final left = !_cancelled && t != null && t.isAfter(DateTime.now())
+        ? countdown(t, DateTime.now()).replaceFirst('in ', '')
+        : '';
+    final calendar = t == null
+        ? const SizedBox.shrink()
+        : Opacity(
+            opacity: _cancelled ? .45 : 1,
+            child: Container(
+              width: 58,
+              margin: const EdgeInsets.only(right: 10),
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                  color: V3.text, borderRadius: BorderRadius.circular(10)),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Container(
+                  width: double.infinity,
+                  color: _cancelled ? V3.muted : V3.green,
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  alignment: Alignment.center,
+                  child: Text(DateFormat('MMM').format(t).toUpperCase(),
+                      style: V3.inter(11.5,
+                          weight: FontWeight.w700,
+                          color: V3.bg,
+                          letterSpacing: 1)),
+                ),
+                const SizedBox(height: 3),
+                Text('${t.day}',
+                    style: V3.tight(28,
+                        weight: FontWeight.w700, color: V3.bg, height: 1.05)),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Text(DateFormat('EEE').format(t).toUpperCase(),
+                      style: V3.inter(10.5,
+                          weight: FontWeight.w700,
+                          color: const Color(0xFF555A63),
+                          letterSpacing: .8)),
+                ),
+              ]),
+            ),
+          );
+    // The start time goes under the meet time when they differ; the day is
+    // on the calendar page.
+    final startLine =
+        _cancelled || meet.isEmpty || start.isEmpty ? '' : meetSub;
+
     final meetTile = Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
           color: V3.card, borderRadius: BorderRadius.circular(14)),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        label(_cancelled ? 'Was' : 'Meet'),
-        const SizedBox(height: 4),
-        Text(meetValue.isEmpty ? '—' : meetValue,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: _cancelled
-                ? V3
-                    .tight(22, weight: FontWeight.w600, color: V3.muted)
-                    .copyWith(decoration: TextDecoration.lineThrough)
-                : V3.tight(22,
-                    weight: FontWeight.w600,
-                    color: meet.toUpperCase() == 'TBC' ? V3.amber : V3.text)),
-        if (meetSub.isNotEmpty) ...[
-          const SizedBox(height: 3),
-          Text(meetSub,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: V3.inter(13, color: V3.muted)),
-        ],
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        calendar,
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            label(_cancelled ? 'Was' : 'Meet'),
+            const SizedBox(height: 4),
+            Text(meetValue.isEmpty ? '—' : meetValue,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: _cancelled
+                    ? V3
+                        .tight(22, weight: FontWeight.w600, color: V3.muted)
+                        .copyWith(decoration: TextDecoration.lineThrough)
+                    : V3.tight(22,
+                        weight: FontWeight.w600,
+                        color:
+                            meet.toUpperCase() == 'TBC' ? V3.amber : V3.text)),
+            if (startLine.isNotEmpty) ...[
+              const SizedBox(height: 2),
+              Text(startLine,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: V3.inter(12.5, color: V3.muted)),
+            ],
+            if (left.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                    color: V3.amber.withValues(alpha: .18),
+                    borderRadius: BorderRadius.circular(20)),
+                child: Text(left,
+                    maxLines: 1,
+                    style: V3.inter(12.5,
+                        weight: FontWeight.w600, color: V3.amberText)),
+              ),
+            ],
+          ]),
+        ),
       ]),
     );
 
     final venueTile = GestureDetector(
       onTap: canGo ? () => openLocationPin(e.locationPin, venue) : null,
       child: Container(
-        padding: const EdgeInsets.all(12),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
             color: V3.card, borderRadius: BorderRadius.circular(14)),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          label(e.homeAway.toLowerCase() == 'away' ? 'Away venue' : 'Venue'),
-          const SizedBox(height: 4),
-          Text(venueTbc ? 'TBC' : venue,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: V3.tight(18,
-                  weight: FontWeight.w600,
-                  color: venueTbc ? V3.amber : V3.text)),
-          if (venueTbc || canGo) ...[
-            const SizedBox(height: 3),
-            Text(venueTbc ? 'To be confirmed' : 'Directions ›',
-                style: V3.inter(13,
-                    weight: canGo ? FontWeight.w600 : FontWeight.w400,
-                    color: canGo ? V3.green : V3.muted)),
-          ],
+        child: Stack(children: [
+          Positioned.fill(
+              child: CustomPaint(painter: _MapPainter(faded: venueTbc))),
+          Padding(
+            padding: EdgeInsets.fromLTRB(12, 12, 12, canGo ? 50 : 12),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(
+                  (e.homeAway.toLowerCase() == 'away' ? 'Away venue' : 'Venue')
+                      .toUpperCase(),
+                  style: V3.inter(12,
+                      weight: FontWeight.w500,
+                      color: const Color(0xFFD5DAD6),
+                      letterSpacing: .5)),
+              const SizedBox(height: 4),
+              Text(venueTbc ? 'TBC' : venue,
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: V3.tight(18,
+                      weight: FontWeight.w600,
+                      color: venueTbc ? V3.amber : V3.text)),
+              if (venueTbc) ...[
+                const SizedBox(height: 6),
+                Text('To be confirmed',
+                    style:
+                        V3.inter(13, weight: FontWeight.w400, color: V3.muted)),
+              ],
+            ]),
+          ),
+          if (canGo)
+            Positioned(
+              left: 12,
+              bottom: 18,
+              child: Text('Directions ›',
+                  style:
+                      V3.inter(13, weight: FontWeight.w600, color: V3.green)),
+            ),
+          if (canGo)
+            Positioned(
+              right: 12,
+              bottom: 10,
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                    color: V3.red,
+                    shape: BoxShape.circle,
+                    boxShadow: [
+                      BoxShadow(
+                          color: Colors.black.withValues(alpha: .4),
+                          blurRadius: 10,
+                          offset: const Offset(0, 3))
+                    ]),
+                child: const Icon(Icons.location_on,
+                    color: Colors.white, size: 20),
+              ),
+            ),
         ]),
       ),
     );
@@ -1068,9 +1177,9 @@ class _V3EventPageState extends State<V3EventPage> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(flex: 10, child: meetTile),
+            Expanded(flex: 11, child: meetTile),
             const SizedBox(width: 8),
-            Expanded(flex: 13, child: venueTile),
+            Expanded(flex: 10, child: venueTile),
           ],
         ),
       ),
@@ -1350,8 +1459,53 @@ class _V3EventPageState extends State<V3EventPage> {
     );
   }
 
+  // A lone tool is a full-width row with a line under it and a soft wash
+  // of its colour (Ken, 2026-12-13, option C).
+  Widget _wideTool(_Tool t) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: GestureDetector(
+          onTap: t.onTap,
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [
+                  Color.lerp(V3.card, t.colour, .22)!,
+                  V3.card,
+                ], stops: const [
+                  0,
+                  .7
+                ]),
+                borderRadius: BorderRadius.circular(14)),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                    color: t.colour, borderRadius: BorderRadius.circular(12)),
+                child: Icon(t.icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(t.label,
+                          style: V3.inter(15.5, weight: FontWeight.w600)),
+                      if (t.line.isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(t.line, style: V3.inter(13, color: V3.muted)),
+                      ],
+                    ]),
+              ),
+              Icon(Icons.chevron_right, color: t.colour, size: 26),
+            ]),
+          ),
+        ),
+      );
+
   Widget _toolsRow() {
     final tools = _tools();
+    if (tools.length == 1) return _wideTool(tools.first);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Row(
@@ -1574,10 +1728,10 @@ class _V3EventPageState extends State<V3EventPage> {
     final rows = <Widget>[];
     final t = _when;
     if (t != null) {
-      rows.add(_row(
-          'When',
-          '${DateFormat('EEE d MMM').format(t)} · ${hhmm(t)}'
-              '${!_cancelled && t.isAfter(DateTime.now()) ? ' · ${countdown(t, DateTime.now())}' : ''}'));
+      rows.add(_row('When', '${DateFormat('EEE d MMM').format(t)} · ${hhmm(t)}',
+          chip: !_cancelled && t.isAfter(DateTime.now())
+              ? countdown(t, DateTime.now())
+              : ''));
     }
     final team = [
       e.teamName,
@@ -1617,19 +1771,64 @@ class _V3EventPageState extends State<V3EventPage> {
     return u.host.replaceFirst('www.', '');
   }
 
-  Widget _row(String k, String v, {VoidCallback? onTap}) {
+  // Details rows (Ken, 2026-12-13, option A): a coloured icon square, the
+  // label small above the value, and the countdown as a green chip.
+  static const _rowLook = <String, (IconData, Color)>{
+    'When': (Icons.calendar_today_outlined, V3.green),
+    'Team': (Icons.groups_outlined, Color(0xFF4C8DF6)),
+    'Home / Away': (Icons.home_outlined, Color(0xFF2DD4BF)),
+    'Type': (Icons.sports, V3.amber),
+    'Opposition': (Icons.shield_outlined, V3.red),
+    'Cost': (Icons.euro, V3.green),
+    'Link': (Icons.link, Color(0xFF4C8DF6)),
+    'Notes': (Icons.notes, Color(0xFF2DD4BF)),
+    'Created by': (Icons.person_outline, Color(0xFFA78BFA)),
+  };
+
+  Widget _row(String k, String v, {VoidCallback? onTap, String chip = ''}) {
+    final look = _rowLook[k] ?? (Icons.info_outline, V3.muted);
     final child = Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 11),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          SizedBox(
-              width: 92, child: Text(k, style: V3.inter(15, color: V3.muted))),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+                color: look.$2.withValues(alpha: .2),
+                borderRadius: BorderRadius.circular(9)),
+            child: Icon(look.$1, color: look.$2, size: 18),
+          ),
+          const SizedBox(width: 12),
           Expanded(
-              child: Text(v,
-                  style: V3.inter(15,
-                      color: onTap != null ? V3.green : V3.text,
-                      height: 1.35))),
+            child:
+                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(k, style: V3.inter(12.5, color: V3.muted)),
+              const SizedBox(height: 1),
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: v),
+                  if (chip.isNotEmpty)
+                    WidgetSpan(
+                      alignment: PlaceholderAlignment.middle,
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 8),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                            color: V3.green.withValues(alpha: .16),
+                            borderRadius: BorderRadius.circular(20)),
+                        child: Text(chip,
+                            style: V3.inter(12.5,
+                                weight: FontWeight.w600, color: V3.green)),
+                      ),
+                    ),
+                ]),
+                style: V3.inter(15,
+                    color: onTap != null ? V3.green : V3.text, height: 1.35),
+              ),
+            ]),
+          ),
           if (onTap != null)
             const Padding(
               padding: EdgeInsets.only(left: 8),
@@ -1825,6 +2024,15 @@ class _Tool {
   final IconData icon;
   final VoidCallback onTap;
 
+  /// The line under a lone tool.
+  String get line => switch (label) {
+        'Create plan' => 'Pick games for this session',
+        'Edit plan' => 'Change the games for this session',
+        'View plan' => 'Open the session plan',
+        'Score' => 'Keep the score for this match',
+        _ => '',
+      };
+
   /// Each tool's own colour (Ken, 2026-11-13).
   Color get colour => switch (label) {
         'Score' => const Color(0xFFF5A524),
@@ -1837,3 +2045,58 @@ class _Tool {
 }
 
 // Full-screen webview for the tools that live on coachsmart.app.
+
+/// A plain drawn street map behind the Venue tile (Ken, 2026-12-13,
+/// option C). Decoration only, not the real place.
+class _MapPainter extends CustomPainter {
+  const _MapPainter({this.faded = false});
+  final bool faded;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final a = faded ? .45 : 1.0;
+    canvas.drawRect(Offset.zero & size,
+        Paint()..color = const Color(0xFF1B2620).withValues(alpha: a));
+    final block = Paint()..color = const Color(0xFF213826).withValues(alpha: a);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * .45, h * .04, w * .17, h * .17),
+            const Radius.circular(3)),
+        block);
+    canvas.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromLTWH(w * .78, h * .7, w * .3, h * .3),
+            const Radius.circular(3)),
+        block);
+    final road = Paint()
+      ..color = const Color(0xFF2B3A33).withValues(alpha: a)
+      ..strokeWidth = 7
+      ..strokeCap = StrokeCap.round;
+    final lane = Paint()
+      ..color = const Color(0xFF384A41).withValues(alpha: a)
+      ..strokeWidth = 2;
+    final lines = [
+      (Offset(-10, h * .27), Offset(w + 10, h * .5)),
+      (Offset(w * .2, -10), Offset(w * .35, h + 10)),
+      (Offset(w * .6, -10), Offset(w * .75, h + 10)),
+      (Offset(-10, h * .8), Offset(w + 10, h * .64)),
+    ];
+    for (final l in lines) {
+      canvas.drawLine(l.$1, l.$2, road);
+    }
+    for (final l in lines.take(2)) {
+      canvas.drawLine(l.$1, l.$2, lane);
+    }
+    // Soft shade on the left so the words stay easy to read.
+    canvas.drawRect(
+        Offset.zero & size,
+        Paint()
+          ..shader = LinearGradient(colors: [
+            V3.card.withValues(alpha: .75),
+            V3.card.withValues(alpha: 0),
+          ]).createShader(Offset.zero & size));
+  }
+
+  @override
+  bool shouldRepaint(_MapPainter old) => old.faded != faded;
+}
