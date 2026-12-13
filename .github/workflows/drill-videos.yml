@@ -6,9 +6,9 @@ name: Make drill videos
 # drill-videos. When there is nothing to do it stops after the quick check.
 # The repo is public, so these minutes are free. This workflow never deploys anything.
 
+# Paused 2026-12-13 (Ken: Download video taken out of v3 for now). The 738 videos stay in
+# storage; to bring it back, put the schedule back (cron '*/15 * * * *') and the v3 button.
 on:
-  schedule:
-    - cron: '*/15 * * * *'
   workflow_dispatch:
     inputs:
       budget_min:
