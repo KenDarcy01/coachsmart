@@ -1,7 +1,6 @@
-// One row of the v3 Events timeline: the day (first row of a day), the rail
-// with its dot, then the event card: crest and team, reply, squad, title
-// and tags, time and venue, attendance bar and counts (option A, Ken
-// 2026-12-11).
+// One row of the v3 Home timeline: day numeral (first row of a day), the
+// rail with its dot, then the event: time, meet time, countdown, tags,
+// title, club · team · venue, attendance ring and the reply control.
 // Spec: docs/design/home-v3/HOME-V3-DESIGN.md §5.3 to §5.10, §6.
 import 'dart:math' as math;
 
@@ -20,10 +19,7 @@ const double kRailGap = 4;
 const double kRailX = kRailDayWidth + kRailGap + kRailDotWidth / 2;
 
 Color get _railFaint => V3.green.withValues(alpha: .18);
-const Color _mutedSpec = Color(0xFFA1A1A2);
-const Color _faint = Color(0xFF7D828B);
-const Color _softRed = Color(0xFFC2545A);
-const Color _softRedText = Color(0xFFE98C90);
+Color get _mutedSpec => const Color(0xFFA1A1A2);
 
 class V3TimelineRow extends StatelessWidget {
   const V3TimelineRow({
@@ -72,12 +68,12 @@ class V3TimelineRow extends StatelessWidget {
         ),
         child: Material(
           color: V3.card,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(14),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             onTap: onTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 14, 14, 15),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 12),
               child: _body(cancelled),
             ),
           ),
@@ -86,182 +82,85 @@ class V3TimelineRow extends StatelessWidget {
     );
   }
 
-  // Option A (Ken, 2026-12-11, mock-ups app-v3/events-redesign/optA-*.png):
-  // small crest and team with the reply at the right, the squad pill, the
-  // title with its tags, time and venue on one line, then a thin bar with
-  // the counts beside it.
   Widget _body(bool cancelled) {
-    final asksReplies = !cancelled && e.requestAttendance;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    // The crest owns only the top-right corner: the team title and the line
+    // under it leave room for it, everything below runs full width
+    // (Ken, 2026-11-11: a 48 px crest column left a blank line).
+    const crestRoom = EdgeInsets.only(right: 46);
+    final title = Text(
+      e.eventTitle,
+      maxLines: 2,
+      overflow: TextOverflow.ellipsis,
+      style: V3
+          .inter(
+            17,
+            weight: FontWeight.w600,
+            color: cancelled ? _mutedSpec : V3.text,
+            height: 1.25,
+          )
+          .copyWith(
+            decoration: cancelled ? TextDecoration.lineThrough : null,
+          ),
+    );
+    return Stack(
       children: [
-        Row(
+        Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Opacity(opacity: cancelled ? .45 : 1, child: _crest()),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: _teamTitle(cancelled),
-              ),
-            ),
-            if (asksReplies) ...[
-              const SizedBox(width: 8),
-              _replyControl(),
+            // Order: team, squad, title, time (Ken, 2026-11-11).
+            Padding(padding: crestRoom, child: _teamTitle(cancelled)),
+            if (_hasSquad) ...[
+              const SizedBox(height: 8),
+              Padding(padding: crestRoom, child: _squadPill(cancelled)),
+              const SizedBox(height: 10),
+              title,
+            ] else ...[
+              const SizedBox(height: 8),
+              Padding(padding: crestRoom, child: title),
+            ],
+            const SizedBox(height: 8),
+            _line1(cancelled),
+            // Venue on its own line with a pin (Ken, 2026-11-12, option 1).
+            if (e.locationName.trim().isNotEmpty) ...[
+              const SizedBox(height: 6),
+              _location(cancelled),
+            ],
+            if (!cancelled && e.requestAttendance) ...[
+              const SizedBox(height: 12),
+              _bar(),
+              const SizedBox(height: 10),
+              _footer(),
             ],
           ],
         ),
-        // Room between the rows (Ken, 2026-12-11: too tight beside the
-        // roomier event page).
-        if (_hasSquad) ...[
-          const SizedBox(height: 10),
-          _squadPill(cancelled),
-        ],
-        const SizedBox(height: 9),
-        _title(cancelled),
-        const SizedBox(height: 8),
-        _times(cancelled),
-        if (_venueOwnLine(cancelled)) ...[
-          const SizedBox(height: 7),
-          _location(),
-        ],
-        if (asksReplies) ...[
-          const SizedBox(height: 15),
-          _footer(),
-        ],
+        Positioned(
+          top: 0,
+          right: 0,
+          child: Opacity(opacity: cancelled ? .45 : 1, child: _crest()),
+        ),
       ],
     );
   }
 
-  // The title with its tags flowing after it: Paid, Cancelled (no Match
-  // tag: Ken, 2026-12-11). A very long title is shortened
-  // here rather than with maxLines, which could cut a tag off with it.
-  Widget _title(bool cancelled) {
-    final full = e.eventTitle.trim();
-    final title = full.length > 64 ? '${full.substring(0, 63).trim()}…' : full;
-    final tags = [
-      if (!cancelled && e.paymentRequired && e.eventPaid)
-        const _Tag('Paid', color: V3.green, line: Color(0xFF5D8A22)),
-      if (cancelled)
-        const _Tag('Cancelled', color: _softRedText, line: Color(0xFF8A3D42)),
-    ];
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(
-            text: title,
-            style: cancelled
-                ? const TextStyle(decoration: TextDecoration.lineThrough)
-                : null,
-          ),
-          for (final tag in tags)
-            WidgetSpan(
-              alignment: PlaceholderAlignment.middle,
-              child: Padding(
-                padding: const EdgeInsets.only(left: 7),
-                child: tag,
-              ),
-            ),
-        ],
-      ),
-      style: V3.inter(
-        17,
-        weight: FontWeight.w600,
-        color: cancelled ? _faint : V3.text,
-        height: 1.3,
-      ),
-    );
-  }
-
-  String get _venue => e.locationName.trim();
-  bool _hasMeet(bool cancelled) => e.meetTime.trim().isNotEmpty && !cancelled;
-
-  // With a meet time the two times fill the line, so the venue goes under.
-  bool _venueOwnLine(bool cancelled) =>
-      _hasMeet(cancelled) && _venue.isNotEmpty;
-
-  TextStyle _timeStyle(Color color) => V3
-      .tight(16, weight: FontWeight.w700, color: color, height: 1.2)
-      .copyWith(fontFeatures: const [FontFeature.tabularFigures()]);
-
-  // "17:00 · DCC Astro", with the countdown after the time on the next
-  // event. With a meet time: "Meet 09:30 · Starts 10:00", meet in white and
-  // the start in green (Ken, 2026-11-11).
-  Widget _times(bool cancelled) {
-    final t = item.time;
-    final cd = item.isNext && !cancelled ? countdown(t, now) : '';
-    final countdownText = Text(
-      cd,
-      style: V3.inter(13, weight: FontWeight.w700, color: V3.green),
-    );
-    if (_hasMeet(cancelled)) {
-      return Wrap(
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 6,
-        runSpacing: 2,
-        children: [
-          _timePair('Meet', e.meetTime.trim(), V3.text),
-          Text('·', style: V3.inter(14, color: _mutedSpec)),
-          _timePair('Starts', hhmm(t), V3.green),
-          if (cd.isNotEmpty) countdownText,
-        ],
-      );
-    }
-    final place = cancelled ? _faint : _mutedSpec;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.baseline,
-      textBaseline: TextBaseline.alphabetic,
+  Widget _location(bool cancelled) {
+    final row = Row(
       children: [
-        Text(hhmm(t), style: _timeStyle(cancelled ? _faint : V3.text)),
-        if (cd.isNotEmpty) ...[
-          const SizedBox(width: 6),
-          countdownText,
-        ],
-        if (_venue.isNotEmpty) ...[
-          Text(' · ', style: V3.inter(14, color: place)),
-          Flexible(
-            child: Text(
-              _venue,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: V3.inter(14, color: place),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-
-  // A small grey label then a bold time, e.g. "Meet 17:00".
-  Widget _timePair(String label, String time, Color color) {
-    return Text.rich(
-      TextSpan(
-        children: [
-          TextSpan(text: '$label ', style: V3.inter(13, color: _mutedSpec)),
-          TextSpan(text: time, style: _timeStyle(color)),
-        ],
-      ),
-    );
-  }
-
-  // Display only: a tap anywhere on the card opens the event (Ken,
-  // 2026-11-12: the venue no longer opens maps from Home).
-  Widget _location() {
-    return Row(
-      children: [
-        const Icon(Icons.location_on, size: 14, color: _faint),
-        const SizedBox(width: 5),
+        Icon(Icons.location_on,
+            size: 18, color: cancelled ? _mutedSpec : V3.green),
+        const SizedBox(width: 6),
         Expanded(
           child: Text(
-            _venue,
+            e.locationName.trim(),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: V3.inter(14, color: _mutedSpec),
+            style: V3.inter(15, color: cancelled ? _mutedSpec : V3.text),
           ),
         ),
       ],
     );
+    // Display only: a tap anywhere on the card opens the event (Ken,
+    // 2026-11-12: the venue no longer opens maps from Home).
+    return row;
   }
 
   // Crest from clubs.crest; a circle with the club's initial when missing
@@ -269,76 +168,131 @@ class V3TimelineRow extends StatelessWidget {
   Widget _crest() {
     final initial = clubName.isNotEmpty ? clubName[0].toUpperCase() : '?';
     final fallback = Container(
-      width: 32,
-      height: 32,
+      width: 36,
+      height: 36,
       alignment: Alignment.center,
       decoration: const BoxDecoration(
-        color: Color(0xFF2A2F39),
+        color: Color(0xFF252A34),
         shape: BoxShape.circle,
       ),
       child: Text(
         initial,
-        style: V3.tight(15, weight: FontWeight.w700, color: _mutedSpec),
+        style: V3.tight(14, weight: FontWeight.w700, color: _mutedSpec),
       ),
     );
-    return V3CrestImage(crestUrl, size: 32, fallback: fallback);
+    return V3CrestImage(crestUrl, size: 36, fallback: fallback);
   }
 
-  // The team beside its crest, quiet grey so the title leads (option A;
-  // crest and name a size up, Ken 2026-12-11).
+  // Time · Meet · countdown (next event only) · tags.
+  Widget _line1(bool cancelled) {
+    final t = item.time;
+    final cd = item.isNext && !cancelled ? countdown(t, now) : '';
+    final meet = e.meetTime.trim();
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 10,
+      runSpacing: 4,
+      children: [
+        // Meet time first in white, start time in green, same size
+        // (Ken, 2026-11-11). No meet time: the start time alone, in white.
+        if (meet.isNotEmpty && !cancelled) ...[
+          _timePair('Meet', meet, V3.text, cancelled),
+          _timePair('Starts', hhmm(t), V3.green, cancelled),
+        ] else
+          _timePair('', hhmm(t), V3.text, cancelled),
+        if (cd.isNotEmpty)
+          Text(
+            cd,
+            style: V3.inter(13, weight: FontWeight.w700, color: V3.green),
+          ),
+        if (cancelled) const _Tag('Cancelled', green: false),
+        if (!cancelled && e.paymentRequired && e.eventPaid)
+          const _Tag('Paid', green: true),
+      ],
+    );
+  }
+
+  // A small grey label then a bold time, e.g. "Meet 17:00".
+  Widget _timePair(String label, String time, Color color, bool cancelled) {
+    final timeStyle = V3
+        .tight(
+      19,
+      weight: FontWeight.w700,
+      color: cancelled ? _mutedSpec : color,
+      height: 1.1,
+    )
+        .copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+      decoration: cancelled ? TextDecoration.lineThrough : null,
+    );
+    if (label.isEmpty) return Text(time, style: timeStyle);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label ',
+            style: V3.inter(14, color: _mutedSpec),
+          ),
+          TextSpan(text: time, style: timeStyle),
+        ],
+      ),
+    );
+  }
+
+  // Team name in green capitals heads each row so events stand apart
+  // (Ken, 2026-11-11). The crest already says which club, so there is no
+  // club · team · venue line.
   Widget _teamTitle(bool cancelled) {
     return Text(
       e.teamName.toUpperCase(),
       maxLines: 2,
       overflow: TextOverflow.ellipsis,
-      style: V3.inter(
-        15,
-        weight: FontWeight.w700,
-        color: cancelled ? _faint : V3.muted,
-        height: 1.25,
-        letterSpacing: .4,
-      ),
+      style: V3
+          .tight(
+            14,
+            weight: FontWeight.w800,
+            color: cancelled ? _mutedSpec : V3.green,
+            height: 1.2,
+          )
+          .copyWith(letterSpacing: 1.1),
     );
   }
 
   bool get _hasSquad => e.squadName.isNotEmpty && e.squadId != 0;
 
-  // The squad on its own line as a green-outlined pill with its image
-  // (Ken, 2026-11-11: make it stand out).
+  // The squad on its own line as a green-outlined pill with its image,
+  // as on the earlier card (Ken, 2026-11-11: make it stand out).
   Widget _squadPill(bool cancelled) {
-    final hasImage = e.squadImage.isNotEmpty;
+    final color = cancelled ? _mutedSpec : V3.green;
     return Container(
-      padding: EdgeInsets.fromLTRB(hasImage ? 5 : 9, 2, 9, 2),
+      padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
       decoration: BoxDecoration(
-        border: Border.all(
-          color: cancelled ? V3.barGrey : V3.green,
-          width: 1.5,
-        ),
-        borderRadius: BorderRadius.circular(9),
+        border: Border.all(color: color, width: 1.5),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (hasImage)
+          if (e.squadImage.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(right: 6),
               child: ClipOval(
                 child: Image.network(
                   e.squadImage,
-                  width: 15,
-                  height: 15,
+                  width: 18,
+                  height: 18,
                   fit: BoxFit.cover,
                   errorBuilder: (_, __, ___) =>
-                      const SizedBox(width: 15, height: 15),
+                      const SizedBox(width: 18, height: 18),
                 ),
               ),
             ),
           Text(
             e.squadName,
             style: V3.inter(
-              13,
+              15,
               weight: FontWeight.w600,
-              color: cancelled ? _faint : V3.text,
+              color: cancelled ? _mutedSpec : V3.text,
             ),
           ),
         ],
@@ -348,129 +302,116 @@ class V3TimelineRow extends StatelessWidget {
 
   Widget _footer() {
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      // Tick / buttons first, counts after (Ken, 2026-11-11, trying it).
       children: [
-        Expanded(child: _bar()),
+        _replyControl(),
         const SizedBox(width: 12),
-        _counts(),
+        Expanded(child: _counts()),
       ],
     );
   }
 
-  // Attendance as one thin bar: green attending, grey no reply, soft red
-  // declined (Ken, 2026-11-11, replacing the dial; thinner with option A).
+  // Attendance as one bar the width of the card: green attending, grey no
+  // reply, red declined (Ken, 2026-11-11, replacing the dial).
   Widget _bar() {
     final a = e.acceptedCount, n = e.noResponseCount, d = e.declinedCount;
     final total = a + n + d;
-    Widget part(int flex, Color color) => Expanded(
-          flex: flex,
-          child: Container(
-            decoration: BoxDecoration(
-              color: color,
-              borderRadius: BorderRadius.circular(3),
-            ),
-          ),
-        );
-    final parts = [
-      if (a > 0) part(a, V3.green),
-      if (n > 0) part(n, const Color(0xFF434853)),
-      if (d > 0) part(d, _softRed),
-    ];
     return Semantics(
       label: attendanceLabel(e),
-      child: SizedBox(
-        height: 6,
-        child: total == 0
-            ? Container(
-                decoration: BoxDecoration(
-                  color: V3.text.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              )
-            : Row(
-                children: [
-                  for (var i = 0; i < parts.length; i++) ...[
-                    if (i > 0) const SizedBox(width: 2),
-                    parts[i],
-                  ],
-                ],
-              ),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            height: 7,
+            child: total == 0
+                ? Container(color: V3.text.withValues(alpha: .12))
+                : Row(
+                    children: [
+                      if (a > 0)
+                        Expanded(flex: a, child: Container(color: V3.green)),
+                      if (n > 0)
+                        Expanded(flex: n, child: Container(color: V3.barGrey)),
+                      if (d > 0)
+                        Expanded(flex: d, child: Container(color: V3.red)),
+                    ],
+                  ),
+          ),
+        ),
       ),
     );
   }
 
-  // Three small dots (green, grey, red) with the totals beside them.
+  // Three dots (green, grey, red) in a row with the totals beside them.
   Widget _counts() {
+    final tabular = [const FontFeature.tabularFigures()];
     Widget item(Color dot, int n) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 10,
-              height: 10,
+              width: 14,
+              height: 14,
               decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
             ),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Text(
               '$n',
               style: V3
-                  .inter(
-                16,
-                weight: FontWeight.w700,
-                color: V3.text,
-                height: 1.2,
-              )
-                  .copyWith(
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
+                  .inter(15, weight: FontWeight.w600, height: 1.2)
+                  .copyWith(fontFeatures: tabular),
             ),
           ],
         );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        item(V3.green, e.acceptedCount),
-        const SizedBox(width: 12),
-        item(const Color(0xFF6A707B), e.noResponseCount),
-        const SizedBox(width: 12),
-        item(_softRed, e.declinedCount),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(left: 2),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        children: [
+          item(V3.green, e.acceptedCount),
+          item(V3.barGrey, e.noResponseCount),
+          item(V3.red, e.declinedCount),
+        ],
+      ),
     );
   }
 
-  // ✓ / ✕ pair until answered, then one round mark, a tick or a cross with
-  // no words so the team name has the room (Ken, 2026-12-11); nothing when
-  // there is no reply and no buttons to give one (Ken, 2026-11-11).
+  // ✓ / ✕ pair until answered; then a one-word status that opens the event.
   Widget _replyControl() {
-    if (e.responseId == 3) {
+    // One large mark once answered: green tick, red cross; nothing when
+    // there is no reply and no buttons to give one (Ken, 2026-11-11).
+    if (e.responseId == 3)
       return _mark(Icons.check_rounded, V3.green, 'Attending');
-    }
-    if (e.responseId == 4) {
-      return _mark(Icons.close_rounded, _softRedText, 'Declined');
-    }
+    if (e.responseId == 4)
+      return _mark(Icons.close_rounded, V3.red, 'Declined');
     if (!canReply(e)) return const SizedBox.shrink();
-    Widget button(IconData icon, Color fill, Color ink, int id, String label) =>
-        Semantics(
+    final size = isCoach ? 40.0 : 44.0;
+    // Solid green and red buttons (Ken, 2026-11-11); once tapped the pair
+    // becomes the single mark above.
+    Widget square(IconData icon, Color fill, int id, String label) => Semantics(
           button: true,
           label: label,
           child: Material(
             color: fill,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
             child: InkWell(
               onTap: busy ? null : () => onReply(id),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               child: SizedBox(
-                width: 42,
-                height: 34,
+                width: size,
+                height: size,
                 child: Center(
                   child: busy
-                      ? SizedBox(
-                          width: 13,
-                          height: 13,
+                      ? const SizedBox(
+                          width: 14,
+                          height: 14,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: ink,
+                            color: V3.bg,
                           ),
                         )
-                      : Icon(icon, size: id == 3 ? 21 : 18, color: ink),
+                      : Icon(icon, size: id == 3 ? 24 : 22, color: V3.bg),
                 ),
               ),
             ),
@@ -479,26 +420,16 @@ class V3TimelineRow extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        button(Icons.check_rounded, V3.green, V3.bg, 3, 'Attending'),
-        const SizedBox(width: 6),
-        button(Icons.close_rounded, const Color(0xFF2F343E), _softRedText, 4,
-            'Declined'),
+        square(Icons.check_rounded, V3.green, 3, 'Attending'),
+        const SizedBox(width: 8),
+        square(Icons.close_rounded, V3.red, 4, 'Declined'),
       ],
     );
   }
 
   Widget _mark(IconData icon, Color color, String label) => Semantics(
         label: label,
-        child: Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(
-            color: (color == V3.green ? V3.green : _softRed)
-                .withValues(alpha: color == V3.green ? .16 : .18),
-            shape: BoxShape.circle,
-          ),
-          child: Icon(icon, size: 18, color: color),
-        ),
+        child: Icon(icon, size: 36, color: color),
       );
 }
 
@@ -519,10 +450,10 @@ class V3QuietDayRow extends StatelessWidget {
         day: _DayMarker(day, green: false),
         dot: const _Dot(next: false, cancelled: false, quiet: true),
         child: Padding(
-          padding: const EdgeInsets.only(top: 12, left: 4),
+          padding: const EdgeInsets.only(top: 4),
           child: Text(
             'Nothing on today',
-            style: V3.inter(14, color: _mutedSpec),
+            style: V3.inter(17, color: _mutedSpec),
           ),
         ),
       ),
@@ -567,8 +498,7 @@ class _RailRow extends StatelessWidget {
             SizedBox(
               width: kRailDotWidth,
               child: Padding(
-                // Level with the crest and team line of the card.
-                padding: const EdgeInsets.only(top: 21),
+                padding: const EdgeInsets.only(top: 6),
                 child: Center(child: dot),
               ),
             ),
@@ -616,38 +546,33 @@ class _DayMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Weekday over the number, both green on the next event's day (option
-    // A, Ken 2026-12-11).
-    return Padding(
-      padding: const EdgeInsets.only(top: 12),
-      child: Column(
-        children: [
-          Text(
-            _wd[day.weekday - 1],
-            style: V3.inter(
-              10,
-              weight: FontWeight.w700,
-              color: green ? V3.green : _mutedSpec,
-              letterSpacing: .6,
-            ),
+    return Column(
+      children: [
+        Text(
+          '${day.day}',
+          style: V3
+              .tight(
+            22,
+            weight: FontWeight.w800,
+            color: green ? V3.green : V3.text,
+            height: 1,
+          )
+              .copyWith(
+            letterSpacing: -0.52,
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
-          const SizedBox(height: 2),
-          Text(
-            '${day.day}',
-            style: V3
-                .tight(
-              21,
-              weight: FontWeight.w800,
-              color: green ? V3.green : V3.text,
-              height: 1.1,
-            )
-                .copyWith(
-              letterSpacing: -0.5,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          _wd[day.weekday - 1],
+          style: V3.inter(
+            10,
+            weight: FontWeight.w700,
+            color: _mutedSpec,
+            letterSpacing: 1,
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -762,29 +687,28 @@ class _DotState extends State<_Dot> with SingleTickerProviderStateMixin {
   }
 }
 
-/// A small outlined tag after the title: MATCH, PAID, CANCELLED.
+/// 26 px attendance ring: green arc for the attending share, faint track.
 class _Tag extends StatelessWidget {
-  const _Tag(this.text, {required this.color, required this.line});
+  const _Tag(this.text, {required this.green});
   final String text;
-  final Color color;
-  final Color line;
+  final bool green;
 
   @override
   Widget build(BuildContext context) {
+    final color = green ? V3.green : _mutedSpec;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: line, width: 1),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: color, width: 1),
       ),
       child: Text(
         text.toUpperCase(),
         style: V3.inter(
-          10,
+          13,
           weight: FontWeight.w700,
           color: color,
-          letterSpacing: .8,
-          height: 1.2,
+          letterSpacing: .66,
         ),
       ),
     );
