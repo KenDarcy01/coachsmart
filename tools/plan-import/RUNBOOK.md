@@ -83,6 +83,9 @@ one, `date_time` ("2026-12-11T20:10:00", Irish clock time): the PDF uses them fo
 the upload has no event. A reused multi-phase game: copy the game's CURRENT text (all phases) and add
 `game_images` ([{url,label}] from games.game_images) so the PDF shows every phase picture.
 Use the coach's words, tidied; hurling/camogie never says "kick".
+Leave out `player_count` and `coach_count` (Ken 2026-12-13: they only show once the plan is on an event).
+No redo: the v3 check screen no longer offers "send it back" (Ken 2026-12-13); coaches change a saved plan with the
+usual session plan edit. Old redo rows (`fix_note`) can still come through the claim.
 
 Flags: anything you had to guess, one short sentence each, on the game it belongs to:
 `[{"game_id":1234,"text":"Your photo was hard to read here. We took the middle box as a 3 v 2."}]`
