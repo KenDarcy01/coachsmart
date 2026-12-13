@@ -24,6 +24,7 @@
 // "Update this plan / Save as a new copy".
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
@@ -1099,82 +1100,45 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
     }
   }
 
+  /// One tray (Ken 2026-12-13): "Share as a link", or a PDF where the coach
+  /// picks phone or A4 and (at two or more clubs) the club, then taps one
+  /// Share button. The PDF is made while they choose, so the Share tap opens
+  /// the phone's share tray straight away (no second "Ready to share" step).
   Future<void> _sharePdfChoice() async {
-    // Ask the server for the club choices while the tray is open.
+    if (_plan == null || _sharing) return;
+    FocusScope.of(context).unfocus();
     final brands = _brandChoices();
-    final format = await showModalBottomSheet<String>(
+    final saved = _saveQuietly().catchError((_) {});
+    final pick = await showModalBottomSheet<String>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: V3.card,
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Text('Share the plan', style: V3.tight(20)),
-            const SizedBox(height: 8),
-            _pdfOption(
-                ctx,
-                Icons.link,
-                'Share as a link',
-                'Club colours and animations; you pick who can open it',
-                'link'),
-            _pdfOption(ctx, Icons.phone_iphone, 'Phone version',
-                'Easy to read on a phone; good for WhatsApp', 'mobile'),
-            _pdfOption(ctx, Icons.description_outlined, 'A4 print version',
-                'The overview page plus a card for each drill', 'a4'),
-          ]),
-        ),
+      builder: (ctx) => _PdfShareSheet(
+        brands: brands,
+        make: (format, brandAs) async {
+          await saved;
+          final r = await _callFn(kSpPdfFn, {
+            if (_planId != null && !_dirty)
+              'plan_id': _planId
+            else
+              'plan_json': _plan,
+            'user_id': _uid,
+            'platform': 'mobile',
+            'format': format,
+            if (brandAs != null) 'brand_as': brandAs,
+          });
+          final pdf = '${r.map['pdf'] ?? ''}';
+          if (!r.ok || pdf.isEmpty) throw Exception('pdf');
+          return (
+            base64Decode(pdf),
+            '${r.map['filename'] ?? 'session-plan.pdf'}'
+          );
+        },
       ),
     );
-    if (format == null || !mounted) return;
-    if (format == 'link') {
-      await _shareLink();
-      return;
-    }
-    // A coach at two or more clubs in the sport picks the PDF's club in a
-    // second tray; everyone else goes straight to the PDF.
-    final (clubs, _) = await brands;
-    if (!mounted) return;
-    int? brandAs;
-    if (clubs.length > 1) {
-      brandAs = await showModalBottomSheet<int>(
-        context: context,
-        backgroundColor: V3.card,
-        shape: const RoundedRectangleBorder(
-            borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (ctx) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text('Which club is this PDF for?', style: V3.tight(20)),
-              const SizedBox(height: 4),
-              Text('Its crest and colours go on the PDF',
-                  style: V3.inter(14, color: V3.muted)),
-              const SizedBox(height: 8),
-              for (final c in clubs)
-                ListTile(
-                  key: ValueKey('pdf-brand-${c.id}'),
-                  minTileHeight: 60,
-                  leading: c.crest.isEmpty
-                      ? const Icon(Icons.shield_outlined, color: V3.green)
-                      : Image.network(c.crest,
-                          width: 36,
-                          height: 36,
-                          errorBuilder: (_, __, ___) => const Icon(
-                              Icons.shield_outlined,
-                              color: V3.green)),
-                  title: Text(c.name,
-                      style: V3.inter(17, weight: FontWeight.w600)),
-                  onTap: () => Navigator.of(ctx).pop(c.id),
-                ),
-            ]),
-          ),
-        ),
-      );
-      if (brandAs == null) return;
-    }
-    await _exportPdf(format, brandAs: brandAs);
+    if (pick == 'link' && mounted) await _shareLink();
   }
 
   /// "Share as a link": saves the plan first so the link has a plan to show.
@@ -1196,45 +1160,6 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
         title: '${_plan?['session_title'] ?? 'Session plan'}',
         eventId: _eventId,
         call: (fn, b) => _callFn(fn, b));
-  }
-
-  Widget _pdfOption(BuildContext ctx, IconData icon, String title, String sub,
-          String v) =>
-      ListTile(
-        key: ValueKey('pdf-$v'),
-        minTileHeight: 64,
-        leading: Icon(icon, color: V3.green, size: 28),
-        title: Text(title, style: V3.inter(17, weight: FontWeight.w600)),
-        subtitle: Text(sub, style: V3.inter(14, color: V3.muted)),
-        onTap: () => Navigator.of(ctx).pop(v),
-      );
-
-  Future<void> _exportPdf(String format, {int? brandAs}) async {
-    if (_plan == null || _sharing) return;
-    FocusScope.of(context).unfocus();
-    setState(() => _sharing = true);
-    try {
-      await _saveQuietly();
-      final r = await _callFn(kSpPdfFn, {
-        if (_planId != null && !_dirty)
-          'plan_id': _planId
-        else
-          'plan_json': _plan,
-        'user_id': _uid,
-        'platform': 'mobile',
-        'format': format,
-        if (brandAs != null) 'brand_as': brandAs,
-      });
-      final pdf = '${r.map['pdf'] ?? ''}';
-      if (!r.ok || pdf.isEmpty) throw Exception();
-      final name = '${r.map['filename'] ?? 'session-plan.pdf'}';
-      if (!mounted) return;
-      await V3Share.pdf(context, base64Decode(pdf), name: name);
-    } catch (_) {
-      _snack('Could not generate PDF — please try again', warn: true);
-    } finally {
-      if (mounted) setState(() => _sharing = false);
-    }
   }
 
   // ------------------------------------------------------------------- UI
@@ -1907,4 +1832,162 @@ class _V3SessionPlanPageState extends State<V3SessionPlanPage> {
           ),
         ),
       );
+}
+
+/// The share tray for a session plan: a link, or a PDF made while the coach
+/// picks the format and club, then one Share button.
+class _PdfShareSheet extends StatefulWidget {
+  const _PdfShareSheet({required this.brands, required this.make});
+  final Future<(List<BrandClub>, int?)> brands;
+  final Future<(Uint8List, String)> Function(String format, int? brandAs) make;
+  @override
+  State<_PdfShareSheet> createState() => _PdfShareSheetState();
+}
+
+class _PdfShareSheetState extends State<_PdfShareSheet> {
+  String _format = 'mobile';
+  List<BrandClub> _clubs = const [];
+  int? _club;
+  bool _clubsLoaded = false;
+  final _made = <String, Future<(Uint8List, String)>>{};
+  (Uint8List, String)? _ready;
+  bool _failed = false;
+
+  String get _key => '$_format:${_club ?? ''}';
+
+  @override
+  void initState() {
+    super.initState();
+    widget.brands.then((b) {
+      if (!mounted) return;
+      setState(() {
+        _clubs = b.$1;
+        _club = _clubs.length > 1
+            ? (b.$2 != null && _clubs.any((c) => c.id == b.$2)
+                ? b.$2
+                : _clubs.first.id)
+            : null;
+        _clubsLoaded = true;
+      });
+      _prepare();
+    });
+  }
+
+  /// Makes (or reuses) the PDF for the current format and club.
+  void _prepare() {
+    final key = _key;
+    setState(() {
+      _ready = null;
+      _failed = false;
+    });
+    final f = _made[key] ??= widget.make(_format, _club);
+    f.then((v) {
+      if (mounted && key == _key) setState(() => _ready = v);
+    }, onError: (_) {
+      _made.remove(key);
+      if (mounted && key == _key) setState(() => _failed = true);
+    });
+  }
+
+  Future<void> _share() async {
+    final r = _ready;
+    if (r == null) return;
+    // Straight from the tap, so the phone's share tray opens at once.
+    await V3Share.pdf(context, r.$1, name: r.$2);
+    if (mounted) Navigator.of(context).pop('pdf');
+  }
+
+  Widget _chip(String label, bool on, VoidCallback onTap, {Key? key}) =>
+      ChoiceChip(
+        key: key,
+        label: Text(label),
+        selected: on,
+        onSelected: (_) => onTap(),
+        showCheckmark: false,
+        labelStyle:
+            V3.inter(15, weight: FontWeight.w700, color: on ? V3.bg : V3.text),
+        selectedColor: V3.green,
+        backgroundColor: V3.card2,
+        side: BorderSide(color: on ? V3.green : V3.line),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final busy = _ready == null && !_failed;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+        child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Share the plan', style: V3.tight(20)),
+              const SizedBox(height: 6),
+              ListTile(
+                key: const ValueKey('pdf-link'),
+                contentPadding: EdgeInsets.zero,
+                minTileHeight: 60,
+                leading: const Icon(Icons.link, color: V3.green, size: 28),
+                title: Text('Share as a link',
+                    style: V3.inter(17, weight: FontWeight.w600)),
+                subtitle: Text(
+                    'Club colours and animations; you pick who can open it',
+                    style: V3.inter(14, color: V3.muted)),
+                onTap: () => Navigator.of(context).pop('link'),
+              ),
+              const Divider(color: V3.line, height: 18),
+              Text('Or a PDF', style: V3.inter(15, weight: FontWeight.w700)),
+              const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                _chip('Phone', _format == 'mobile', () {
+                  if (_format == 'mobile') return;
+                  _format = 'mobile';
+                  _prepare();
+                }, key: const ValueKey('pdf-mobile')),
+                _chip('A4 print', _format == 'a4', () {
+                  if (_format == 'a4') return;
+                  _format = 'a4';
+                  _prepare();
+                }, key: const ValueKey('pdf-a4')),
+              ]),
+              if (_clubs.length > 1) ...[
+                const SizedBox(height: 14),
+                Text('Club crest and colours',
+                    style: V3.inter(15, weight: FontWeight.w700)),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final c in _clubs)
+                    _chip(c.name, _club == c.id, () {
+                      if (_club == c.id) return;
+                      _club = c.id;
+                      _prepare();
+                    }, key: ValueKey('pdf-brand-${c.id}')),
+                ]),
+              ],
+              const SizedBox(height: 16),
+              SizedBox(
+                width: double.infinity,
+                child: SpButton(
+                    !_clubsLoaded || busy
+                        ? 'Making the PDF…'
+                        : _failed
+                            ? 'Try again'
+                            : 'Share PDF',
+                    key: const ValueKey('pdf-share'),
+                    icon: Icons.ios_share,
+                    busy: !_clubsLoaded || busy,
+                    onPressed: _failed ? _prepare : _share),
+              ),
+              if (_failed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('The PDF could not be made.',
+                      style: V3.inter(14, color: V3.redText)),
+                ),
+            ]),
+      ),
+    );
+  }
 }
