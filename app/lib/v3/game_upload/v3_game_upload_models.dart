@@ -305,7 +305,8 @@ Map<String, dynamic> guSaveBody(
 /// photos (for a drill with phases, the other phases and which one this is)
 /// and the drill as the text AI wrote it up, so every photo is read alike.
 class GuDrawContext {
-  const GuDrawContext({this.others = const [], this.phase, this.drillText = ''});
+  const GuDrawContext(
+      {this.others = const [], this.phase, this.drillText = ''});
   final List<GuImage> others;
 
   /// This photo is phase n of [of].

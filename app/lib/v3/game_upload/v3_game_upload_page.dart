@@ -19,12 +19,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-import '../games/v3_games.dart';
 import '../games/v3_scene.dart';
 import '../match_report/v3_voice_sheet.dart';
 import '../plan_upload/v3_plan_import_cards.dart';
 import '../plan_upload/v3_plan_upload_api.dart';
-import '../session_plan/v3_session_plan_widgets.dart' show SpButton;
 import '../v3_theme.dart';
 import 'v3_game_upload_models.dart';
 import 'v3_game_upload_services.dart';
@@ -216,8 +214,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
               for (final t in teams)
                 ListTile(
                     title: Text(t.teamName, style: V3.inter(17)),
-                    subtitle: Text(t.clubName,
-                        style: V3.inter(14, color: V3.muted)),
+                    subtitle:
+                        Text(t.clubName, style: V3.inter(14, color: V3.muted)),
                     onTap: () => Navigator.of(c).pop(t)),
             ]),
           ),
@@ -234,8 +232,11 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       for (final (i, ph) in _photos.indexed) {
         final path = '${api.userId}/$folder/${i + 1}.jpg';
         await api.upload(path, ph.hires.bytes, ph.hires.mimeType);
-        files.add(
-            {'path': path, 'name': 'photo-${i + 1}.jpg', 'mime': ph.hires.mimeType});
+        files.add({
+          'path': path,
+          'name': 'photo-${i + 1}.jpg',
+          'mime': ph.hires.mimeType
+        });
       }
       final note = [
         _desc.text.trim(),
@@ -258,7 +259,8 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
         _desc.clear();
         _asPhases = false;
       });
-      _say("Sent. We'll draw and animate it and send you a push when it's "
+      _say(
+          "Sent. We'll draw and animate it and send you a push when it's "
           "ready to check, usually within 1 to 2 hours.",
           ms: 6000);
     } catch (_) {
@@ -922,22 +924,50 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       );
 
   Widget _buildCreate() {
+    // One connected flow (Ken 2026-12-13): a short intro, then a photo, OR a
+    // description, OR a document, then what is being built below.
+    final descField = Stack(children: [
+      _Field(
+          controller: _desc,
+          hint: _rich
+              ? 'Where the players and cones are, who runs or passes where, '
+                  'how to score…'
+              : 'Describe the drill — setup, how to play, variations, '
+                  'coaching points…',
+          minLines: 4,
+          rightPad: _rich ? 60 : 14),
+      if (_rich)
+        Positioned(
+          right: 6,
+          top: 6,
+          child: IconButton(
+            tooltip: 'Speak instead',
+            iconSize: 26,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            style: IconButton.styleFrom(
+                backgroundColor: V3.greenTint, shape: const CircleBorder()),
+            icon: const Icon(Icons.mic_none, color: V3.green),
+            onPressed: _openDescVoice,
+          ),
+        ),
+    ]);
     return ListView(
       key: const PageStorageKey('v3-game-create'),
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        if (_docOn) const V3PlanImportCards(games: true),
-        Row(children: [
-          Expanded(
-            child: _Label('Diagram',
-                required: !_rich, optional: _rich ? '(optional)' : null),
-          ),
-          if (_rich)
-            _SmallButton(
-                icon: Icons.info_outline,
-                label: 'How to draw',
-                onTap: () => _showDrawingHelp(context)),
-        ]),
+        if (_queue) ...[
+          Text('Send us your game',
+              style: V3.tight(24, weight: FontWeight.w700)),
+          const SizedBox(height: 6),
+          Text(
+              'A photo, a few words or a document is enough. We draw it, '
+              'animate it and send it back for you to check, usually within '
+              '1 to 2 hours.',
+              style: V3.inter(16, color: V3.muted, height: 1.4)),
+          const SizedBox(height: 18),
+        ],
+        _Label(_rich ? 'Photo of the drill' : 'Diagram',
+            required: !_rich, optional: _rich ? '(optional)' : null),
         const SizedBox(height: 10),
         _photoPanel(),
         if (guCanPhase(tab: _tab, photos: _photos.length)) ...[
@@ -946,54 +976,17 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
               value: _asPhases,
               onChanged: (v) => setState(() => _asPhases = v)),
         ],
-        const SizedBox(height: 22),
-        _Label('Description',
-            optional: _rich ? '(or use this instead)' : '(optional)'),
+        if (_rich) const _OrDivider() else const SizedBox(height: 22),
+        _Label(_rich ? 'Describe it' : 'Description',
+            optional: _rich ? '(type or tap the mic)' : '(optional)'),
         const SizedBox(height: 10),
-        Stack(children: [
-          _Field(
-              controller: _desc,
-              hint:
-                  'Describe the drill — setup, how to play, variations, coaching points…',
-              minLines: 4,
-              rightPad: _rich ? 60 : 14),
-          if (_rich)
-            Positioned(
-              right: 6,
-              top: 6,
-              child: IconButton(
-                tooltip: 'Speak instead',
-                iconSize: 26,
-                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-                style: IconButton.styleFrom(
-                    backgroundColor: V3.greenTint, shape: const CircleBorder()),
-                icon: const Icon(Icons.mic_none, color: V3.green),
-                onPressed: _openDescVoice,
-              ),
-            ),
-        ]),
-        if (_rich) ...[
-          const SizedBox(height: 8),
-          Text(
-              "No photo? Just describe the drill, or tap the mic and say it: where the players and cones are and who runs or passes where. We'll draw and animate it for you.",
-              style: V3.inter(15, color: V3.muted, height: 1.45)),
-        ],
+        descField,
         if (_docOn) ...[
-          const SizedBox(height: 22),
-          SizedBox(
-            height: 50,
-            child: SpButton('Upload a document instead',
-                key: const ValueKey('v3-game-upload-doc'),
-                icon: Icons.upload_file,
-                outline: true,
-                onPressed: () => openPlanUpload(context, games: true)),
-          ),
-          const SizedBox(height: 6),
-          Text(
-              "Got your games in a PDF, Word or PowerPoint file? Send it and "
-              "we'll draw and animate each game. Ready in 1 to 2 hours.",
-              style: V3.inter(14, color: V3.muted, height: 1.45)),
+          const _OrDivider(),
+          _DocRow(onTap: () => openPlanUpload(context, games: true)),
         ],
+        if (_docOn)
+          const V3PlanImportCards(games: true, title: 'Your games being built'),
       ],
     );
   }
@@ -1577,40 +1570,67 @@ class _PrimaryButton extends StatelessWidget {
       );
 }
 
-class _SmallButton extends StatelessWidget {
-  const _SmallButton(
-      {required this.icon, required this.label, required this.onTap});
-  final IconData icon;
-  final String label;
+/// "or" between the ways to send a game.
+class _OrDivider extends StatelessWidget {
+  const _OrDivider();
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 18),
+        child: Row(children: [
+          const Expanded(child: Divider(color: V3.line, thickness: 1)),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Text('OR',
+                style: V3.inter(13,
+                    weight: FontWeight.w700,
+                    color: V3.muted,
+                    letterSpacing: 1.2)),
+          ),
+          const Expanded(child: Divider(color: V3.line, thickness: 1)),
+        ]),
+      );
+}
+
+/// "Upload a document": one row in the same style as the photo panel.
+class _DocRow extends StatelessWidget {
+  const _DocRow({required this.onTap});
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) => Material(
         color: V3.card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-            side: const BorderSide(color: V3.line, width: 1.5)),
+        borderRadius: BorderRadius.circular(14),
         child: InkWell(
-          borderRadius: BorderRadius.circular(12),
+          key: const ValueKey('v3-game-upload-doc'),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Icon(icon, size: 18, color: V3.muted),
-                const SizedBox(width: 6),
-                Text(label,
-                    style:
-                        V3.inter(15, weight: FontWeight.w600, color: V3.muted)),
-              ]),
-            ),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+            decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: V3.line, width: 1.5)),
+            child: Row(children: [
+              const Icon(Icons.upload_file, color: V3.green, size: 30),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Upload a document',
+                          style: V3.inter(17, weight: FontWeight.w600)),
+                      const SizedBox(height: 2),
+                      Text('PDF, Word or PowerPoint, one or more games',
+                          style: V3.inter(15, color: V3.muted)),
+                    ]),
+              ),
+              const Icon(Icons.chevron_right, color: V3.muted),
+            ]),
           ),
         ),
       );
 }
 
-/// The resting box that opens the voice panel (cs-voice-sheet restHtml).
 class _VoiceRest extends StatelessWidget {
   const _VoiceRest(
       {required this.label, required this.placeholder, required this.onTap});
@@ -1674,236 +1694,4 @@ class _SheetRow extends StatelessWidget {
           ]),
         ),
       );
-}
-
-// ------------------------------------------------------------ drawing help
-
-enum _Ico { players, coach, ball, cone, goal, wall, run, pass, pitchLine, arc }
-
-void _showDrawingHelp(BuildContext context) {
-  Widget section(String t) => Padding(
-        padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
-        child: Text(t.toUpperCase(),
-            style: V3.inter(14,
-                weight: FontWeight.w700, color: V3.muted, letterSpacing: 1.1)),
-      );
-  Widget row(_Ico icon, String title, String sub) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-              width: 64,
-              height: 40,
-              child: CustomPaint(painter: _HelpIcon(icon))),
-          const SizedBox(width: 14),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(title, style: V3.inter(16, weight: FontWeight.w600)),
-              const SizedBox(height: 3),
-              Text(sub, style: V3.inter(15, color: V3.muted, height: 1.4)),
-            ]),
-          ),
-        ]),
-      );
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: V3.card,
-    shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-    builder: (ctx) => ConstrainedBox(
-      constraints:
-          BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.88),
-      child: SafeArea(
-        top: false,
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 6),
-            child: Row(children: [
-              Expanded(
-                  child: Text('How to draw your diagram',
-                      style: V3.tight(19, weight: FontWeight.w700))),
-              IconButton(
-                  tooltip: 'Close',
-                  icon: const Icon(Icons.close, color: V3.muted),
-                  onPressed: () => Navigator.pop(ctx)),
-            ]),
-          ),
-          const Divider(height: 1, color: V3.line),
-          Flexible(
-            child: ListView(
-              shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-              children: [
-                section('Circles'),
-                row(_Ico.players, 'Numbered circle = Player',
-                    'A stick man or X with a number works too\nSide by side, numbers sum to 17 → opponents (3 & 14, 6 & 11…)\nSide by side, same number → drill opponents\nSingle team spread out → all red'),
-                row(_Ico.coach, 'Circle with C = Coach',
-                    'Renders as a black circle'),
-                row(_Ico.ball, 'Empty circle = Football',
-                    'Small circle, no label'),
-                section('Other shapes'),
-                row(_Ico.cone, 'Triangle = Cone', 'Renders as an orange cone'),
-                row(_Ico.goal, 'H shape = Goalposts',
-                    'Two uprights and a crossbar'),
-                row(_Ico.wall, 'Wide rectangle labelled "Wall"',
-                    'Training wall — spans most of the canvas width at the top. Arrows end at its base'),
-                section('Lines & arrows'),
-                row(_Ico.run, 'Solid arrow = Player run',
-                    'Straight, curved, or wavy'),
-                row(_Ico.pass, 'Dashed arrow = Kick / Pass',
-                    'Renders in yellow'),
-                row(_Ico.pitchLine, 'Pitch line = Zone boundary',
-                    '13m, 20m, 45m, halfway — long line spanning full width, no arrowhead'),
-                row(_Ico.arc, 'Arc = Pitch arc',
-                    'D-arc, 2-pointer arc, centre circle — curved pitch markings, no arrowhead'),
-                const SizedBox(height: 10),
-                Container(
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                      color: V3.card2, borderRadius: BorderRadius.circular(14)),
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Tips for best results',
-                            style: V3.inter(15,
-                                weight: FontWeight.w700, color: V3.green)),
-                        const SizedBox(height: 6),
-                        Text(
-                            '• Keep circles clearly round and label them legibly\n'
-                            "• Use numbered circles for players — matchstick figures won't be recognised\n"
-                            '• Opponent pairs: draw side by side. Numbers that sum to 15 (e.g. 3 & 12) are automatically coloured red vs blue\n'
-                            '• Draw arrows that clearly start and end at shapes\n'
-                            '• Pitch zone lines should span the full width — the AI tells them apart from movement arrows',
-                            style: V3.inter(15, color: V3.muted, height: 1.55)),
-                      ]),
-                ),
-              ],
-            ),
-          ),
-        ]),
-      ),
-    ),
-  );
-}
-
-class _HelpIcon extends CustomPainter {
-  const _HelpIcon(this.icon);
-  final _Ico icon;
-
-  @override
-  void paint(Canvas c, Size size) {
-    final cy = size.height / 2;
-    void disc(Offset o, double r, Color fill, Color edge, String label) {
-      c.drawCircle(o, r, Paint()..color = fill);
-      c.drawCircle(
-          o,
-          r,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = edge);
-      if (label.isEmpty) return;
-      final tp = TextPainter(
-          text: TextSpan(
-              text: label,
-              style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700)),
-          textDirection: TextDirection.ltr)
-        ..layout();
-      tp.paint(c, o - Offset(tp.width / 2, tp.height / 2));
-    }
-
-    final line = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..color = Colors.white;
-    switch (icon) {
-      case _Ico.players:
-        disc(Offset(14, cy), 13, const Color(0xFFC62828),
-            const Color(0xFFB71C1C), '3');
-        disc(Offset(46, cy), 13, const Color(0xFF1565C0),
-            const Color(0xFF0D47A1), '12');
-      case _Ico.coach:
-        disc(Offset(18, cy), 14, const Color(0xFF1A1A1A), Colors.black, 'C');
-      case _Ico.ball:
-        disc(Offset(18, cy), 10, Colors.white, const Color(0xFF555555), '');
-      case _Ico.cone:
-        final p = Path()
-          ..moveTo(18, cy - 12)
-          ..lineTo(32, cy + 12)
-          ..lineTo(4, cy + 12)
-          ..close();
-        c.drawPath(p, Paint()..color = const Color(0xFFFF6D00));
-      case _Ico.goal:
-        c.drawLine(Offset(10, cy - 14), Offset(10, cy + 14), line);
-        c.drawLine(Offset(26, cy - 14), Offset(26, cy + 14), line);
-        c.drawLine(Offset(10, cy), Offset(26, cy), line);
-      case _Ico.wall:
-        final r = Rect.fromLTWH(2, cy - 8, 56, 16);
-        c.drawRect(r, Paint()..color = const Color(0xFF455A64));
-        c.drawRect(
-            r,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 2
-              ..color = const Color(0xFFB0BEC5));
-        final tp = TextPainter(
-            text: const TextSpan(
-                text: 'WALL',
-                style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 10,
-                    fontWeight: FontWeight.w700)),
-            textDirection: TextDirection.ltr)
-          ..layout();
-        tp.paint(c, Offset(30 - tp.width / 2, cy - tp.height / 2));
-      case _Ico.run:
-        c.drawLine(Offset(4, cy), Offset(26, cy), line);
-        c.drawPath(
-            Path()
-              ..moveTo(36, cy)
-              ..lineTo(24, cy - 5)
-              ..lineTo(24, cy + 5)
-              ..close(),
-            Paint()..color = Colors.white);
-      case _Ico.pass:
-        final y = Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2.5
-          ..color = const Color(0xFFFFD700);
-        for (double x = 4; x < 26; x += 10) {
-          c.drawLine(Offset(x, cy), Offset(_min(x + 6, 26), cy), y);
-        }
-        c.drawPath(
-            Path()
-              ..moveTo(24, cy - 5)
-              ..lineTo(36, cy)
-              ..lineTo(24, cy + 5),
-            y..strokeWidth = 2);
-      case _Ico.pitchLine:
-        c.drawLine(
-            Offset(4, cy),
-            Offset(32, cy),
-            Paint()
-              ..strokeWidth = 1.5
-              ..color = Colors.white.withValues(alpha: 0.45));
-      case _Ico.arc:
-        c.drawPath(
-            Path()
-              ..moveTo(4, cy + 12)
-              ..quadraticBezierTo(18, cy - 14, 32, cy + 12),
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = 1.5
-              ..color = Colors.white.withValues(alpha: 0.45));
-    }
-  }
-
-  static double _min(double a, double b) => a < b ? a : b;
-
-  @override
-  bool shouldRepaint(_HelpIcon old) => old.icon != icon;
 }

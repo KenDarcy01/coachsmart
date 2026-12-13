@@ -272,8 +272,7 @@ class _V3PlanCheckPageState extends State<V3PlanCheckPage> {
         ? [
             for (final g in games.values)
               _Block(null, '${g['game_name'] ?? 'Game'}', '',
-                  gameId: _int(g['game_id']),
-                  image: g['game_image'] as String?)
+                  gameId: _int(g['game_id']), image: g['game_image'] as String?)
           ]
         : planBlocks(plan);
     final accent = clubAccent(d);

@@ -61,8 +61,14 @@ class _V3UploadPlanButtonState extends State<V3UploadPlanButton> {
 /// games: the game documents (on Add Game) instead of the plans (on Plans).
 class V3PlanImportCards extends StatefulWidget {
   const V3PlanImportCards(
-      {super.key, this.games = false, this.api = const V3PlanUploadApi()});
+      {super.key,
+      this.games = false,
+      this.title,
+      this.api = const V3PlanUploadApi()});
   final bool games;
+
+  /// A section heading shown above the cards (only when there are some).
+  final String? title;
   final V3PlanUploadApi api;
 
   @override
@@ -98,8 +104,8 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
     try {
       final l = await widget.api.list();
       if (mounted) {
-        setState(() =>
-            _list = l.where((p) => p.isGames == widget.games).toList());
+        setState(
+            () => _list = l.where((p) => p.isGames == widget.games).toList());
       }
     } catch (_) {}
   }
@@ -120,7 +126,14 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
   @override
   Widget build(BuildContext context) {
     if (_list.isEmpty) return const SizedBox.shrink();
-    return Column(children: [
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      if (widget.title != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 26, bottom: 6),
+          child: Text(widget.title!.toUpperCase(),
+              style: V3.inter(13,
+                  weight: FontWeight.w700, color: V3.muted, letterSpacing: 1)),
+        ),
       for (final p in _list)
         Padding(
           padding: const EdgeInsets.only(bottom: 12, top: 4),
@@ -194,8 +207,8 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
         else if (p.failed && !p.isOneGame)
           SpButton('Upload again',
               outline: true,
-              onPressed: () => openPlanUpload(context,
-                  eventId: p.eventId, games: p.isGames))
+              onPressed: () =>
+                  openPlanUpload(context, eventId: p.eventId, games: p.isGames))
         else if (p.waiting)
           SpButton('Cancel',
               outline: true,
@@ -223,13 +236,15 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
             ? (p.isOneGame
                 ? ''
                 : p.isGames
-                ? '${games ?? blocks} games found'
-                : '$blocks blocks${games != null ? ', $games games found' : ''}')
+                    ? '${games ?? blocks} games found'
+                    : '$blocks blocks${games != null ? ', $games games found' : ''}')
             : ''
       ),
       (
         step == 'building' ? 1 : 0,
-        p.isOneGame ? 'Drawing and animating it' : 'Drawing and animating games',
+        p.isOneGame
+            ? 'Drawing and animating it'
+            : 'Drawing and animating games',
         step == 'building' && (reused != null || fresh != null)
             ? '${reused ?? 0} already in your library, ${fresh ?? 0} new'
             : ''

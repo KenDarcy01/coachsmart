@@ -473,7 +473,7 @@ void main() {
               services: svc,
               testAiEnabled: true,
               testDictation: FakeDictation()));
-      expect(find.text('How to draw'), findsOneWidget);
+      expect(find.text('How to draw'), findsNothing);
       expect(find.text('Import from a document'), findsNothing);
       await tester.enterText(find.byType(TextField).first, words);
       await tester.pump();
