@@ -435,7 +435,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
   void _openDescVoice() => _voice(
         title: 'Describe the drill',
         subtitle:
-            'Setup, how to play, variations, coaching points. We'll also read any text in your photo.',
+            "Setup, how to play, variations, coaching points. We'll also read any text in your photo.",
         placeholder: 'e.g. 4 v 2 in a 20m square, keep the ball for 5 passes…',
         text: _desc.text,
         submitLabel: 'Done',
