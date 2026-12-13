@@ -94,4 +94,16 @@ void main() {
     expect(
         calls.any((c) => c['action'] == 'create' && c['club_id'] == 1), isTrue);
   });
+
+  testWidgets('warns that an under-18 line-up stays out of the link',
+      (tester) async {
+    Future<SpResult> call(String fn, Map<String, dynamic> b) async =>
+        SpResult(true, {'shares': [], 'lineup_hidden': b['action'] == 'list'});
+    await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: PlanLinkSheet(planId: '5', title: 'Plan', call: call))));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('plan-link-lineup-note')), findsOneWidget);
+    expect(find.textContaining('left out of the link'), findsOneWidget);
+  });
 }

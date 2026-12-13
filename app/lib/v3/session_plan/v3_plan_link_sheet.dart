@@ -147,6 +147,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
   String _clubName = '';
   List<PlanLink> _links = [];
   List<BrandClub> _clubs = [];
+
+  /// The plan has a match line-up for an under-18 team: shared links leave it out.
+  bool _lineupHidden = false;
   int? _brand;
   final Set<int> _turningOff = {};
 
@@ -173,6 +176,7 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
             if (s is Map) PlanLink.fromJson(s)
       ];
       _clubs = parseBrandClubs(r.map['clubs']);
+      _lineupHidden = r.map['lineup_hidden'] == true;
       final def = (r.map['club_id'] as num?)?.toInt();
       if (_brand == null || !_clubs.any((c) => c.id == _brand)) {
         _brand = def ?? (_clubs.isEmpty ? null : _clubs.first.id);
@@ -359,6 +363,29 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
                     'Nothing to download, and you can turn it off.',
                     style: V3.inter(14, color: V3.muted, height: 1.35)),
                 const SizedBox(height: 14),
+                if (_lineupHidden)
+                  Container(
+                    key: const ValueKey('plan-link-lineup-note'),
+                    margin: const EdgeInsets.only(bottom: 14),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                        color: kSpWarm.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(12)),
+                    child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Icon(Icons.shield_outlined,
+                              color: kSpWarm, size: 20),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                                'The match line-up is left out of the link. '
+                                'It names players on an under-18 team, so it '
+                                'stays in your own plan and PDF only.',
+                                style: V3.inter(14, height: 1.35)),
+                          ),
+                        ]),
+                  ),
                 if (_clubs.length > 1) ...[
                   Text('Brand as',
                       style: V3.inter(15, weight: FontWeight.w700)),
