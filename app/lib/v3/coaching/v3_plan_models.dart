@@ -202,6 +202,8 @@ class PlanItem {
     this.isOwn = true,
     this.createdBy = '',
     this.event,
+    this.pictures = const [],
+    this.blocks = const [],
   });
 
   final String planId, title, createdBy;
@@ -216,7 +218,80 @@ class PlanItem {
 
   /// The event the plan is on; null for a reusable plan.
   final PlanEvent? event;
+
+  /// Up to four of the plan's game pictures, in running order.
+  final List<String> pictures;
+
+  /// The plan's parts in running order, for the "at a glance" bar.
+  final List<PlanBlock> blocks;
 }
+
+/// One part of a plan: its minutes and tone ('warm', 'drill', 'cool').
+class PlanBlock {
+  const PlanBlock(this.mins, this.tone);
+  final int mins;
+  final String tone;
+}
+
+/// The chips under a plan's title (Ken picked layout A 2026-12-13):
+/// "Tue 17 Nov", "U12 Boys", "60 min", "5 games", "Shared with club".
+/// green: true for the club chip.
+List<({String text, bool green})> planChips(PlanItem p) {
+  final e = p.event;
+  return [
+    if (e?.start != null) (text: planDay(e!.start!), green: false),
+    if (e != null && e.teamName.isNotEmpty) (text: e.teamName, green: false),
+    if (p.minutes != null && p.minutes! > 0)
+      (text: '${p.minutes} min', green: false),
+    if (p.games != null && p.games! > 0)
+      (text: gamesCount(p.games!), green: false),
+    if (e == null && (p.minutes ?? 0) <= 0 && p.createdAt != null)
+      (text: planDate(p.createdAt!), green: false),
+    if (e == null && p.shared) (text: 'Shared with club', green: true),
+  ];
+}
+
+const _blockKeys = [
+  ('pre_session', 'warm'),
+  ('warm_up', 'warm'),
+  ('drills', 'drill'),
+  ('cool_down', 'cool'),
+  ('post_session', 'cool'),
+];
+
+Iterable<(Map, String)> _planParts(dynamic plan) sync* {
+  if (plan is! Map) return;
+  for (final (k, tone) in _blockKeys) {
+    final v = plan[k];
+    if (k == 'drills') {
+      if (v is List) {
+        for (final d in v) {
+          if (d is Map) yield (d, tone);
+        }
+      }
+    } else if (v is Map) {
+      yield (v, tone);
+    }
+  }
+}
+
+/// Up to four distinct game pictures from a plan, in running order.
+List<String> planPictures(dynamic plan) {
+  final out = <String>[];
+  for (final (m, _) in _planParts(plan)) {
+    final u = _s(m['game_image']).trim();
+    if (u.startsWith('http') && !out.contains(u)) out.add(u);
+    if (out.length == 4) break;
+  }
+  return out;
+}
+
+/// The plan's timed parts, in running order (parts with no minutes left out).
+List<PlanBlock> planBlocks(dynamic plan) => [
+      for (final (m, tone) in _planParts(plan))
+        if ((_iN(m['duration_mins']) ?? 0) > 0)
+          PlanBlock(_iN(m['duration_mins'])!, tone)
+    ];
 
 /// "3 Nov 2026".
 String planDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
@@ -281,6 +356,8 @@ List<PlanItem> eventPlanItems(dynamic rows) {
       createdAt: DateTime.tryParse(_s(r['created_at']))?.toLocal(),
       minutes: _planMinutes(r['plan_json']),
       games: _planGames(r['plan_json']),
+      pictures: planPictures(r['plan_json']),
+      blocks: planBlocks(r['plan_json']),
       event: e,
     ));
   }
@@ -313,6 +390,8 @@ List<PlanItem> reusablePlanItems(dynamic userPlans, [dynamic rows]) {
             shared: p['club_id'] != null,
             minutes: _planMinutes(byId['${p['plan_id']}']?['plan_json']),
             games: _planGames(byId['${p['plan_id']}']?['plan_json']),
+            pictures: planPictures(byId['${p['plan_id']}']?['plan_json']),
+            blocks: planBlocks(byId['${p['plan_id']}']?['plan_json']),
           )
   ];
 }

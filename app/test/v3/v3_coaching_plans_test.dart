@@ -336,6 +336,22 @@ void main() {
       expect(attendingPlayers(null), isNull);
     });
 
+    test('plan pictures and glance blocks in running order', () {
+      final plan = {
+        'warm_up': {'duration_mins': 10, 'game_image': 'https://x/w.png'},
+        'drills': [
+          {'duration_mins': 15, 'game_image': 'https://x/a.png'},
+          {'duration_mins': 20, 'game_image': 'https://x/a.png'},
+          {'duration_mins': 0, 'game_image': ''},
+        ],
+        'cool_down': {'duration_mins': 5},
+      };
+      expect(planPictures(plan), ['https://x/w.png', 'https://x/a.png']);
+      expect([for (final b in planBlocks(plan)) '${b.tone}${b.mins}'],
+          ['warm10', 'drill15', 'drill20', 'cool5']);
+      expect(planPictures(null), isEmpty);
+    });
+
     test('plans group into On events and Reusable', () {
       final rows = [
         planRow('lib1', null, plan: {
@@ -742,16 +758,20 @@ void main() {
       expect(find.text('ON EVENTS'), findsOneWidget);
       expect(find.text('REUSABLE'), findsOneWidget);
       expect(find.text('U12 Tuesday training'), findsOneWidget);
-      expect(find.text('Tue 17 Nov · U12 Boys · 60 min · 2 games'),
-          findsOneWidget);
+      expect(find.text('Tue 17 Nov'), findsOneWidget);
+      expect(find.text('U12 Boys'), findsWidgets);
       expect(find.text('Wet night indoors'), findsOneWidget);
-      expect(find.text('60 min · 2 games · shared with club'), findsOneWidget);
+      expect(find.text('Shared with club'), findsOneWidget);
       // Newest event first.
       expect(t.getTopLeft(find.text('U12 Tuesday training')).dy,
           lessThan(t.getTopLeft(find.text('U12 Thursday training')).dy));
       // Pills sit on the left.
       expect(t.getTopLeft(find.byKey(const ValueKey('pill-Mine'))).dx, 16);
       await t.tap(find.byKey(const ValueKey('new-plan')));
+      await t.pumpAndSettle();
+      expect(find.text('Put a plan on a training'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('new-plan-build')));
+      await t.pumpAndSettle();
       expect(asked, 1);
 
       await t.tap(find.byKey(const ValueKey('pill-Club')));

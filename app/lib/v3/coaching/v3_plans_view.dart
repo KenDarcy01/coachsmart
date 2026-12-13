@@ -14,6 +14,8 @@
 // * With [onPick] the view is a picker ("Use a saved plan" on an event):
 //   only reusable plans show, and a tap previews the plan with "Use This
 //   Plan".
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 import '../games/v3_games.dart';
@@ -23,6 +25,7 @@ import '../session_plan/v3_session_plan_models.dart';
 import '../session_plan/v3_session_plan_page.dart';
 import '../session_plan/v3_session_plan_widgets.dart';
 import '../plan_upload/v3_plan_import_cards.dart';
+import '../plan_upload/v3_plan_upload_api.dart';
 import '../v3_theme.dart';
 import 'v3_plan_api.dart';
 import 'v3_plan_models.dart';
@@ -61,6 +64,7 @@ class _V3PlansViewState extends State<V3PlansView> {
   _Load? _clubState; // null: not asked for yet
   List<PlanItem> _onEvents = [], _reusable = [], _clubPlans = [];
   bool _eventsFailed = false;
+  bool _uploadOn = false; // "Upload a plan" is switched on for me
 
   bool get _picking => widget.onPick != null;
 
@@ -69,6 +73,11 @@ class _V3PlansViewState extends State<V3PlansView> {
     super.initState();
     spPlansChanged.addListener(_plansChanged);
     _loadMine();
+    if (widget.onNewPlan != null) {
+      planUploadAllowed().then((v) {
+        if (mounted && v) setState(() => _uploadOn = true);
+      }, onError: (_) {});
+    }
   }
 
   @override
@@ -237,29 +246,16 @@ class _V3PlansViewState extends State<V3PlansView> {
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 4),
         child: Row(children: [
-          _pill('Mine', !_club, () => _setTab(false)),
-          const SizedBox(width: 8),
-          _pill('Club', _club, () => _setTab(true)),
+          _tab('Mine', !_club, () => _setTab(false)),
+          const SizedBox(width: 20),
+          _tab('Club', _club, () => _setTab(true)),
+          const Spacer(),
+          if (newPlan != null)
+            _NewButton(
+                key: const ValueKey('new-plan'),
+                onTap: () => _newPlanTray(newPlan)),
         ]),
       ),
-      if (newPlan != null)
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: V3UploadPlanButton(
-            builder: (upload) => Row(children: [
-              Expanded(
-                child: SpButton('New plan',
-                    key: const ValueKey('new-plan'),
-                    icon: Icons.add,
-                    onPressed: () => newPlan(context)),
-              ),
-              if (upload != null) ...[
-                const SizedBox(width: 10),
-                Expanded(child: upload),
-              ],
-            ]),
-          ),
-        ),
       Expanded(
         child: RefreshIndicator(
           color: V3.green,
@@ -271,26 +267,79 @@ class _V3PlansViewState extends State<V3PlansView> {
     ]);
   }
 
-  Widget _pill(String label, bool on, VoidCallback onTap) => Semantics(
+  /// "+ New": Build a plan, Upload a plan (when switched on), or how to
+  /// put a plan on a training (Ken picked tray B2, 2026-12-13).
+  Future<void> _newPlanTray(void Function(BuildContext) newPlan) async {
+    final upload = _uploadOn;
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: V3.card,
+      showDragHandle: true,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(22))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
+                  child: Text('New plan', style: V3.tight(20)),
+                ),
+                _TrayOption(
+                    key: const ValueKey('new-plan-build'),
+                    icon: Icons.add,
+                    title: 'Build a plan',
+                    sub: 'Pick games, or say what you want',
+                    onTap: () => Navigator.pop(ctx, 'build')),
+                if (upload)
+                  _TrayOption(
+                      key: const ValueKey('upload-plan'),
+                      icon: Icons.upload_file,
+                      title: 'Upload a plan',
+                      sub: 'A doc or photos of a plan you already have',
+                      onTap: () => Navigator.pop(ctx, 'upload')),
+                _TrayOption(
+                    key: const ValueKey('new-plan-event'),
+                    icon: Icons.calendar_month_outlined,
+                    title: 'Put a plan on a training',
+                    sub: 'Open the training in Events and tap Session plan',
+                    onTap: () => Navigator.pop(ctx, 'event')),
+              ]),
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    switch (pick) {
+      case 'build':
+        newPlan(context);
+      case 'upload':
+        openPlanUpload(context);
+      case 'event':
+        _snack('Open the training in Events, then tap Session plan.');
+    }
+  }
+
+  Widget _tab(String label, bool on, VoidCallback onTap) => Semantics(
         button: true,
         selected: on,
         child: InkWell(
           key: ValueKey('pill-$label'),
-          borderRadius: BorderRadius.circular(22),
           onTap: onTap,
           child: Container(
             height: 44,
-            constraints: const BoxConstraints(minWidth: 76),
             alignment: Alignment.center,
-            padding: const EdgeInsets.symmetric(horizontal: 18),
+            padding: const EdgeInsets.only(top: 3),
             decoration: BoxDecoration(
-                color: on ? V3.green : V3.card,
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(color: on ? V3.green : V3.line)),
+                border: Border(
+                    bottom: BorderSide(
+                        color: on ? V3.green : Colors.transparent, width: 3))),
             child: Text(label,
-                style: V3.inter(16,
-                    weight: FontWeight.w700,
-                    color: on ? Colors.black87 : V3.text)),
+                style: V3.inter(17,
+                    weight: FontWeight.w700, color: on ? V3.text : V3.muted)),
           ),
         ),
       );
@@ -346,16 +395,15 @@ class _V3PlansViewState extends State<V3PlansView> {
       children: [
         if (!_picking) ...[
           const V3PlanImportCards(),
-          const _SectionLabel('On events'),
+          _SectionLabel('On events', count: events.length),
           if (_eventsFailed)
             const _Note('The plans on your events could not be loaded. '
                 'Pull down to try again.')
           else if (events.isEmpty)
-            const _Note('None yet. Open a training event and tap Session '
-                'plan to put a plan on it.'),
+            const _Hint(),
           for (final p in events) _swipe(p, club: false),
         ],
-        const _SectionLabel('Reusable'),
+        _SectionLabel('Reusable', count: _reusable.length),
         if (_reusable.isEmpty)
           _Note(_picking
               ? 'None yet.'
@@ -390,8 +438,8 @@ class _V3PlansViewState extends State<V3PlansView> {
       padding: const EdgeInsets.only(bottom: 10),
       child: _PlanCard(
           key: ValueKey('plan-${p.planId}'),
-          title: p.title,
-          line: club ? clubPlanLine(p) : planLine(p),
+          plan: p,
+          club: club,
           onTap: () => _open(p)),
     );
     if (_picking || (club && !p.isOwn)) return card;
@@ -433,14 +481,24 @@ class _V3PlansViewState extends State<V3PlansView> {
 }
 
 class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
+  const _SectionLabel(this.text, {this.count = 0});
   final String text;
+  final int count;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(2, 14, 2, 8),
-        child: Text(text.toUpperCase(),
-            style: V3.inter(13,
-                weight: FontWeight.w800, color: V3.green, letterSpacing: 1)),
+        child: Row(children: [
+          Expanded(
+            child: Text(text.toUpperCase(),
+                style: V3.inter(13,
+                    weight: FontWeight.w800,
+                    color: V3.green,
+                    letterSpacing: 1)),
+          ),
+          if (count > 0)
+            Text('$count',
+                style: V3.inter(13, weight: FontWeight.w600, color: V3.muted)),
+        ]),
       );
 }
 
@@ -454,42 +512,255 @@ class _Note extends StatelessWidget {
       );
 }
 
+/// No plans on events yet: one dashed line, not a paragraph.
+class _Hint extends StatelessWidget {
+  const _Hint();
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: CustomPaint(
+          painter: _DashedBox(),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+            child: Row(children: [
+              const Icon(Icons.calendar_month_outlined,
+                  color: V3.muted, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text.rich(
+                    TextSpan(children: [
+                      const TextSpan(text: 'No plans on events yet. '),
+                      TextSpan(
+                          text: 'Open a training and tap Session plan.',
+                          style: V3.inter(15,
+                              weight: FontWeight.w600, color: V3.text)),
+                    ]),
+                    style: V3.inter(15, color: V3.muted, height: 1.4)),
+              ),
+            ]),
+          ),
+        ),
+      );
+}
+
+class _DashedBox extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = V3.line
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final path = Path()
+      ..addRRect(RRect.fromRectAndRadius(
+          Offset.zero & size, const Radius.circular(14)));
+    for (final m in path.computeMetrics()) {
+      for (var d = 0.0; d < m.length; d += 10) {
+        canvas.drawPath(m.extractPath(d, d + 5), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _NewButton extends StatelessWidget {
+  const _NewButton({super.key, required this.onTap});
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'New plan',
+        child: Material(
+          color: V3.green,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: Container(
+              height: 44,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              alignment: Alignment.center,
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.add, color: Colors.black87, size: 22),
+                const SizedBox(width: 4),
+                Text('New',
+                    style: V3.inter(16,
+                        weight: FontWeight.w800, color: Colors.black87)),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+class _TrayOption extends StatelessWidget {
+  const _TrayOption(
+      {super.key,
+      required this.icon,
+      required this.title,
+      required this.sub,
+      required this.onTap});
+  final IconData icon;
+  final String title, sub;
+  final VoidCallback onTap;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Material(
+          color: V3.bg,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+              side: const BorderSide(color: V3.line)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(
+                      color: V3.green.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(12)),
+                  child: Icon(icon, color: V3.green),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(title,
+                            style: V3.inter(16, weight: FontWeight.w700)),
+                        const SizedBox(height: 2),
+                        Text(sub,
+                            style: V3.inter(14, color: V3.muted, height: 1.35)),
+                      ]),
+                ),
+              ]),
+            ),
+          ),
+        ),
+      );
+}
+
+/// A plan: title, chips, the "at a glance" bar and a strip of its game
+/// pictures (layout A, Ken 2026-12-13). Club plans keep the grey line.
 class _PlanCard extends StatelessWidget {
   const _PlanCard(
-      {super.key, required this.title, required this.line, this.onTap});
-  final String title, line;
+      {super.key, required this.plan, this.club = false, this.onTap});
+  final PlanItem plan;
+  final bool club;
   final VoidCallback? onTap;
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: V3.card,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-            side: const BorderSide(color: V3.line)),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 68),
-            padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-            child: Row(children: [
+  Widget build(BuildContext context) {
+    final p = plan;
+    final chips = club ? const <({String text, bool green})>[] : planChips(p);
+    final line = club ? clubPlanLine(p) : '';
+    return Material(
+      color: V3.card,
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: V3.line)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 13, 14, 13),
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(p.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: V3.inter(17, weight: FontWeight.w700, height: 1.25)),
+            if (line.isNotEmpty) ...[
+              const SizedBox(height: 3),
+              Text(line, style: V3.inter(15, color: V3.muted)),
+            ],
+            if (chips.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Wrap(spacing: 6, runSpacing: 6, children: [
+                for (final c in chips) _Chip(c.text, green: c.green),
+              ]),
+            ],
+            if (p.blocks.length > 1) ...[
+              const SizedBox(height: 10),
+              _Glance(p.blocks),
+            ],
+            if (p.pictures.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Row(children: [
+                for (var i = 0; i < 4; i++) ...[
+                  if (i > 0) const SizedBox(width: 6),
+                  Expanded(
+                      child: i < p.pictures.length
+                          ? _Thumb(p.pictures[i])
+                          : const SizedBox.shrink()),
+                ],
+              ]),
+            ],
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+class _Chip extends StatelessWidget {
+  const _Chip(this.text, {this.green = false});
+  final String text;
+  final bool green;
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+            color: green ? V3.green.withValues(alpha: 0.16) : V3.card2,
+            borderRadius: BorderRadius.circular(8)),
+        child: Text(text,
+            style: V3.inter(13,
+                weight: FontWeight.w700, color: green ? V3.green : V3.text)),
+      );
+}
+
+/// The plan's parts as one bar, each part as long as its minutes.
+class _Glance extends StatelessWidget {
+  const _Glance(this.blocks);
+  final List<PlanBlock> blocks;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(3),
+        child: SizedBox(
+          height: 6,
+          child: Row(children: [
+            for (var i = 0; i < blocks.length; i++) ...[
+              if (i > 0) const SizedBox(width: 2),
               Expanded(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(title,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: V3.inter(17, weight: FontWeight.w600)),
-                      if (line.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(line, style: V3.inter(15, color: V3.muted)),
-                      ],
-                    ]),
-              ),
-              const Icon(Icons.chevron_right, color: V3.muted, size: 28),
-            ]),
+                  flex: blocks[i].mins,
+                  child: ColoredBox(color: spToneColor(blocks[i].tone))),
+            ],
+          ]),
+        ),
+      );
+}
+
+class _Thumb extends StatelessWidget {
+  const _Thumb(this.url);
+  final String url;
+  @override
+  Widget build(BuildContext context) => ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          height: 52,
+          color: V3.card2,
+          child: Image(
+            image: kIsWeb
+                ? NetworkImage(url,
+                    webHtmlElementStrategy: WebHtmlElementStrategy.prefer)
+                : CachedNetworkImageProvider(url) as ImageProvider,
+            fit: BoxFit.cover,
+            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
           ),
         ),
       );
