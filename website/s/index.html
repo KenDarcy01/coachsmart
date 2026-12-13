@@ -14,71 +14,103 @@
 <meta name="referrer" content="no-referrer">
 <link rel="icon" href="/drills/cs.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@700;800&family=Noto+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
-/* Shared session plan (Ken 2026-12-13): coachsmart.app/s/<club>?k=<token>.
+/* Shared session plan (Ken 2026-12-13): coachsmart.app/s/<club>/?k=<token>.
    Fetched live from the plan-share edge function on every open, so a link the
-   coach turns off stops working for everyone. Branded with the club's crest and
-   colour; nothing to download. */
-:root{--acc:#14181b;--acc2:#000}
+   coach turns off stops working for everyone. Laid out like the phone PDF
+   (generate-session-plan-pdf): club colour header, stat tiles, Today's focus,
+   Session at a glance, Run sheet, then one card per block. Nothing to download. */
+:root{--p:#14181b;--onp:#fff;--ptext:#14181b;--s:#4a5568;--ons:#fff;--stext:#4a5568;--stint:#eef1f6;--ink:#1a1d23;--body:#333;--muted:#6b7280;--line:#e6e8ec;--tint:#f5f6f8;--amber:#e8a20c;--teal:#17a589;--slate:#6b7280}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%}
-body{font-family:"DM Sans",system-ui,sans-serif;background:#f4f4f6;color:#16181d;min-height:100vh}
-.page{max-width:620px;margin:0 auto;background:#f4f4f6;min-height:100vh}
-.hero{background:linear-gradient(160deg,var(--acc) 0%,var(--acc2) 100%);color:#fff;padding:calc(22px + env(safe-area-inset-top)) 20px 24px;position:relative;overflow:hidden}
-.hero:after{content:"";position:absolute;right:-70px;top:-50px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,.07);pointer-events:none}
-.top{display:flex;align-items:center;gap:12px;position:relative;z-index:1}
-.top img{width:48px;height:48px;object-fit:contain;flex:none}
-.club{font-weight:700;font-size:15px}.sub{font-size:13px;opacity:.82;margin-top:1px}
-h1{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:44px;line-height:.95;letter-spacing:.5px;margin-top:18px;position:relative;z-index:1;overflow-wrap:anywhere}
-.obj{font-size:15px;line-height:1.4;opacity:.92;margin-top:10px;position:relative;z-index:1}
-.meta{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;position:relative;z-index:1}
-.chip{background:rgba(255,255,255,.17);border-radius:20px;padding:6px 11px;font-size:13px;font-weight:600}
-.bar{display:flex;gap:3px;height:8px;margin:18px 0 7px;position:relative;z-index:1}
-.bar i{display:block;border-radius:4px;min-width:6px}
-.legend{font-size:12px;opacity:.85;position:relative;z-index:1}
-.note{display:flex;gap:8px;align-items:center;background:#fff4d6;color:#6d4f00;font-size:13px;font-weight:600;padding:10px 16px}
-.wrap{padding:14px 14px 28px}
-.blk{background:#fff;border-radius:16px;margin-bottom:12px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.07)}
-.row{display:flex;gap:12px;align-items:center;padding:14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.t{font-family:"Bebas Neue",sans-serif;font-size:28px;color:var(--acc);width:46px;text-align:center;line-height:1;flex:none}
-.t small{display:block;font-family:"DM Sans";font-size:10px;color:#888;font-weight:700;letter-spacing:.4px}
-.row .nm{flex:1;min-width:0}
-.kind{font-size:11px;font-weight:700;color:var(--acc);letter-spacing:.8px;text-transform:uppercase}
-.row b{display:block;font-size:17px;line-height:1.25;margin-top:1px}
-.chev{flex:none;color:#aaa;font-size:20px;transition:transform .2s}
-.open .chev{transform:rotate(90deg)}
-.pic{position:relative;background:#fff;border-top:1px solid #eee;display:flex;justify-content:center;align-items:center;min-height:190px}
-.pic img{display:block;max-width:100%;max-height:340px;object-fit:contain}
-.play{position:absolute;left:12px;bottom:12px;background:var(--acc);color:#fff;border:0;border-radius:22px;padding:10px 16px 10px 13px;font:700 14px "DM Sans",system-ui;display:flex;gap:7px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer}
-.play svg{width:14px;height:14px;fill:#fff}
-.vid{display:inline-flex;margin:12px 14px 0;color:var(--acc);font-weight:700;font-size:14px;text-decoration:none;gap:6px;align-items:center}
-.det{display:none;padding:4px 16px 16px}
-.open .det{display:block}
-.det h4{font-size:12px;font-weight:700;letter-spacing:.8px;color:#6b7078;text-transform:uppercase;margin:14px 0 6px}
-.det ul,.det ol{padding-left:20px;font-size:15px;line-height:1.5;color:#2a2d33}
-.det li{margin-bottom:4px}
-.xclose{position:absolute;top:calc(14px + env(safe-area-inset-top));right:14px;z-index:2;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.18);color:#fff;font:400 28px/1 system-ui;cursor:pointer}
-.foot{text-align:center;font-size:12px;color:#999;padding:10px 0 calc(20px + env(safe-area-inset-bottom));display:flex;gap:7px;justify-content:center;align-items:center}
-.foot img{width:18px;height:18px;border-radius:5px}
+body{font-family:"Noto Sans",system-ui,sans-serif;background:#fff;color:var(--body);min-height:100vh}
+.page{max-width:620px;margin:0 auto;background:#fff;min-height:100vh}
+h1,h2,h3,.mont{font-family:Montserrat,system-ui,sans-serif}
+.hd{background:var(--p);color:var(--onp);padding:calc(20px + env(safe-area-inset-top)) 20px 16px;border-bottom:7px solid var(--s);position:relative}
+.hdrow{display:flex;align-items:center;gap:14px}
+.hdrow img{width:54px;height:54px;object-fit:contain;flex:none}
+.hdrow>div{flex:1;min-width:0}
+.eyebrow{font:700 12px Montserrat,system-ui;letter-spacing:2px;text-transform:uppercase;opacity:.9}
+.hd h1{font-size:27px;font-weight:700;line-height:1.15;margin-top:3px;overflow-wrap:anywhere}
+.hd .cn{font-size:15px;margin-top:2px;opacity:.92}
+.hd .when{font-size:14px;margin-top:8px;opacity:.92}
+.note{display:flex;gap:8px;align-items:center;background:#fff4d6;color:#6d4f00;font-size:13px;font-weight:600;padding:9px 18px}
+.wrap{padding:16px 16px 10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin-bottom:14px}
+.tile{border:1.5px solid var(--line);border-radius:12px;padding:10px;display:flex;gap:10px;align-items:center;min-width:0}
+.tile .ic{width:34px;height:34px;border-radius:9px;background:var(--stint);display:grid;place-items:center;flex:none}
+.tile .ic svg{width:19px;height:19px;stroke:var(--ptext);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tile b{display:block;font:700 19px Montserrat,system-ui;color:var(--ink);line-height:1.1}
+.tile span{display:block;font-size:10.5px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-top:2px}
+.wx{grid-column:1/-1}
+.focus{background:var(--tint);border-left:6px solid var(--p);border-radius:12px;padding:14px 16px;margin-bottom:20px}
+.focus .eyebrow{color:var(--ptext);font-size:11px}
+.focus h2{font-size:21px;color:var(--ink);margin-top:5px;line-height:1.2}
+.focus p{font-size:15px;line-height:1.5;margin-top:6px}
+.sec{display:flex;align-items:center;gap:12px;font:700 14px Montserrat,system-ui;letter-spacing:1.4px;color:var(--ink);text-transform:uppercase;margin:4px 0 10px}
+.sec:after{content:"";flex:1;height:1px;background:var(--line)}
+.glance{display:flex;gap:2px;height:40px;border-radius:9px;overflow:hidden}
+.glance i{display:flex;align-items:center;justify-content:center;font:700 12px "Noto Sans",system-ui;font-style:normal;min-width:0;overflow:hidden;white-space:nowrap;padding:0 4px}
+.ticks{position:relative;height:18px;font-size:11px;color:var(--muted);margin:4px 0 18px}
+.ticks span{position:absolute;transform:translateX(-50%)}.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+.run{margin-bottom:22px}
+.rr{display:flex;gap:10px;align-items:flex-start;padding:9px 4px;border-bottom:1px solid var(--line);text-decoration:none;color:inherit}
+.rr .at{width:42px;font-size:13px;font-weight:700;color:var(--muted);flex:none;padding-top:1px}
+.rr .dot{width:11px;height:11px;border-radius:3px;flex:none;margin-top:5px}
+.rr .nm{flex:1;min-width:0}
+.rr b{display:block;font:700 15px Montserrat,system-ui;color:var(--ink)}
+.rr small{display:block;font-size:13px;color:var(--muted);margin-top:2px}
+.rr .mn{font-weight:700;font-size:14px;color:var(--ink);flex:none}
+.card{border:1.5px solid var(--line);border-radius:18px;overflow:hidden;margin-bottom:18px;scroll-margin-top:12px}
+.ch{padding:14px 16px;display:flex;gap:12px;align-items:center;position:relative}
+.ch .lab{font:700 11px Montserrat,system-ui;letter-spacing:1.6px;text-transform:uppercase;opacity:.92}
+.ch .badge{width:34px;height:34px;border-radius:50%;background:#fff;display:grid;place-items:center;font:700 16px Montserrat,system-ui;flex:none}
+.ch h3{font-size:20px;line-height:1.2;margin-top:3px}
+.ch .pill{position:absolute;right:14px;top:12px;background:#fff;color:var(--ink);border-radius:14px;padding:3px 10px;font:700 12px "Noto Sans",system-ui}
+.ch .ttl{flex:1;min-width:0;padding-right:62px}
+.pic{position:relative;background:#2e7d32;display:flex;justify-content:center;align-items:center;min-height:190px}
+.pic img{display:block;width:100%;max-height:520px;object-fit:contain;background:#fff}
+.play{position:absolute;left:12px;bottom:12px;background:var(--p);color:var(--onp);border:0;border-radius:22px;padding:10px 16px 10px 13px;font:700 14px "Noto Sans",system-ui;display:flex;gap:7px;align-items:center;box-shadow:0 4px 12px rgba(0,0,0,.25);cursor:pointer}
+.play svg{width:14px;height:14px;fill:currentColor}
+.cb{padding:14px 16px 16px}
+.vid{display:inline-flex;gap:6px;align-items:center;color:var(--stext);font:700 14px Montserrat,system-ui;text-decoration:none;margin-bottom:10px}
+.h4{font:700 11.5px Montserrat,system-ui;letter-spacing:1.4px;text-transform:uppercase;color:var(--ptext);margin:14px 0 8px}
+.h4:first-child{margin-top:0}
+.steps{list-style:none}
+.steps li{display:flex;gap:10px;font-size:15px;line-height:1.45;margin-bottom:8px}
+.steps li i{font-style:normal;flex:none;width:22px;height:22px;border-radius:50%;background:var(--s);color:var(--ons);font:700 12px "Noto Sans",system-ui;display:grid;place-items:center;margin-top:1px}
+.steps li.ph{display:block;font:700 13px Montserrat,system-ui;color:var(--ink);margin:12px 0 6px}
+.checks{list-style:none}
+.checks li{display:flex;gap:10px;font-size:15px;line-height:1.45;margin-bottom:7px}
+.checks li i{flex:none;width:20px;height:20px;border-radius:50%;background:var(--p);display:grid;place-items:center;margin-top:2px}
+.checks li i svg{width:11px;height:11px;stroke:var(--onp);fill:none;stroke-width:3.2;stroke-linecap:round;stroke-linejoin:round}
+.dots{list-style:none}.dots li{font-size:15px;line-height:1.45;margin-bottom:5px;padding-left:16px;position:relative}
+.dots li:before{content:"";position:absolute;left:3px;top:9px;width:5px;height:5px;border-radius:50%;background:var(--muted)}
+.harder{background:var(--stint);border-radius:12px;padding:12px 14px;margin-top:14px}
+.harder b{display:flex;gap:8px;align-items:center;font:700 15px Montserrat,system-ui;color:var(--stext);margin-bottom:6px}
+.foot{display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--line);margin:8px 16px 0;padding:12px 0 calc(18px + env(safe-area-inset-bottom));font-size:12px;color:var(--muted)}
+.foot b{color:var(--ptext)}
+.foot em{font-style:normal;font:800 12px Montserrat,system-ui;letter-spacing:.5px;color:var(--ink)}.foot em span{color:#87c232}
+.xclose{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:2;width:40px;height:40px;border-radius:20px;border:0;background:rgba(255,255,255,.2);color:var(--onp);font:400 28px/1 system-ui;cursor:pointer}
 /* Overlay player for the animations */
 .ov{position:fixed;inset:0;background:#fff;z-index:20;display:none}
 .ov.on{display:block}
 .ov iframe{border:0;width:100%;height:100%}
 .ov button{position:absolute;top:calc(12px + env(safe-area-inset-top));right:12px;width:44px;height:44px;border-radius:22px;border:0;background:#f1f4f8;font:400 30px/1 system-ui;color:#14181b;cursor:pointer;z-index:2}
 /* Locked / message states */
-.msgp{padding:calc(40px + env(safe-area-inset-top)) 22px 40px;text-align:center}
-.card{background:#fff;border-radius:20px;padding:30px 22px 26px;max-width:440px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.07)}
-.card img.cr{width:104px;height:104px;object-fit:contain}
-.card h2{font-family:"Bebas Neue",sans-serif;font-weight:400;font-size:34px;letter-spacing:.4px;margin-top:12px;line-height:1}
-.card p{font-size:15px;color:#666;margin-top:10px;line-height:1.45}
-.btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:14px;padding:14px;font:700 16px "DM Sans",system-ui;margin-top:16px;text-decoration:none;cursor:pointer}
-.btn2{display:block;width:100%;background:#fff;color:#333;border:1.5px solid #ddd;border-radius:14px;padding:13px;font:600 15px "DM Sans",system-ui;margin-top:10px;text-decoration:none;cursor:pointer}
+.msgp{padding:calc(40px + env(safe-area-inset-top)) 22px 40px;text-align:center;background:#f4f4f6;min-height:100vh}
+.mcard{background:#fff;border-radius:20px;padding:30px 22px 26px;max-width:440px;margin:0 auto;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+.mcard img.cr{width:104px;height:104px;object-fit:contain}
+.mcard h2{font-size:24px;color:var(--ink);margin-top:12px;line-height:1.2}
+.mcard p{font-size:15px;color:#666;margin-top:10px;line-height:1.45}
+.btn{display:block;width:100%;background:var(--p);color:var(--onp);border:0;border-radius:14px;padding:14px;font:700 16px "Noto Sans",system-ui;margin-top:16px;text-decoration:none;cursor:pointer}
+.btn2{display:block;width:100%;background:#fff;color:#333;border:1.5px solid #ddd;border-radius:14px;padding:13px;font:600 15px "Noto Sans",system-ui;margin-top:10px;text-decoration:none;cursor:pointer}
 .small{font-size:12px;color:#aaa;margin-top:14px}
 form.lg{text-align:left;margin-top:14px;display:none}
 form.lg.on{display:block}
-form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:1.5px solid #ddd;border-radius:12px;margin-top:8px}
+form.lg input{width:100%;font:16px "Noto Sans",system-ui;padding:13px 14px;border:1.5px solid #ddd;border-radius:12px;margin-top:8px}
 .err{color:#b3261e;font-size:14px;margin-top:8px;min-height:1em}
 .spin{width:34px;height:34px;border-radius:50%;border:3px solid #ddd;border-top-color:#888;animation:sp 1s linear infinite;margin:30vh auto 0}
 @keyframes sp{to{transform:rotate(360deg)}}
@@ -106,15 +138,29 @@ form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:
   const csLogo = '/drills/cs.png';
   let club = null;
 
-  const lum = (x) => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); if (!m) return 1; const n = parseInt(m[1], 16); const c = [n >> 16, (n >> 8) & 255, n & 255].map((v) => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; };
-  const darker = (x, f) => { const n = parseInt(x.slice(1), 16); return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((v) => Math.round(v * f).toString(16).padStart(2, '0')).join(''); };
+  // Club colours resolved the way the PDF does (pdf-kit makeTheme): primary = first
+  // club colour that isn't near white; secondary = the next one that differs enough,
+  // else a shade of the primary.
+  const parse = (x) => { const m = /^#?([0-9a-f]{6})$/i.exec(x || ''); if (!m) return null; const n = parseInt(m[1], 16); return [n >> 16, (n >> 8) & 255, n & 255].map((v) => v / 255); };
+  const lum3 = (c) => { const l = c.map((v) => (v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4))); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const dist = (a, b) => Math.sqrt(a.reduce((t, v, i) => t + (v - b[i]) ** 2, 0));
+  const hexOf = (c) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0')).join('');
+  const W = [1, 1, 1], B = [0, 0, 0];
   function paint(c) {
     club = c || null;
-    const acc = (c && c.accent) || '#14181b';
-    document.documentElement.style.setProperty('--acc', acc);
-    document.documentElement.style.setProperty('--acc2', darker(acc, .62));
+    const cands = ((c && c.colours) || []).map(parse).filter((x) => x && !(x[0] > .92 && x[1] > .92 && x[2] > .92));
+    const p = cands[0] || [0x14 / 255, 0x18 / 255, 0x1b / 255];
+    const s = cands.slice(1).find((x) => dist(x, p) > .25) || (lum3(p) > .3 ? mix(p, B, .4) : mix(p, W, .35));
+    const on = (x) => (lum3(x) > .45 ? '#1a1d23' : '#ffffff');
+    const txt = (x) => hexOf(lum3(x) > .3 ? mix(x, B, .45) : x);
+    const r = document.documentElement.style;
+    r.setProperty('--p', hexOf(p)); r.setProperty('--onp', on(p)); r.setProperty('--ptext', txt(p));
+    r.setProperty('--s', hexOf(s)); r.setProperty('--ons', on(s)); r.setProperty('--stext', txt(s)); r.setProperty('--stint', hexOf(mix(s, W, .9)));
+    theme = { p: hexOf(p), onp: on(p), s: hexOf(s), ons: on(s) };
     if (c && c.crest) { const l = document.querySelector('link[rel=icon]'); l.href = c.crest; }
   }
+  let theme = { p: '#14181b', onp: '#fff', s: '#4a5568', ons: '#fff' };
   const crestImg = (c, cls) => c && c.crest
     ? `<img class="${cls || ''}" src="${esc(c.crest)}" alt="" onerror="this.onerror=null;this.src='${esc(c.crest_fallback || csLogo)}'">`
     : `<img class="${cls || ''}" src="${csLogo}" alt="" style="border-radius:18%">`;
@@ -153,7 +199,7 @@ form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:
       net: ['Couldn\'t load the session', 'Check your connection and try again.'],
     }[state] || ['Something went wrong', 'Please try again.'];
     document.title = t[0];
-    app.innerHTML = `<div class="msgp"><div class="card">${crestImg(club, 'cr')}<h2>${esc(t[0])}</h2><p>${esc(t[1])}</p>${state === 'net' ? '<button class="btn" onclick="location.reload()">Try again</button>' : ''}</div></div>`;
+    app.innerHTML = `<div class="msgp"><div class="mcard">${crestImg(club, 'cr')}<h2>${esc(t[0])}</h2><p>${esc(t[1])}</p>${state === 'net' ? '<button class="btn" onclick="location.reload()">Try again</button>' : ''}</div></div>`;
   }
 
   function locked(r) {
@@ -164,7 +210,7 @@ form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:
       ? 'You\'re signed in, but this account isn\'t on the list. Try another account, or ask the coach to share it with you.'
       : 'Sign in with your CoachSmart account to open it.';
     document.title = `A ${clubName()} session plan`;
-    app.innerHTML = `<div class="msgp"><div class="card">${crestImg(club, 'cr')}
+    app.innerHTML = `<div class="msgp"><div class="mcard">${crestImg(club, 'cr')}
       <h2>A ${esc(clubName())} session plan</h2><p>${who}<br>${sub}</p>
       <a class="btn" href="${APP}/s?k=${encodeURIComponent(k)}">Open in CoachSmart</a>
       <button class="btn2" id="sib">${r.state === 'not_allowed' ? 'Sign in with another account' : 'Sign in here'}</button>
@@ -194,68 +240,133 @@ form.lg input{width:100%;font:16px "DM Sans",system-ui;padding:13px 14px;border:
   };
   const fmtEnd = (s) => new Date(s).toLocaleDateString('en-IE', { weekday: 'short', day: 'numeric', month: 'short' }) + ' ' +
     new Date(s).toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit', hour12: false });
-  const KIND = { pre_session: 'Before the session', warm_up: 'Warm-up', cool_down: 'Cool-down', post_session: 'After the session' };
-  const list = (title, arr, ol) => arr && arr.length ? `<h4>${title}</h4><${ol ? 'ol' : 'ul'}>${arr.map((x) => `<li>${esc(x)}</li>`).join('')}</${ol ? 'ol' : 'ul'}>` : '';
+  const KIND = { pre_session: 'Pre-session', warm_up: 'Warm up', cool_down: 'Cool down', post_session: 'Post-session' };
+  const BADGE = { pre_session: 'P', warm_up: 'W', cool_down: 'C', post_session: 'P' };
+  const FIXED = { pre_session: ['#6b7280', '#fff'], post_session: ['#6b7280', '#fff'], warm_up: ['#e8a20c', '#fff'], cool_down: ['#17a589', '#fff'] };
+  const ICON = {
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
+    players: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><circle cx="17" cy="9" r="2.6"/><path d="M16 14.2c2.4.2 4 1.8 4.5 4.8"/></svg>',
+    whistle: '<svg viewBox="0 0 24 24"><path d="M3 10h11l5-3v4a6 6 0 1 1-12 0"/><circle cx="10" cy="13" r="1.4"/></svg>',
+    sun: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>',
+  };
+  const tick = '<svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg>';
+  const playIc = '<svg viewBox="0 0 10 10"><path d="M1 0l9 5-9 5z"/></svg>';
+  const stripNum = (x) => x.replace(/^\d+[.)]\s*/, '');
+  // How to play: numbered steps in circles, as the PDF; "PHASE 2: ..." lines become small headings.
+  const steps = (arr) => {
+    let n = 0;
+    return `<ul class="steps">${arr.map((x) => /^phase\s*\d+\s*[:.-]/i.test(x) ? `<li class="ph">${esc(x)}</li>` : `<li><i>${++n}</i><span>${esc(stripNum(x))}</span></li>`).join('')}</ul>`;
+  };
 
   function render(r, tk) {
     document.title = r.title;
     const ev = r.event;
-    const chips = [];
-    if (ev && ev.date_time) chips.push(fmtDate(ev.date_time));
-    if (ev && ev.location) chips.push(ev.location);
-    if (r.total_mins) chips.push(`${r.total_mins} min${r.players ? ' · ' + r.players + ' players' : ''}`);
-    const drills = r.blocks.filter((b) => b.kind === 'drill');
-    const sub = [ev && ev.team_name, r.shared_by && 'Coach ' + r.shared_by.split(' ')[0]].filter(Boolean).join(' · ');
-    // Time bar: warm-up/cool-down in a soft gold, games alternate white and tint.
-    const total = r.blocks.reduce((t, b) => t + (b.mins || 0), 0);
-    let gi = 0;
-    const bar = total ? r.blocks.filter((b) => b.mins).map((b) => `<i style="flex:${b.mins};background:${b.kind === 'drill' ? (gi++ % 2 ? 'rgba(255,255,255,.55)' : '#fff') : '#ffd166'}"></i>`).join('') : '';
-    const sideMins = r.blocks.filter((b) => b.kind !== 'drill').reduce((t, b) => t + (b.mins || 0), 0);
-    const drillMins = drills.reduce((t, b) => t + (b.mins || 0), 0);
-    const legend = [drills.length ? `${drills.length} game${drills.length > 1 ? 's' : ''}${drillMins ? ' ' + drillMins + ' min' : ''}` : '', sideMins ? `warm-up & cool-down ${sideMins} min` : ''].filter(Boolean).join(' · ');
+    const blocks = r.blocks;
+    const stations = !!r.stations;
+    let di = 0;
+    blocks.forEach((b) => {
+      if (b.kind === 'drill') {
+        const odd = di++ % 2;
+        b.col = odd ? [theme.s, theme.ons] : [theme.p, theme.onp];
+        b.label = `${stations ? 'Station' : 'Drill'} ${b.n}`;
+        b.badge = String(b.n);
+      } else {
+        b.col = FIXED[b.kind] || ['#6b7280', '#fff'];
+        b.label = KIND[b.kind] || '';
+        b.badge = BADGE[b.kind] || '';
+      }
+    });
+    let acc = 0;
+    blocks.forEach((b) => { b.start = acc; acc += b.mins || 0; });
+    const total = r.total_mins || acc;
+    const team = (ev && ev.team_name) || '';
+
+    // Stat tiles
+    const tiles = [];
+    if (total) tiles.push(['clock', total, 'Minutes']);
+    if (r.players) tiles.push(['players', r.players, 'Players']);
+    if (r.coaches) tiles.push(['whistle', r.coaches, 'Coaches']);
+    let wx = '';
+    if (r.weather) {
+      const m = /^(.*?)[,·-]\s*(.*)$/.exec(r.weather);
+      wx = `<div class="tile wx"><div class="ic">${ICON.sun}</div><div><b>${esc(m ? m[1] : r.weather)}</b>${m ? `<span>${esc(m[2])}</span>` : ''}</div></div>`;
+    }
+    const tileHtml = tiles.length || wx ? `<div class="tiles">${tiles.map(([ic, v, l]) => `<div class="tile"><div class="ic">${ICON[ic]}</div><div><b>${esc(v)}</b><span>${l}</span></div></div>`).join('')}${wx}</div>` : '';
+
+    // Session at a glance
+    const timed = blocks.filter((b) => b.mins);
+    const glance = acc ? `<div class="sec">Session at a glance</div>
+      <div class="glance">${timed.map((b) => `<i style="flex:${b.mins};background:${b.col[0]};color:${b.col[1]}">${esc(b.kind === 'drill' ? b.label : ({ pre_session: 'Pre', post_session: 'Post' }[b.kind] || KIND[b.kind] || ''))}</i>`).join('')}</div>
+      <div class="ticks">${[0, ...timed.map((b) => b.start + b.mins)].map((m) => `<span style="left:${(m / acc) * 100}%">${m}'</span>`).join('')}</div>` : '';
+
+    // Run sheet
+    const run = `<div class="sec">Run sheet</div><div class="run">${blocks.map((b, i) => `<a class="rr" href="#c${i}">
+      <div class="at">${b.start}'</div><div class="dot" style="background:${b.col[0]}"></div>
+      <div class="nm"><b>${esc(b.name || b.label)}</b>${b.points && b.points[0] ? `<small>${esc(b.points[0])}</small>` : ''}</div>
+      <div class="mn">${b.mins ? b.mins + ' min' : ''}</div></a>`).join('')}</div>`;
+
+    // One card per block, like the PDF drill pages
+    const card = (b, i) => {
+      const pic = b.image ? `<div class="pic"><img src="${esc(b.image)}" alt="" loading="lazy">${b.animation ? `<button class="play" data-a="${i}">${playIc}Watch animation</button>` : ''}</div>`
+        : b.animation ? `<div class="cb" style="padding-bottom:0"><button class="play" style="position:static" data-a="${i}">${playIc}Watch animation</button></div>` : '';
+      const harder = b.variations && b.variations.length
+        ? `<div class="harder"><b>↑ Make it harder</b><ul class="dots">${b.variations.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
+      return `<div class="card" id="c${i}">
+        <div class="ch" style="background:${b.col[0]};color:${b.col[1]}">
+          <div class="badge" style="color:${b.col[0]}">${esc(b.badge)}</div>
+          <div class="ttl"><div class="lab">${esc(b.label)}</div><h3>${esc(b.name || b.label)}</h3></div>
+          ${b.mins ? `<span class="pill">${b.mins} min</span>` : ''}
+        </div>
+        ${pic}
+        <div class="cb">
+          ${b.video ? `<a class="vid" href="${esc(b.video)}" target="_blank" rel="noopener">${playIc.replace('<svg', '<svg width="12" height="12" fill="currentColor"')} Watch the video</a>` : ''}
+          ${b.setup && b.setup.length ? `<div class="h4">Set-up</div><ul class="dots">${b.setup.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+          ${b.how && b.how.length ? `<div class="h4">How to play</div>${steps(b.how)}` : ''}
+          ${b.points && b.points.length ? `<div class="h4">Coaching points</div><ul class="checks">${b.points.map((x) => `<li><i>${tick}</i><span>${esc(x)}</span></li>`).join('')}</ul>` : ''}
+          ${harder}
+        </div></div>`;
+    };
+
     const who = r.audience === 'anyone'
       ? `🔗 Shared by ${esc(r.shared_by || 'the coach')}${r.expires_at ? ' · link works until ' + esc(fmtEnd(r.expires_at)) : ''}`
-      : r.audience === 'team' ? `🔒 ${esc((ev && ev.team_name) || 'Team')} only · shared by ${esc(r.shared_by || 'the coach')}`
+      : r.audience === 'team' ? `🔒 ${esc(team || 'Team')} only · shared by ${esc(r.shared_by || 'the coach')}`
       : `🔒 ${esc(clubName())} coaches only · shared by ${esc(r.shared_by || 'the coach')}`;
     const brand = club && club.club_id ? `&club=${club.club_id}&name=${encodeURIComponent(club.club_name || '')}` + (club.colours || []).map((c, i) => `&${['c', 'c2', 'c3'][i]}=${encodeURIComponent(c.replace('#', ''))}`).join('') : '';
 
-    const block = (b, i) => {
-      const label = b.kind === 'drill' ? `Game ${b.n}` : KIND[b.kind] || '';
-      const pic = b.image ? `<div class="pic"><img src="${esc(b.image)}" alt="" loading="lazy">${b.animation ? `<button class="play" data-a="${i}"><svg viewBox="0 0 10 10"><path d="M1 0l9 5-9 5z"/></svg>Watch animation</button>` : ''}</div>`
-        : b.animation ? `<div style="padding:12px 14px 0"><button class="play" style="position:static" data-a="${i}"><svg viewBox="0 0 10 10"><path d="M1 0l9 5-9 5z"/></svg>Watch animation</button></div>` : '';
-      return `<div class="blk${r.blocks.length <= 3 ? ' open' : ''}" id="b${i}">
-        <div class="row" data-t="${i}"><div class="t">${b.mins || '–'}<small>MIN</small></div><div class="nm"><div class="kind">${esc(label)}</div><b>${esc(b.name || label)}</b></div><div class="chev">›</div></div>
-        ${pic}${b.video ? `<a class="vid" href="${esc(b.video)}" target="_blank" rel="noopener">▶ Watch the video</a>` : ''}
-        <div class="det">${list('Set-up', b.setup)}${list('How to play', b.how)}${list('Coaching points', b.points)}${list('Variations', b.variations)}</div></div>`;
-    };
-
-    app.innerHTML = `<div class="hero">
-        <div class="top">${crestImg(club)}<div><div class="club">${esc(clubName())}</div>${sub ? `<div class="sub">${esc(sub)}</div>` : ''}</div></div>
-        <h1>${esc(r.title)}</h1>
-        ${r.objective ? `<div class="obj">${esc(r.objective)}</div>` : ''}
-        ${chips.length ? `<div class="meta">${chips.map((c) => `<span class="chip">${esc(c)}</span>`).join('')}</div>` : ''}
-        ${bar ? `<div class="bar">${bar}</div><div class="legend">${esc(legend)}</div>` : ''}
+    app.innerHTML = `<div class="hd">
+        <div class="hdrow">${club && club.crest ? crestImg(club) : ''}<div>
+          <div class="eyebrow">Session plan</div>
+          <h1>${esc(team || r.title)}</h1>
+          <div class="cn">${esc(clubName())}</div>
+          ${ev && ev.date_time ? `<div class="when">${esc(fmtDate(ev.date_time))}${ev.location ? ' · ' + esc(ev.location) : ''}</div>` : ''}
+        </div></div>
       </div>
       <div class="note">${who}</div>
       <div class="wrap">
-        ${r.session_image ? `<div class="blk"><div class="pic" style="border:0"><img src="${esc(r.session_image)}" alt=""></div></div>` : ''}
-        ${r.station_setup && r.station_setup.length ? `<div class="blk open"><div class="det" style="display:block">${list('Stations', r.station_setup)}</div></div>` : ''}
-        ${r.blocks.map(block).join('')}
-        <div class="foot"><img src="${csLogo}" alt="">Made with CoachSmart</div>
-      </div>`;
+        ${tileHtml}
+        <div class="focus"><div class="eyebrow">Today's focus</div><h2>${esc(r.title)}</h2>${r.objective ? `<p>${esc(r.objective)}</p>` : ''}</div>
+        ${r.session_image ? `<div class="card"><div class="pic"><img src="${esc(r.session_image)}" alt=""></div></div>` : ''}
+        ${r.station_setup && r.station_setup.length ? `<div class="focus"><div class="eyebrow">Stations</div><ul class="dots" style="margin-top:6px">${r.station_setup.map((x) => `<li>${esc(x)}</li>`).join('')}</ul></div>` : ''}
+        ${glance}
+        ${run}
+        ${blocks.map(card).join('')}
+      </div>
+      <div class="foot"><span><b>${esc(clubName())}</b>${team ? ' · ' + esc(team) : ''}</span><em>COACH<span>SMART</span></em></div>`;
 
     // Inside the app the page closes itself through the FlutterBridge.
     if (window.FlutterBridge) {
       const x = document.createElement('button'); x.className = 'xclose'; x.setAttribute('aria-label', 'Close'); x.innerHTML = '&times;';
       x.onclick = () => window.FlutterBridge.postMessage('close');
-      app.querySelector('.hero').appendChild(x);
-      app.querySelector('.top').style.paddingRight = '46px';
+      app.querySelector('.hd').appendChild(x);
+      app.querySelector('.hdrow').style.paddingRight = '44px';
     }
-    app.querySelectorAll('.row').forEach((el) => { el.onclick = () => $('b' + el.dataset.t).classList.toggle('open'); });
+    app.querySelectorAll('.rr').forEach((el) => {
+      el.onclick = (e) => { e.preventDefault(); const t = $(el.getAttribute('href').slice(1)); if (t) t.scrollIntoView({ behavior: 'smooth' }); };
+    });
     app.querySelectorAll('.play').forEach((el) => {
       el.onclick = (e) => {
         e.stopPropagation();
-        const b = r.blocks[+el.dataset.a];
+        const b = blocks[+el.dataset.a];
         let u = b.animation + brand;
         if (tk) u += '&tk=' + encodeURIComponent(tk);
         $('ovf').src = u; $('ov').classList.add('on');

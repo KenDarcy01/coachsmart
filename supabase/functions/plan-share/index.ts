@@ -241,6 +241,9 @@ serve(async (req) => {
       const p = await currentPlan(db, s);
       if (!p) return json({ state: "off", club });
       const pj: any = p.plan_json ?? {};
+      // Uploaded plans carry the team's club in brand_club_id: brand with it, as the PDF does.
+      const brandId = Number(pj.brand_club_id) || 0;
+      const brand = brandId && brandId !== Number(s.club_id) ? await clubInfo(db, brandId) : club;
       const ev = await eventInfo(db, p.event_id ?? s.event_id);
       const { data: by } = await db.from("users").select("first_name, last_name").eq("user_id", s.created_by).maybeSingle();
       const blocks: any[] = [];
@@ -256,13 +259,16 @@ serve(async (req) => {
       }
       return json({
         state: "ok", audience: s.audience, expires_at: s.expires_at, mine,
-        club,
+        club: brand,
         shared_by: [by?.first_name, by?.last_name].filter(Boolean).join(" ").trim(),
         title: String(pj.session_title || p.session_title || "Session plan").trim(),
         objective: String(pj.session_objective ?? "").trim(),
         station_setup: asList(pj.station_setup),
         total_mins: total,
         players: Number(pj.player_count) || null,
+        coaches: Number(pj.coach_count) || null,
+        weather: String(pj.weather?.summary ?? "").trim(),
+        stations: String(pj.station_setup ?? "").trim() !== "",
         event: ev ? { title: ev.title, date_time: ev.date_time, location: ev.location, team_name: ev.team_name } : null,
         session_image: await resign(db, pj.session_image),
         blocks,
