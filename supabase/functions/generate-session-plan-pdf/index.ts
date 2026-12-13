@@ -42,7 +42,7 @@ serve(async (req) => {
     }
 
     const body = await req.json();
-    const { plan_id, plan_json: bodyPlanJson, user_id, format = "a4" } = body;
+    const { plan_id, plan_json: bodyPlanJson, user_id, format = "a4", brand_as } = body;
     if (!plan_id && !bodyPlanJson) {
       return new Response(JSON.stringify({ error: "Missing plan_id or plan_json" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -137,7 +137,22 @@ serve(async (req) => {
     // Uploaded plans (plan-import, 2026-12-13) carry the team's club in brand_club_id:
     // they always use that club's colours, whatever the coach's default club is.
     let brandClubRaw: Record<string, any> | null = null;
-    const brandClubId = Number((planJsonResolved as any)?.brand_club_id) || 0;
+    let brandClubId = Number((planJsonResolved as any)?.brand_club_id) || 0;
+    // "Brand as" (Ken 2026-12-13): a coach with several clubs in a sport picks the club;
+    // only a club where this user is a coach/admin (role level 30+) is accepted.
+    const brandAs = Number(brand_as) || 0;
+    if (brandAs && resolvedUserId) {
+      const { data: um } = await supabase.from("user_member_link").select("member_id").eq("user_id", resolvedUserId).eq("status", "active");
+      const mids = (um ?? []).map((r: any) => r.member_id);
+      if (mids.length) {
+        const { data: links } = await supabase.from("member_team_link")
+          .select("teams!member_team_link_team_id_fkey(club_id), member_team_role_link(roles(role_level))")
+          .in("member_id", mids).eq("status", "active");
+        const ok = (links ?? []).some((l: any) => Number(l.teams?.club_id) === brandAs &&
+          (l.member_team_role_link ?? []).some((r: any) => Number(r.roles?.role_level) >= 30));
+        if (ok) brandClubId = brandAs;
+      }
+    }
     if (brandClubId) {
       const { data: bc } = await supabase
         .from("clubs")

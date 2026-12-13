@@ -363,6 +363,16 @@ serve(async (req) => {
       return json({ share: shareOut(s), club_name: (await clubInfo(db, clubId)).club_name });
     }
 
+    // "Brand as" choices for the PDF (plan may be unsaved): {action:"brands", plan_id?, event_id?}
+    if (action === "brands") {
+      const planId = Number(body.plan_id) || 0;
+      const { data: p } = planId ? await db.from("session_plans").select("plan_id, event_id, club_id, brand_club_id:plan_json->brand_club_id").eq("plan_id", planId).maybeSingle() : { data: null };
+      const ev = await eventInfo(db, Number(body.event_id) || p?.event_id || null);
+      const defClub = await planDefaultClub(db, uid, p ?? { brand_club_id: body.brand_club_id }, ev);
+      const clubs = await brandChoices(db, uid, defClub);
+      return json({ club_id: defClub, clubs: clubs.length > 1 ? clubs : [] });
+    }
+
     if (action === "list") {
       const planId = Number(body.plan_id);
       const { data } = await db.from("session_plan_shares").select("*")
