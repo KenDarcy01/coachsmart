@@ -47,6 +47,7 @@ serve(async (req) => {
       case "set": return json(await setValue(sb, ctx, body));
       case "away": return json(await setAway(sb, ctx, body));
       case "approve": return json(await approve(sb, ctx, body));
+      case "history": return json(await history(sb, ctx));
       default: throw new HttpError(400, "Unknown action");
     }
   } catch (e) {
@@ -59,16 +60,18 @@ serve(async (req) => {
 // ---------------------------------------------------------------- who and what
 async function context(sb: any, user: any, teamId: number) {
   if (!teamId) throw new HttpError(404, NOT_FOUND);
-  const [{ data: team }, { data: setup }, { data: who, error: whoErr }] = await Promise.all([
+  const [{ data: team }, { data: setup }, { data: who, error: whoErr }, { data: demo }] = await Promise.all([
     sb.from("teams").select("team_id, team_name, club_id, team_juvenile, team_female, diary").eq("team_id", teamId).maybeSingle(),
     sb.from("testing_teams").select("live, players_see").eq("team_id", teamId).maybeSingle(),
     sb.rpc("testing_whoami", { p_user: user.id, p_email: user.email, p_team: teamId }),
+    sb.from("testing_demo").select("team_id").eq("team_id", teamId).maybeSingle(),
   ]);
   if (whoErr) throw whoErr;
   const members: number[] = (who && who.members) || [];
   const isCoach = !!(who && who.coach);
   // Not a testing team, or not on it: the same answer as no such team.
-  if (!team || !team.diary || team.team_juvenile || !setup || !setup.live || (!members.length && !isCoach)) {
+  // A team holding demo data shows testing to its coaches only.
+  if (!team || !team.diary || team.team_juvenile || !setup || !setup.live || (!members.length && !isCoach) || (demo && !isCoach)) {
     throw new HttpError(404, NOT_FOUND);
   }
   const { data: rows, error } = await sb.from("testing_team_tests")
@@ -82,7 +85,7 @@ async function context(sb: any, user: any, teamId: number) {
     ic_avg: women ? r.test.ic_women_avg : r.test.ic_men_avg, ic_sd: women ? r.test.ic_women_sd : r.test.ic_men_sd,
     ic_source: r.test.ic_source,
   }));
-  return { user, email: String(user.email).toLowerCase(), team, setup, members, isCoach, tests };
+  return { user, email: String(user.email).toLowerCase(), team, setup, members, isCoach, tests, demo: !!demo };
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
@@ -192,6 +195,35 @@ async function coach(sb: any, ctx: Ctx, dayId?: number) {
     roster: (roster || []).map((m: any) => ({ member_id: m.member_id, name: fullName(m) })),
     values: v, away: aw,
     scores: s.players, rank: s.rank, squad,
+  };
+}
+
+// ---------------------------------------------------------------- coach dashboard
+// Every test day with its scores, for the dashboard's Testing tab: squad trends,
+// attendance and each player over time. Draft (unapproved) days are included and flagged.
+async function history(sb: any, ctx: Ctx) {
+  needCoach(ctx);
+  const all = await days(sb, ctx);
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: roster, error } = await sb.rpc("testing_roster", { p_team: ctx.team.team_id });
+  if (error) throw error;
+  const { values, away } = await entries(sb, all.filter((d: any) => d.day <= today).map((d: any) => d.id));
+  const out = all.map((d: any) => {
+    const base = { id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), approved: !!d.approved_at, done: d.day <= today };
+    if (!base.done) return base;
+    const v = values[d.id] || {}, aw = away[d.id] || {};
+    const s = scoreDay(scoreTests(testsOn(ctx, d)), v, new Set(Object.keys(aw)));
+    const squad: Record<string, any> = {};
+    for (const [k, st] of Object.entries(s.squad)) if (st) squad[k] = { n: st.n, mean: st.mean, sd: st.sd };
+    const players: Record<string, any> = {};
+    for (const m of Object.keys(v)) if (!aw[m]) players[m] = { values: v[m], ...s.players[m], rank: s.rank[m] ?? null };
+    return { ...base, squad, players, away: aw, ranked: s.ranked };
+  });
+  return {
+    team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name, female: !!ctx.team.team_female },
+    demo: ctx.demo, players_see: ctx.setup.players_see, tests: ctx.tests,
+    roster: (roster || []).map((m: any) => ({ member_id: m.member_id, name: fullName(m) })),
+    days: out,
   };
 }
 
