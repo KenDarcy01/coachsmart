@@ -201,7 +201,7 @@
       const kind = S.kind === 'run' ? 'run' : 'home';
       const t = /^\d\d:\d\d$/.test(s.t) ? s.t : hhmm(at);
       const len = S.mins || 30;
-      items.push({ t, end: S.mins ? hhmm(mins(t) + S.mins) : null, kind, title: S.name, detail: [S.sub, s.note].filter(Boolean).join(' · '),
+      items.push({ t, end: S.mins ? hhmm(mins(t) + S.mins) : null, fixed: /^\d\d:\d\d$/.test(s.t), kind, title: S.name, detail: [S.sub, s.note].filter(Boolean).join(' · '),
         session: { name: S.name, sub: S.sub, mins: S.mins, blocks: S.blocks } });
       at = Math.max(at, mins(t) + len + (kind === 'run' ? 10 : 5));
       tags.push({ k: kind, t: S.name });
@@ -216,7 +216,7 @@
       items.push({ t: 'Any time', kind: 'rest', title: off ? 'Day off' : 'Rest day', detail: off || 'Recovery is training too. A walk or a cycle is fine.' });
       tags.push({ k: 'rest', t: off ? 'Day off' : 'Rest' });
     }
-    ((P.extras || {})[d] || []).forEach(x => items.push({ t: x.t, kind: 'event', title: x.title, detail: x.where }));
+    ((P.extras || {})[d] || []).forEach(x => items.push({ t: x.t, fixed: /^\d/.test(x.t), kind: 'event', title: x.title, detail: x.where }));
     const order = t => /^\d\d:\d\d$/.test(t) ? mins(t) : t === 'Any time' ? -1 : 9999;
     items.sort((a, b) => order(a.t) - order(b.t));
     team.slice().reverse().forEach(e => tags.unshift({ k: e.kind, t: e.title }));
@@ -239,7 +239,7 @@
         return;
       }
       const s = F.session(code, phase.key, d);
-      items.push({ t, end: hhmm(mins(t) + s.mins), kind: s.kind, title: s.name, detail: s.sub, session: s });
+      items.push({ t, end: hhmm(mins(t) + s.mins), kind: s.kind, title: s.name, detail: s.sub, session: s, fixed: code === 'PR' });
       tags.push({ k: s.kind, t: s.name });
       at = Math.max(at, mins(t) + s.mins + 5);
       CODES.forEach(c => { if (c.days.includes(code) && !codes.includes(c.code)) codes.push(c.code); });
@@ -253,7 +253,14 @@
   }
 
   // ---- the day's timeline ----
+  // Times show only where they matter: team sessions, matches, and anything
+  // with a set time (like parkrun). Home work can be done whenever suits.
   function planDay(d) {
+    const plan = planDayRaw(d);
+    plan.items.forEach(i => { if (!i.fixed && !['team', 'snc', 'match'].includes(i.kind)) { i.t = ''; i.end = null; } });
+    return plan;
+  }
+  function planDayRaw(d) {
     if (P) return planDayPublished(d);
     const phase = phaseOf(d), hol = holidayOf(d), team = loadTeamEvents(d);
     const code = homeFor(d, team);
