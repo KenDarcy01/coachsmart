@@ -78,7 +78,7 @@
     const team = A.team();
     const coachLink = T.coach ? `<a class="gbtn xt-coach" href="tests/?team=${team.team_id}&amp;day=${day.id}">Enter results (coaches)</a>` : '';
     return `<section class="card xt-card"><div class="xt-head"><small>Test day</small><h2>${esc(day.name)}</h2></div>
-      <ol class="xt-list">${T.tests.map(t => `<li><b>${esc(t.name)}</b>${t.how ? `<small>${esc(t.how)}</small>` : ''}</li>`).join('')}</ol>
+      <ol class="xt-list">${T.tests.filter(t => !day.tests || day.tests.includes(t.id)).map(t => `<li><b>${esc(t.name)}</b>${t.how ? `<small>${esc(t.how)}</small>` : ''}</li>`).join('')}</ol>
       <p class="xt-note">${day.approved ? 'Results are in. See <button type="button" class="linkish" data-xtab="tests">My tests</button>.'
         : 'Your coach enters results on the day. They show in My tests once a coach approves them.'}</p>${coachLink}</section>`;
   }
@@ -109,9 +109,10 @@
     if (!mine.some(r => r.day_id === dayId)) dayId = mine[mine.length - 1].day_id;
     const i = mine.findIndex(r => r.day_id === dayId), r = mine[i], me = resultFor(r, memberId), prev = mine[i - 1] ? resultFor(mine[i - 1], memberId) : null;
     const tsaChange = prev && me.tsa !== null && prev.tsa !== null && prev.count === me.count ? me.tsa - prev.tsa : null;
-    const scored = T.tests.filter(t => t.scored);
+    const dayTests = T.tests.filter(t => !r.tests || r.tests.includes(t.id));
+    const scored = dayTests.filter(t => t.scored);
 
-    const rows = T.tests.map(t => {
+    const rows = dayTests.map(t => {
       const v = me.values[t.id];
       if (typeof v !== 'number') return `<li class="xt-row"><div class="xt-top"><span class="xt-n">${esc(t.name)}</span><span class="xt-v muted">not done</span></div></li>`;
       const ch = change(v, prev && prev.values ? prev.values[t.id] : null, t);

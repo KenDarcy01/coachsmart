@@ -1,9 +1,11 @@
 -- Club diary fitness testing (Ken, 2026-12-14). Design doc:
 -- https://claude.ai/artifact/JzUj8hQQjJvxTFVXhLjdmc
 --
--- Players on a testing team are tested about monthly. A club Google Sheet (the
--- "testing sheet", tools/testing-sheet/Code.gs) sets the club's tests and, per
--- team, which tests it does and its test days. Coaches (Coach/Admin/SuperUser on
+-- Players on a testing team are tested about monthly. The club diary sheet
+-- (tools/club-diary-sheet/Code.gs) sets it up: tests are Exercises rows with
+-- Type "Test", a test session is a Sessions row with Kind "Test", the Teams tab
+-- has Testing (Live/Off) and Players see, and each team tab has a "4 · Test
+-- days" section (date + test session). The diary Publish sends it all. Coaches (Coach/Admin/SuperUser on
 -- the team in CoachSmart, or a diary admin for it) enter each player's best
 -- result on the day; players see results only once a coach approves the day.
 -- Scores: T = 50 + 10z against the squad tested that day (population SD; sign
@@ -53,6 +55,7 @@ CREATE TABLE IF NOT EXISTS public.testing_days (
   team_id bigint NOT NULL REFERENCES public.testing_teams (team_id) ON DELETE CASCADE,
   day date NOT NULL,
   name text NOT NULL,
+  tests text[],            -- names of the tests done that day (the test session); NULL = all the team's tests
   approved_at timestamptz,
   approved_by text,
   UNIQUE (team_id, day)
@@ -142,9 +145,9 @@ $$;
 REVOKE ALL ON FUNCTION public.diary_extras(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.diary_extras(bigint) TO authenticated;
 
--- Publish from the testing sheet. p_tests = the club's Tests tab (by name; a test
+-- Publish from the club diary sheet. p_tests = the club's tests (Exercises, Type Test (by name; a test
 -- that has results is never deleted). p_teams = [{team_id, live, players_see,
--- tests: [{name, scored}], days: [{day, name}]}]. Days dropped from the sheet are
+-- tests: [{name, scored}], days: [{day, name, tests: [names]}]}]. Days dropped from the sheet are
 -- deleted only if nothing was entered for them. All or nothing.
 CREATE OR REPLACE FUNCTION public.testing_publish(p_club bigint, p_tests jsonb, p_teams jsonb, p_by text)
 RETURNS jsonb
@@ -193,10 +196,12 @@ BEGIN
       FROM jsonb_array_elements(COALESCE(t -> 'tests', '[]'::jsonb)) WITH ORDINALITY s(v, ord)
       JOIN public.testing_tests x ON x.club_id = p_club AND x.name = s.v ->> 'name';
 
-    INSERT INTO public.testing_days (team_id, day, name)
-    SELECT v_team, (d ->> 'day')::date, d ->> 'name'
+    INSERT INTO public.testing_days (team_id, day, name, tests)
+    SELECT v_team, (d ->> 'day')::date, d ->> 'name',
+           CASE WHEN jsonb_typeof(d -> 'tests') = 'array'
+                THEN ARRAY(SELECT jsonb_array_elements_text(d -> 'tests')) END
       FROM jsonb_array_elements(COALESCE(t -> 'days', '[]'::jsonb)) d
-    ON CONFLICT (team_id, day) DO UPDATE SET name = EXCLUDED.name;
+    ON CONFLICT (team_id, day) DO UPDATE SET name = EXCLUDED.name, tests = EXCLUDED.tests;
 
     DELETE FROM public.testing_days x
      WHERE x.team_id = v_team

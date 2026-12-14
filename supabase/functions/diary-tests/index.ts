@@ -1,22 +1,21 @@
 // deno-lint-ignore-file no-explicit-any
 // Club diary fitness testing (clontarf-gaa/diary/). Design: https://claude.ai/artifact/JzUj8hQQjJvxTFVXhLjdmc
 //
-// Two kinds of caller:
-//   1. The testing sheet's Apps Script (tools/testing-sheet/Code.gs), with header
-//      x-diary-secret = DIARY_SHEET_SECRET:   { by, team?, dryRun?, tabs }  → publish
-//   2. The diary pages, with the signed-in user's JWT:
+// Tests, test sessions and test days are set on the club diary sheet and saved by
+// diary-sheet-publish (testing_publish). This function serves the diary pages,
+// with the signed-in user's JWT:
 //      { action: "me", team }                              a player's tests, days and approved results
 //      { action: "coach", team, day? }                     the coach's test day: squad, entries, scores
 //      { action: "set", team, day, member, test, value }   one result (blank value deletes it)
 //      { action: "away", team, day, member, status }       absent / injured / null
 //      { action: "approve", team, day, on }                publish the day's results to players, or take them back
 //
-// Only teams that are Live on the testing sheet answer; any other team gets the
+// Only teams with Testing Live on the sheet's Teams tab answer; any other team gets the
 // same "not found" as a team that doesn't exist. Juvenile teams never go Live.
 // Coaches = Coach, Admin or SuperUser on the team in CoachSmart, or a diary admin for it.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
-import { build, readValue, sameSecret, tidy } from "./parse.ts";
+import { readValue, tidy } from "./parse.ts";
 import { scoreDay, type ScoreTest, type Values } from "./score.ts";
 
 const corsHeaders = {
@@ -36,8 +35,6 @@ serve(async (req) => {
   if (req.method !== "POST") return json({ error: "POST only" }, 405);
   const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
   try {
-    if (req.headers.has("x-diary-secret")) return await publish(req, sb);
-
     const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: { user } } = await sb.auth.getUser(jwt).catch(() => ({ data: { user: null } } as any));
     if (!user || !user.email) throw new HttpError(401, "Please sign in");
@@ -89,13 +86,16 @@ async function context(sb: any, user: any, teamId: number) {
 }
 type Ctx = Awaited<ReturnType<typeof context>>;
 
-const scoreTests = (ctx: Ctx): ScoreTest[] => ctx.tests.map((t: any) => ({
+// The tests done on a day: its test session's, or all the team's.
+const testsOn = (ctx: Ctx, d: any) => (Array.isArray(d.tests) ? ctx.tests.filter((t: any) => d.tests.includes(t.name)) : ctx.tests);
+const idsOn = (ctx: Ctx, d: any) => testsOn(ctx, d).map((t: any) => t.id);
+const scoreTests = (tests: any[]): ScoreTest[] => tests.map((t: any) => ({
   id: t.id, better: t.better, scored: t.scored,
   ic_avg: t.ic_avg === null ? null : Number(t.ic_avg), ic_sd: t.ic_sd === null ? null : Number(t.ic_sd),
 }));
 
 async function days(sb: any, ctx: Ctx) {
-  const { data, error } = await sb.from("testing_days").select("id, day, name, approved_at, approved_by").eq("team_id", ctx.team.team_id).order("day");
+  const { data, error } = await sb.from("testing_days").select("id, day, name, tests, approved_at, approved_by").eq("team_id", ctx.team.team_id).order("day");
   if (error) throw error;
   return data || [];
 }
@@ -131,7 +131,7 @@ async function me(sb: any, ctx: Ctx) {
 
   const results = approved.map((d: any) => {
     const v = values[d.id] || {}, aw = new Set(Object.keys(away[d.id] || {}));
-    const s = scoreDay(scoreTests(ctx), v, aw);
+    const s = scoreDay(scoreTests(testsOn(ctx, d)), v, aw);
     const squad: Record<string, any> = {};
     for (const [k, st] of Object.entries(s.squad)) if (st) squad[k] = { n: st.n, mean: st.mean, sd: st.sd };
     const mine: Record<string, any> = {};
@@ -146,14 +146,14 @@ async function me(sb: any, ctx: Ctx) {
     const board = ctx.setup.players_see === "leaderboard"
       ? Object.entries(s.rank).sort((a, b) => a[1] - b[1]).map(([m, r]) => ({ rank: r, name: names[m] || "Player", avg: s.players[m].avg, tsa: s.players[m].tsa, me: players.includes(Number(m)) }))
       : null;
-    return { day_id: d.id, day: d.day, name: d.name, squad, ranked: ctx.setup.players_see !== "own" ? s.ranked : null, mine, board };
+    return { day_id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), squad, ranked: ctx.setup.players_see !== "own" ? s.ranked : null, mine, board };
   });
 
   return {
     team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name },
     coach: ctx.isCoach, players_see: ctx.setup.players_see,
     tests: ctx.tests,
-    days: all.map((d: any) => ({ id: d.id, day: d.day, name: d.name, approved: !!d.approved_at })),
+    days: all.map((d: any) => ({ id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), approved: !!d.approved_at })),
     members: myMembers,
     results,
   };
@@ -178,13 +178,14 @@ async function coach(sb: any, ctx: Ctx, dayId?: number) {
   if (error) throw error;
   const { values, away } = await entries(sb, [day.id, ...(prev ? [prev.id] : [])]);
   const v = values[day.id] || {}, aw = away[day.id] || {};
-  const s = scoreDay(scoreTests(ctx), v, new Set(Object.keys(aw)));
+  const tests = testsOn(ctx, day);
+  const s = scoreDay(scoreTests(tests), v, new Set(Object.keys(aw)));
   const squad: Record<string, any> = {};
   for (const [k, st] of Object.entries(s.squad)) if (st) squad[k] = { n: st.n, mean: st.mean, sd: st.sd };
   return {
     team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name, female: !!ctx.team.team_female },
     me: ctx.email,
-    tests: ctx.tests,
+    tests,
     days: all.map((d: any) => ({ id: d.id, day: d.day, name: d.name, approved_at: d.approved_at, approved_by: d.approved_by })),
     day: { id: day.id, day: day.day, name: day.name, approved_at: day.approved_at, approved_by: day.approved_by },
     prev: prev ? { id: prev.id, day: prev.day, name: prev.name, values: values[prev.id] || {} } : null,
@@ -195,7 +196,7 @@ async function coach(sb: any, ctx: Ctx, dayId?: number) {
 }
 
 async function dayOf(sb: any, ctx: Ctx, id: unknown) {
-  const { data } = await sb.from("testing_days").select("id, day, approved_at").eq("id", Number(id)).eq("team_id", ctx.team.team_id).maybeSingle();
+  const { data } = await sb.from("testing_days").select("id, day, tests, approved_at").eq("id", Number(id)).eq("team_id", ctx.team.team_id).maybeSingle();
   if (!data) throw new HttpError(404, "That test day isn't on this team");
   return data;
 }
@@ -208,8 +209,8 @@ async function setValue(sb: any, ctx: Ctx, body: any) {
   needCoach(ctx);
   const day = await dayOf(sb, ctx, body.day);
   await onRoster(sb, ctx, body.member);
-  const test = ctx.tests.find((t: any) => t.id === Number(body.test));
-  if (!test) throw new HttpError(404, "That test isn't on this team");
+  const test = testsOn(ctx, day).find((t: any) => t.id === Number(body.test));
+  if (!test) throw new HttpError(404, "That test isn't on this test day");
   const raw = tidy(body.value);
   const key = { day_id: day.id, member_id: Number(body.member), test_id: test.id };
   if (!raw) {
@@ -249,39 +250,4 @@ async function approve(sb: any, ctx: Ctx, body: any) {
   const { error } = await sb.from("testing_days").update(patch).eq("id", day.id);
   if (error) throw error;
   return { ok: true, ...patch };
-}
-
-// ---------------------------------------------------------------- the testing sheet
-async function publish(req: Request, sb: any) {
-  if (!sameSecret(req.headers.get("x-diary-secret") ?? "", Deno.env.get("DIARY_SHEET_SECRET") ?? "")) {
-    return json({ ok: false, errors: ["This sheet is not allowed to publish. Check the DIARY_SECRET script property."] }, 403);
-  }
-  let body: { by?: string; team?: string; dryRun?: boolean; tabs?: Record<string, unknown[][]> };
-  try { body = await req.json(); } catch { return json({ ok: false, errors: ["Not JSON"] }, 400); }
-  const { errors, warnings, tests, teams } = build(body.tabs ?? {}, tidy(body.team) || undefined);
-  if (errors.length) return json({ ok: false, errors, warnings }, 422);
-
-  const { data: diaryTeams, error: tErr } = await sb.from("teams").select("team_id, team_name, team_unique_code, club_id, team_juvenile").eq("diary", true);
-  if (tErr) return json({ ok: false, errors: ["Could not read teams: " + tErr.message] }, 500);
-  const out: any[] = [], clubs = new Set<number>();
-  for (const t of teams) {
-    const hits = (diaryTeams || []).filter((x: any) => tidy(x.team_unique_code).toUpperCase() === t.code);
-    if (hits.length !== 1) { errors.push(`${t.tab}: team code ${t.code} isn't a CoachSmart team with the diary switched on`); continue; }
-    if (hits[0].team_juvenile && t.live) { errors.push(`${t.tab}: ${hits[0].team_name} is a juvenile team. Testing isn't available for juvenile teams yet, so set Status to Off.`); continue; }
-    clubs.add(hits[0].club_id);
-    out.push({ team_id: hits[0].team_id, live: t.live, players_see: t.players_see, tests: t.tests, days: t.days });
-  }
-  if (clubs.size > 1) errors.push("These teams are in different clubs. One sheet is for one club.");
-  if (!out.length && !errors.length) errors.push("No team tabs to publish");
-  if (errors.length) return json({ ok: false, errors, warnings }, 422);
-
-  const summary = `${tests.length} test(s); ` + teams.map((t) => `${t.tab}: ${t.live ? "Live" : "Off"}, ${t.tests.length} test(s), ${t.days.length} test day(s)`).join("; ");
-  if (body.dryRun) return json({ ok: true, dryRun: true, summary, warnings });
-  const { data, error } = await sb.rpc("testing_publish", { p_club: [...clubs][0], p_tests: tests, p_teams: out, p_by: tidy(body.by) || null });
-  if (error) {
-    console.error("testing_publish failed", error);
-    return json({ ok: false, errors: ["Saving failed: " + error.message] }, 500);
-  }
-  if (data && data.days_kept_with_results) warnings.push(`${data.days_kept_with_results} test day(s) no longer on the sheet were kept because results were entered for them.`);
-  return json({ ok: true, summary, warnings });
 }

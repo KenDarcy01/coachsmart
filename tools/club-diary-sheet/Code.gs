@@ -13,6 +13,12 @@
  * Tabs: Read me, Teams, Exercises, Sessions, then one tab per team named as in the
  * Teams tab's Team column. Only teams with Status Live on the Teams tab publish,
  * and the team (by its unique CoachSmart team code) must have the diary switched on (Ken does that).
+ *
+ * Fitness testing (only for teams whose Testing column is Live): tests are rows on
+ * the Exercises tab with Type "Test"; a test session is a Sessions row with Kind
+ * "Test" listing its tests; each team tab's "4 · Test days" gives the dates. The
+ * same Publish sends it. Diary > Set up testing adds these columns and sections to
+ * an existing sheet (it changes nothing that is already there).
  */
 var URL_ = 'https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/diary-sheet-publish';
 // Public anon key (the same one the diary page uses). It only gets the call past
@@ -29,6 +35,7 @@ function onOpen() {
     .addSeparator()
     .addItem('Add a team', 'addTeam')
     .addItem('Repair dropdowns', 'repairDropdowns')
+    .addItem('Set up testing', 'setUpTesting')
     .addToUi();
 }
 
@@ -96,6 +103,7 @@ function addTeam() {
   var teams = ss.getSheetByName('Teams');
   var row = Math.max(teams.getLastRow() + 1, 6);
   teams.getRange(row, 1, 1, 8).setValues([[name, c.getResponseText().trim().toUpperCase(), '', '', '', '', 'Draft', '']]);
+  if (headCol_(teams, 'Testing') > 0) teams.getRange(row, headCol_(teams, 'Testing')).setValue('Off');
   teams.getRange(row, 6).setFormula('=IF(D' + row + '="","",TEXT(D' + row + '+E' + row + '*7-1,"yyyy-mm-dd"))');
   ss.setActiveSheet(teams);
   teams.setActiveRange(teams.getRange(row, 3));
@@ -116,10 +124,7 @@ function teamTab_(ss, name) {
     ['Date', 'Time', 'Session', 'Note'], ['yyyy-mm-dd', 'Optional', 'Pick, or Off', 'Shown with it']);
   section_(sh, 43, '3 · Notes and events', 'Note = a message in the "From your coach" box on those days. Event = something to know about on a date (no tick box). Only Live rows are published.',
     ['Type', 'From', 'To', 'Message or event', 'Time', 'Where', 'Status'], ['Note or Event', 'yyyy-mm-dd', 'Blank = one day', '', 'Events only', 'Events only', 'Draft or Live']);
-  sh.getRange(21, 1, 20, 1).setNumberFormat('yyyy-mm-dd');
-  sh.getRange(47, 2, 44, 2).setNumberFormat('yyyy-mm-dd');
-  list_(sh.getRange(47, 1, 44, 1), ['Note', 'Event']);
-  list_(sh.getRange(47, 7, 44, 1), ['Draft', 'Live']);
+  if (headCol_(ss.getSheetByName('Exercises'), 'Unit') > 0) testDays_(sh);
   sessionLists_(sh);
   return sh;
 }
@@ -131,35 +136,234 @@ function section_(sh, row, title, note, heads, hints) {
   sh.getRange(row + 3, 1, 1, hints.length).setValues([hints]).setFontSize(9).setFontStyle('italic').setFontColor(GREY_).setBackground(PAPER_);
 }
 
-function list_(range, values) {
-  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(values, true).setAllowInvalid(true).build());
+// Dropdowns refuse anything not on the list (Ken: no room for typing mistakes).
+// suggest = true only where other values are fine too (Exercises Type).
+function list_(range, values, suggest) {
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInList(values, true)
+    .setAllowInvalid(!!suggest).setHelpText(suggest ? '' : 'Pick from the list').build());
+}
+function dateOnly_(range) {
+  range.setNumberFormat('yyyy-mm-dd');
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireDate().setAllowInvalid(false).setHelpText('A date, e.g. 2027-01-09').build());
+}
+function numberOnly_(range, min, max, help) {
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireNumberBetween(min, max).setAllowInvalid(false).setHelpText(help).build());
+}
+function timeOnly_(range) {
+  var x = range.getCell(1, 1).getA1Notation();
+  range.setNumberFormat('HH:mm');
+  range.setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireFormulaSatisfied('=OR(' + x + '="",AND(ISNUMBER(' + x + '),' + x + '>=0,' + x + '<1),REGEXMATCH(TO_TEXT(' + x + '),"^([01]?[0-9]|2[0-3]):[0-5][0-9]$"))')
+    .setAllowInvalid(false).setHelpText('A time like 19:30, or blank').build());
+}
+// Column number of a heading in the top 10 rows (0 if none).
+function headCol_(sh, name) {
+  if (!sh) return 0;
+  var vals = sh.getRange(1, 1, Math.min(10, sh.getMaxRows()), sh.getMaxColumns()).getDisplayValues();
+  for (var i = 0; i < vals.length; i++) {
+    var j = vals[i].map(function (v) { return String(v).trim().toLowerCase(); }).indexOf(name.toLowerCase());
+    if (j >= 0) return j + 1;
+  }
+  return 0;
+}
+function headRow_(sh, name) {
+  var vals = sh.getRange(1, 1, Math.min(10, sh.getMaxRows()), sh.getMaxColumns()).getDisplayValues();
+  for (var i = 0; i < vals.length; i++) if (vals[i].some(function (v) { return String(v).trim().toLowerCase() === name.toLowerCase(); })) return i + 1;
+  return 0;
 }
 function fromRange_(range, source) {
-  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(source, true).setAllowInvalid(true).build());
+  range.setDataValidation(SpreadsheetApp.newDataValidation().requireValueInRange(source, true).setAllowInvalid(false).setHelpText('Pick from the list').build());
 }
 
-// Session dropdowns on a team tab: the pattern and the changes.
-function sessionLists_(sh) {
-  var src = SpreadsheetApp.getActive().getSheetByName('Sessions').getRange('A6:A300');
-  fromRange_(sh.getRange(8, 3, 7, 1), src);
-  fromRange_(sh.getRange(21, 3, 20, 1), src);
+// Session names from the Sessions tab: training sessions and test sessions.
+function sessionNames_() {
+  var se = SpreadsheetApp.getActive().getSheetByName('Sessions'), out = { training: [], test: [] };
+  if (!se) return out;
+  var h = headRow_(se, 'Session') || 4, cS = headCol_(se, 'Session') || 1, cK = headCol_(se, 'Kind') || 2;
+  var n = Math.max(se.getLastRow() - h - 1, 0);
+  if (!n) return out;
+  var names = se.getRange(h + 2, cS, n, 1).getDisplayValues(), kinds = se.getRange(h + 2, cK, n, 1).getDisplayValues();
+  names.forEach(function (r, i) {
+    var name = String(r[0]).trim();
+    if (!name) return;
+    (String(kinds[i][0]).trim().toLowerCase() === 'test' ? out.test : out.training).push(name);
+  });
+  return out;
+}
+var NONE_ = '(none yet)';
+
+// Dropdowns and checks on a team tab: every section.
+function sessionLists_(sh, names) {
+  names = names || sessionNames_();
+  var training = names.training.length ? names.training : [NONE_];
+  list_(sh.getRange(8, 1, 7, 1), ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday']);
+  timeOnly_(sh.getRange(8, 2, 7, 1));
+  list_(sh.getRange(8, 3, 7, 1), training);
+  dateOnly_(sh.getRange(21, 1, 20, 1));
+  timeOnly_(sh.getRange(21, 2, 20, 1));
+  list_(sh.getRange(21, 3, 20, 1), ['Off'].concat(names.training));
+  list_(sh.getRange(47, 1, 44, 1), ['Note', 'Event']);
+  dateOnly_(sh.getRange(47, 2, 44, 2));
+  timeOnly_(sh.getRange(47, 5, 44, 1));
+  list_(sh.getRange(47, 7, 44, 1), ['Draft', 'Live']);
+  var td = testDaysRow_(sh);
+  if (td) {
+    dateOnly_(sh.getRange(td + 4, 1, 20, 1));
+    list_(sh.getRange(td + 4, 2, 20, 1), names.test.length ? names.test : [NONE_]);
+  }
+}
+
+// Every dropdown and check in the sheet. Lists that come from the Sessions tab
+// are refreshed whenever the Sessions tab is edited (onEdit below).
+function checks_() {
+  var ss = SpreadsheetApp.getActive();
+  var ex = ss.getSheetByName('Exercises'), se = ss.getSheetByName('Sessions'), teams = ss.getSheetByName('Teams');
+  if (ex) {
+    var eh = headRow_(ex, 'Exercise') || 4, rows = 300 - eh - 1, col;
+    var types = ex.getRange(eh + 2, headCol_(ex, 'Type') || 2, rows, 1).getDisplayValues()
+      .map(function (r) { return String(r[0]).trim(); }).filter(function (v, i, a) { return v && v.toLowerCase() !== 'test' && a.indexOf(v) === i; });
+    list_(ex.getRange(eh + 2, headCol_(ex, 'Type') || 2, rows, 1), types.concat(['Test']), true);
+    if ((col = headCol_(ex, 'Unit'))) list_(ex.getRange(eh + 2, col, rows, 1), ['kg', 'cm', 's', 'reps', 'points', 'm:ss']);
+    if ((col = headCol_(ex, 'Better is'))) list_(ex.getRange(eh + 2, col, rows, 1), ['Higher', 'Lower', 'Not scored']);
+    if ((col = headCol_(ex, 'Decimals'))) numberOnly_(ex.getRange(eh + 2, col, rows, 1), 0, 3, 'A whole number from 0 to 3');
+    ['IC men avg', 'IC men SD', 'IC women avg', 'IC women SD'].forEach(function (h) {
+      if ((col = headCol_(ex, h))) numberOnly_(ex.getRange(eh + 2, col, rows, 1), 0, 100000, 'A number (seconds for m:ss tests), or blank');
+    });
+  }
+  if (se) {
+    var sh = headRow_(se, 'Session') || 4, srows = 300 - sh - 1, c;
+    if ((c = headCol_(se, 'Kind'))) list_(se.getRange(sh + 2, c, srows, 1), ['Gym', 'Speed', 'Run', 'Test']);
+    if ((c = headCol_(se, 'Minutes'))) numberOnly_(se.getRange(sh + 2, c, srows, 1), 0, 600, 'Minutes, as a number');
+    if ((c = headCol_(se, 'Exercise')) && ex) {
+      var eh2 = headRow_(ex, 'Exercise') || 4;
+      fromRange_(se.getRange(sh + 2, c, srows, 1), ex.getRange(eh2 + 2, headCol_(ex, 'Exercise') || 1, 300 - eh2 - 1, 1));
+    }
+  }
+  if (teams) {
+    var th = headRow_(teams, 'Team') || 4, trows = 100 - th - 1, t;
+    if ((t = headCol_(teams, 'Start (Monday)') || headCol_(teams, 'Start'))) dateOnly_(teams.getRange(th + 2, t, trows, 1));
+    if ((t = headCol_(teams, 'Weeks'))) numberOnly_(teams.getRange(th + 2, t, trows, 1), 1, 52, 'Weeks, 1 to 52');
+    if ((t = headCol_(teams, 'Status'))) list_(teams.getRange(th + 2, t, trows, 1), ['Draft', 'Live']);
+    if ((t = headCol_(teams, 'Testing'))) list_(teams.getRange(th + 2, t, trows, 1), ['Live', 'Off']);
+    if ((t = headCol_(teams, 'Players see'))) list_(teams.getRange(th + 2, t, trows, 1), ['Own results', 'Rank', 'Leaderboard']);
+    var names = sessionNames_();
+    teams.getRange(th + 2, 1, trows, 1).getValues().forEach(function (r) {
+      var tab = r[0] && ss.getSheetByName(String(r[0]));
+      if (tab) sessionLists_(tab, names);
+    });
+  }
+}
+
+// Keep the session dropdowns on the team tabs in step with the Sessions tab.
+function onEdit(e) {
+  if (!e || !e.range || e.range.getSheet().getName() !== 'Sessions') return;
+  var se = e.range.getSheet(), cS = headCol_(se, 'Session') || 1, cK = headCol_(se, 'Kind') || 2;
+  var c1 = e.range.getColumn(), c2 = c1 + e.range.getNumColumns() - 1;
+  if ((cS < c1 || cS > c2) && (cK < c1 || cK > c2)) return;
+  var ss = SpreadsheetApp.getActive(), teams = ss.getSheetByName('Teams'), names = sessionNames_();
+  if (!teams) return;
+  var th = headRow_(teams, 'Team') || 4;
+  teams.getRange(th + 2, 1, 100 - th - 1, 1).getValues().forEach(function (r) {
+    var tab = r[0] && ss.getSheetByName(String(r[0]));
+    if (tab) sessionLists_(tab, names);
+  });
+}
+
+/* ---------------------------------------------------------------- Fitness testing */
+// Starter tests with published inter-county figures where they exist (see the source column).
+// Columns: name, unit, better is, decimals, how to test, target, IC men avg, SD, IC women avg, SD, source
+var TESTS_ = [
+  ['Bodyweight', 'kg', 'Not scored', 1, 'Before the warm-up, same scales', '', 84.7, 7.9, 69.5, 5.9, 'Men: Boyle et al. 2021, 162 inter-county players. Women: Hughes et al. 2024, 30 inter-county players'],
+  ['CMJ', 'cm', 'Higher', 1, 'Hands on hips, best of 3', 'High 30s to 40s', 41.1, '', 27.3, 5.0, 'Men: Boyle et al. 2021 (no SD published). Women: U18 inter-county LGFA, Adolescents 2023 (no adult figures found)'],
+  ['20 m sprint', 's', 'Lower', 2, 'Standing start, best of 2', 'Sub 3.0', 3.09, '', 3.58, 0.25, 'Men: Boyle et al. 2021 (no SD published). Women: U18 inter-county LGFA, Adolescents 2023'],
+  ['Hex bar 1RM', 'kg', 'Higher', 1, 'Build up in 3s, then heavy singles', 'At least bodyweight', '', '', '', '', 'David to set'],
+  ['Bench press 1RM', 'kg', 'Higher', 1, 'Heaviest single, always spotted', 'High 40s (women)', '', '', '', '', 'David to set'],
+  ['Chin-ups', 'points', 'Higher', 1, 'Points per rep: bodyweight 4, red band 3, black 1, green 0.5', 'Reps at bodyweight', '', '', '', '', 'David to set'],
+  ['1 km time trial', 'm:ss', 'Lower', 0, 'Pitch loop, one all-out effort', '3:50 (women)', '', '', '', '', 'David to set']
+];
+var TEST_COLS_ = ['Unit', 'Better is', 'Decimals', 'Target', 'IC men avg', 'IC men SD', 'IC women avg', 'IC women SD', 'IC source'];
+
+function setUpTesting() {
+  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), done = [];
+  var ex = ss.getSheetByName('Exercises'), se = ss.getSheetByName('Sessions'), teams = ss.getSheetByName('Teams');
+  if (!ex || !se || !teams) { ui.alert('This needs the Teams, Exercises and Sessions tabs'); return; }
+
+  // Exercises: the test columns, after the existing ones.
+  var eh = headRow_(ex, 'Exercise');
+  if (!headCol_(ex, 'Unit')) {
+    var c0 = ex.getLastColumn() + 1;
+    ex.getRange(eh, c0, 1, TEST_COLS_.length).setValues([TEST_COLS_]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground(NAVY_);
+    ex.getRange(eh + 1, c0, 1, TEST_COLS_.length).setValues([['Tests only: kg, cm, s, reps, points, m:ss', 'Higher, Lower or Not scored', '0 to 3', 'Shown to players', 'Inter-county average', 'Spread', '', '', 'Where the figures come from']])
+      .setFontSize(9).setFontStyle('italic').setFontColor(GREY_).setBackground(PAPER_);
+    done.push('Exercises: test columns added on the right');
+  }
+  // Starter tests, if there are none yet.
+  var cType = headCol_(ex, 'Type'), last = ex.getLastRow();
+  var types = last > eh + 1 ? ex.getRange(eh + 2, cType, last - eh - 1, 1).getDisplayValues() : [];
+  if (!types.some(function (r) { return String(r[0]).trim().toLowerCase() === 'test'; })) {
+    var cols = { Exercise: headCol_(ex, 'Exercise'), Type: cType, 'Coaching cue': headCol_(ex, 'Coaching cue') };
+    TEST_COLS_.forEach(function (h) { cols[h] = headCol_(ex, h); });
+    var start = Math.max(last + 2, eh + 2);
+    TESTS_.forEach(function (t, i) {
+      var r = start + i, set = function (h, v) { if (cols[h]) ex.getRange(r, cols[h]).setValue(v); };
+      set('Exercise', t[0]); set('Type', 'Test'); set('Unit', t[1]); set('Better is', t[2]); set('Decimals', t[3]);
+      set('Coaching cue', t[4]); set('Target', t[5]); set('IC men avg', t[6]); set('IC men SD', t[7]);
+      set('IC women avg', t[8]); set('IC women SD', t[9]); set('IC source', t[10]);
+    });
+    done.push('Exercises: ' + TESTS_.length + ' starter tests added (Type Test). David can change or add to them');
+  }
+
+  // Sessions: a starter test session.
+  var kinds = se.getRange('B6:B300').getDisplayValues();
+  if (!kinds.some(function (r) { return String(r[0]).trim().toLowerCase() === 'test'; })) {
+    var sr = Math.max(se.getLastRow() + 2, 6);
+    var cSes = headCol_(se, 'Session'), cKind = headCol_(se, 'Kind'), cMin = headCol_(se, 'Minutes'), cNote = headCol_(se, 'Session note'), cEx = headCol_(se, 'Exercise');
+    se.getRange(sr, cSes).setValue('Full test battery');
+    se.getRange(sr, cKind).setValue('Test');
+    if (cMin) se.getRange(sr, cMin).setValue(75);
+    if (cNote) se.getRange(sr, cNote).setValue('Full warm-up first. Best attempt counts.');
+    TESTS_.forEach(function (t, i) { se.getRange(sr + i, cEx).setValue(t[0]); });
+    done.push('Sessions: a "Full test battery" session (Kind Test). Copy it to make shorter ones');
+  }
+
+  // Teams: Testing and Players see.
+  var th = headRow_(teams, 'Team');
+  if (!headCol_(teams, 'Testing')) {
+    var tc = teams.getLastColumn() + 1;
+    teams.getRange(th, tc, 1, 2).setValues([['Testing', 'Players see']]).setFontWeight('bold').setFontColor('#FFFFFF').setBackground(NAVY_);
+    teams.getRange(th + 1, tc, 1, 2).setValues([['Live, Off or blank', 'Own results, Rank or Leaderboard']]).setFontSize(9).setFontStyle('italic').setFontColor(GREY_).setBackground(PAPER_);
+    done.push('Teams: Testing and Players see columns');
+  }
+
+  // Team tabs: 4 · Test days.
+  var added = [];
+  teams.getRange(th + 2, 1, 95, 1).getValues().forEach(function (r) {
+    var sh = r[0] && ss.getSheetByName(String(r[0]));
+    if (sh && !testDaysRow_(sh)) { testDays_(sh); added.push(sh.getName()); }
+  });
+  if (added.length) done.push('4 · Test days added to: ' + added.join(', '));
+  checks_();
+  done.push('Dropdowns and checks refreshed everywhere');
+
+  ui.alert('Testing set up', (done.length ? '• ' + done.join('\n• ') : 'Everything was already there.') +
+    '\n\nTo start testing a team: set Testing to Live on the Teams tab, add dates under 4 · Test days on its tab, then Publish. Teams with Testing blank or Off see nothing about testing.', ui.ButtonSet.OK);
+}
+
+// Row of the "4 · Test days" title on a team tab, or 0.
+function testDaysRow_(sh) {
+  var col = sh.getRange(1, 1, sh.getMaxRows(), 1).getDisplayValues();
+  for (var i = 0; i < col.length; i++) if (/^4\s*·/.test(String(col[i][0]))) return i + 1;
+  return 0;
+}
+function testDays_(sh) {
+  var row = Math.max(sh.getLastRow() + 3, 93);
+  section_(sh, row, '4 · Test days', 'Fitness test dates. Only used when the team’s Testing column on the Teams tab is Live. Coaches enter results on the day; players see them once a coach approves.',
+    ['Date', 'Test session', 'Name'], ['yyyy-mm-dd', 'A session with Kind Test', 'Optional, e.g. Pre-season testing']);
+  return row;
 }
 
 /* ---------------------------------------------------------------- Repair dropdowns */
 function repairDropdowns() {
-  var ss = SpreadsheetApp.getActive();
-  var sessions = ss.getSheetByName('Sessions'), exercises = ss.getSheetByName('Exercises');
-  if (sessions && exercises) {
-    fromRange_(sessions.getRange('G6:G300'), exercises.getRange('A6:A300'));
-    list_(sessions.getRange('B6:B300'), ['Gym', 'Speed', 'Run']);
-  }
-  var teams = ss.getSheetByName('Teams');
-  if (teams) {
-    list_(teams.getRange('G6:G100'), ['Draft', 'Live']);
-    teams.getRange('A6:A100').getValues().forEach(function (r) {
-      var sh = r[0] && ss.getSheetByName(String(r[0]));
-      if (sh) sessionLists_(sh);
-    });
-  }
-  SpreadsheetApp.getUi().alert('Dropdowns repaired');
+  checks_();
+  SpreadsheetApp.getUi().alert('Dropdowns repaired', 'Every dropdown and check is back in place. Cells that already hold a value the list doesn’t allow are marked with a red corner: fix those before publishing.', SpreadsheetApp.getUi().ButtonSet.OK);
 }
