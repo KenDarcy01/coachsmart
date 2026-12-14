@@ -270,7 +270,7 @@
     if (wizardLoaded) return wizardLoaded;
     const v = '20261214a';
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
-    return (wizardLoaded = script('../wizard/wizard.js?v=' + v));
+    return (wizardLoaded = Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)]));
   }
   async function setupCall(body) {
     const { data: { session } } = await sb.auth.getSession();
@@ -280,12 +280,18 @@
     if (r.status === 422 || (r.ok && j)) return j;
     throw new Error(j.error || 'Something went wrong');
   }
+  let setupPart = 'teams';
   function setupView() {
-    shell('<section class="card wizard-card"><div id="wzroot"><p class="muted">Loading…</p></div></section>');
+    shell(`<section class="card wizard-card"><div class="wz-tabs">${[['teams', 'Teams'], ['library', 'Library: exercises, tests, sessions']].map(([k, l]) => `<button type="button" class="tab-mini${setupPart === k ? ' on' : ''}" data-setup="${k}">${l}</button>`).join('')}</div><div id="wzroot"><p class="muted">Loading…</p></div></section>`);
     wizardFiles().then(() => {
       const el = document.getElementById('wzroot');
-      if (!el || !window.DiaryWizard) return;
-      window.DiaryWizard.mount(el, {
+      if (!el || !window.DiaryWizard || !window.DiaryLibrary) return;
+      if (setupPart === 'library') window.DiaryLibrary.mount(el, {
+        load: () => setupCall({ action: 'library_load' }),
+        save: lib => setupCall({ action: 'library_save', lib }),
+        handBack: () => setupCall({ action: 'library_hand_back' }),
+      });
+      else window.DiaryWizard.mount(el, {
         load: () => setupCall({ action: 'wizard_load' }),
         loadTeam: t => setupCall({ action: 'wizard_team', team: t.team_id }),
         save: (setup, publish) => setupCall({ action: 'wizard_save', team: setup.team_id, setup }),
@@ -508,6 +514,7 @@
       pb.disabled = false; pb.textContent = '⤓ PDF';
       return;
     }
+    const sp = t.closest('[data-setup]'); if (sp) { setupPart = sp.dataset.setup; render(); return; }
     const v = t.closest('[data-view]'); if (v) { view = v.dataset.view; render(); return; }
     const w = t.closest('[data-week]'); if (w && w.dataset.week) { week = w.dataset.week; render(); return; }
     const pr = t.closest('[data-player]');

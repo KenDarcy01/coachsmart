@@ -68,3 +68,41 @@ export function teamTabs(tab: string, code: string, x: Setup, forceLive = false)
   ];
   return { Teams: teams, [tab]: t };
 }
+
+// The library wizard's shape (clontarf-gaa/diary/wizard/library.js) to and from the database rows.
+export type Lib = {
+  weeks?: number;
+  exercises: DbLibrary["exercises"];
+  tests: DbLibrary["tests"];
+  sessions: { name: string; kind: string; minutes: number | string | null; note: string | null; items: { section: string | null; section_note: string | null; exercise: string; rest: string | null; doses: string[] }[] }[];
+};
+export function dbToLib(db: DbLibrary): Lib {
+  const sessions = db.sessions.map((se) => ({
+    name: se.name, kind: se.kind, minutes: se.minutes, note: se.note,
+    items: db.items.filter((i) => i.session_id === se.id).sort((a, b) => a.pos - b.pos)
+      .map((i) => ({ section: i.section, section_note: i.section_note, exercise: i.exercise, rest: i.rest, doses: i.doses || [] })),
+  }));
+  const weeks = Math.max(1, ...sessions.flatMap((s) => s.items.map((i) => i.doses.length)));
+  return { weeks, exercises: db.exercises, tests: db.tests, sessions };
+}
+export function libToDb(lib: Lib): DbLibrary {
+  const str = (v: unknown, n = 500) => (v === null || v === undefined ? "" : String(v)).replace(/\s+/g, " ").trim().slice(0, n);
+  const nn = (v: unknown) => (v === null || v === undefined || v === "" ? null : Number(v));
+  const sessions: DbLibrary["sessions"] = [], items: DbLibrary["items"] = [];
+  (lib.sessions || []).slice(0, 500).forEach((s, n) => {
+    sessions.push({ id: n + 1, name: str(s.name, 120), kind: str(s.kind, 10).toLowerCase(), minutes: nn(s.minutes), note: str(s.note) || null });
+    (s.items || []).slice(0, 100).forEach((i, p) => items.push({
+      session_id: n + 1, pos: p + 1, section: str(i.section, 120) || null, section_note: str(i.section_note) || null,
+      exercise: str(i.exercise, 120), rest: str(i.rest, 60) || null, doses: (i.doses || []).slice(0, 52).map((d) => str(d, 120)),
+    }));
+  });
+  return {
+    exercises: (lib.exercises || []).slice(0, 2000).map((e) => ({ name: str(e.name, 120), type: str(e.type, 60) || null, video: str(e.video, 500) || null, cue: str(e.cue) || null })),
+    tests: (lib.tests || []).slice(0, 200).map((t) => ({
+      name: str(t.name, 120), unit: str(t.unit, 10), better: str(t.better, 10), decimals: Math.max(0, Math.min(3, Math.floor(Number(t.decimals) || 0))),
+      how: str(t.how) || null, target: str(t.target, 120) || null, ic_men_avg: nn(t.ic_men_avg), ic_men_sd: nn(t.ic_men_sd),
+      ic_women_avg: nn(t.ic_women_avg), ic_women_sd: nn(t.ic_women_sd), ic_source: str(t.ic_source) || null,
+    })),
+    sessions, items,
+  };
+}

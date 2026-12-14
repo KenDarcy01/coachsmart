@@ -68,3 +68,31 @@
 .wz-bad { background: #fdecec; color: #8f1d1d; }
 .wz-ok p, .wz-ok ul, .wz-bad ul { margin: 4px 0 0; }
 .wz .linkish { all: unset; color: var(--navy); text-decoration: underline; cursor: pointer; }
+
+/* Library wizard (library.js) */
+.lb { --navy: #1B3A6B; --red: #ED1B2E; --ink: #1d2433; --mute: #6B7280; --line: #dfe3ec; --paper: #F5F6FB;
+  font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+.lb h2 { font-size: 20px; margin: 16px 0 6px; color: var(--navy); }
+.lb .lb-h2 { margin-top: 26px; }
+.lb > input, .lb input:not([type=radio]):not([type=checkbox]), .lb select { box-sizing: border-box; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-width: 0; width: 100%; }
+.lb .wz-other input { width: 70px; }
+.lb .wz-row label input { margin-top: 4px; }
+.lb input:disabled, .lb select:disabled { background: var(--paper); }
+.lb-top { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; }
+.lb-top input[type=search] { max-width: 260px; }
+.lb-list { list-style: none; margin: 0 0 10px; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+.lb-list button { all: unset; box-sizing: border-box; display: flex; flex-direction: column; width: 100%; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; }
+.lb-list button:hover { border-color: var(--navy); }
+.lb-list b { color: var(--navy); }
+.lb-list small { color: var(--mute); }
+.lb-kinds { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+.lb-ticks { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 8px; }
+.lb-ticks .wz-choice input { accent-color: var(--navy); }
+.lb-items { overflow-x: auto; margin-bottom: 8px; }
+.lb-ihead, .lb-irow { display: grid; grid-template-columns: 120px minmax(180px, 1.6fr) 80px repeat(var(--weeks), minmax(70px, 1fr)) 64px; gap: 6px; align-items: center; margin-bottom: 6px; min-width: calc(470px + var(--weeks) * 76px); }
+.lb-ihead span { font-size: 12px; font-weight: 600; color: var(--mute); }
+.lb-iact { display: flex; gap: 4px; }
+.lb .wz-btn.danger { color: var(--red); border-color: var(--red); }
+.lb .wz-nav > span { display: flex; gap: 8px; }
+.lb-dirty { align-self: center; margin-right: auto; }
+.wz-tabs { display: flex; gap: 6px; margin-bottom: 14px; }

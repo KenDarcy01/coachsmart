@@ -282,3 +282,16 @@ CREATE TABLE IF NOT EXISTS public.diary_team_setup (
 );
 ALTER TABLE public.diary_team_setup ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON public.diary_team_setup FROM anon, authenticated;
+
+-- The club library (exercises, tests, sessions) can also be edited on the diary
+-- dashboard (all-team admins). Once it is, library_on = 'web' and the club sheet's
+-- Publish uses the database library instead of its Exercises and Sessions tabs,
+-- until an admin hands it back. RLS on, no policies (edge functions only).
+CREATE TABLE IF NOT EXISTS public.diary_club_setup (
+  club_id bigint PRIMARY KEY REFERENCES public.clubs (club_id) ON DELETE CASCADE,
+  library_on text NOT NULL DEFAULT 'web' CHECK (library_on IN ('web', 'sheet')),
+  saved_at timestamptz NOT NULL DEFAULT now(),
+  saved_by text
+);
+ALTER TABLE public.diary_club_setup ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.diary_club_setup FROM anon, authenticated;

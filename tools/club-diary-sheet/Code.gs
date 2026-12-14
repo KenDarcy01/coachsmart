@@ -30,6 +30,7 @@ var NAVY_ = '#1B3A6B', PAPER_ = '#F5F6FB', GREY_ = '#6B7280';
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Diary')
     .addItem('Team setup wizard', 'openWizard')
+    .addItem('Library wizard (exercises, tests, sessions)', 'openLibrary')
     .addSeparator()
     .addItem('Publish this team', 'publishThisTeam')
     .addItem('Publish all Live teams', 'publishAll')
@@ -387,16 +388,21 @@ function repairDropdowns() {
 // dashboard's Set up tab), so they update without pasting this script again.
 // It reads and writes this sheet only; "Save and publish" then publishes the team.
 var WIZARD_ = 'https://coachsmart.app/clontarf-gaa/diary/wizard/';
-function openWizard() {
+function openWizard() { dialog_('wizard', 'Team setup'); }
+function openLibrary() { dialog_('library', 'Library: exercises, tests and sessions'); }
+function dialog_(which, title) {
   var v = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  var go = which === 'library'
+    ? 'DiaryLibrary.mount(document.getElementById("wz"),{load:function(){return run("libraryData")},save:function(l,p){return run("librarySave",l,p)}})'
+    : 'DiaryWizard.mount(document.getElementById("wz"),{load:function(){return run("wizardData")},loadTeam:function(t){return run("wizardTeam",t.name)},save:function(s,p){return run("wizardSave",s,p)}})';
   var html = '<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<link rel="stylesheet" href="' + WIZARD_ + 'wizard.css?v=' + v + '"><style>body{margin:0;padding:16px 18px;background:#fff}</style></head><body>' +
     '<div id="wz"><p style="font:14px system-ui;color:#6B7280">Loading…</p></div>' +
     '<script>function run(fn){var args=[].slice.call(arguments,1);return new Promise(function(ok,no){google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){no(new Error(e&&e.message||e))})[fn].apply(null,args)})}' +
-    'function go(){DiaryWizard.mount(document.getElementById("wz"),{load:function(){return run("wizardData")},loadTeam:function(t){return run("wizardTeam",t.name)},save:function(s,p){return run("wizardSave",s,p)}})}</script>' +
-    '<script src="' + WIZARD_ + 'wizard.js?v=' + v + '" onload="go()" onerror="document.getElementById(\'wz\').textContent=\'The wizard could not load. Check your internet connection and try again.\'"></script>' +
+ 'function go(){' + go + '}</script>' +
+    '<script src="' + WIZARD_ + which + '.js?v=' + v + '" onload="go()" onerror="document.getElementById(\'wz\').textContent=\'The wizard could not load. Check your internet connection and try again.\'"></script>' +
     '</body></html>';
-  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(900).setHeight(640), 'Team setup');
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(960).setHeight(680), title);
 }
 
 function teamsRows_() {
@@ -511,6 +517,124 @@ function wizardSave(s, publish) {
 
   if (!publish) return { ok: true, saved: true, summary: 'Saved to the sheet. Players see nothing until it is published.' };
   var out = post_({ team: name });
+  out.saved = true;
+  if (out.ok) out.published = true;
+  return out;
+}
+
+/* ---------------------------------------------------------------- Library wizard */
+// Reads the Exercises and Sessions tabs into the library wizard's shape, and writes it back.
+function libraryData() {
+  var ss = SpreadsheetApp.getActive(), ex = ss.getSheetByName('Exercises') || ss.getSheetByName('Library'), se = ss.getSheetByName('Sessions');
+  var lib = { weeks: 1, exercises: [], tests: [], sessions: [] };
+  var BET = { higher: 'higher', lower: 'lower', 'not scored': 'none', none: 'none' };
+  var n2 = function (v) { v = String(v).trim().replace(',', '.'); return v === '' || isNaN(+v) ? null : +v; };
+  if (ex) {
+    var eh = headRow_(ex, 'Exercise') || 4, n = Math.max(ex.getLastRow() - eh - 1, 0);
+    var c = {}; ['Exercise', 'Type', 'Video', 'Coaching cue', 'Unit', 'Better is', 'Decimals', 'Target', 'IC men avg', 'IC men SD', 'IC women avg', 'IC women SD', 'IC source'].forEach(function (h) { c[h] = headCol_(ex, h); });
+    (n ? ex.getRange(eh + 2, 1, n, ex.getLastColumn()).getDisplayValues() : []).forEach(function (r) {
+      var g = function (h) { return c[h] ? String(r[c[h] - 1]).trim() : ''; };
+      if (!g('Exercise') || /^example:/i.test(r.join(' '))) return;
+      if (g('Type').toLowerCase() === 'test') lib.tests.push({ name: g('Exercise'), unit: g('Unit').toLowerCase(), better: BET[g('Better is').toLowerCase()] || '',
+        decimals: g('Decimals') === '' ? 1 : +g('Decimals'), how: g('Coaching cue'), target: g('Target'),
+        ic_men_avg: n2(g('IC men avg')), ic_men_sd: n2(g('IC men SD')), ic_women_avg: n2(g('IC women avg')), ic_women_sd: n2(g('IC women SD')), ic_source: g('IC source') });
+      else lib.exercises.push({ name: g('Exercise'), type: g('Type'), video: g('Video'), cue: g('Coaching cue') });
+    });
+  }
+  if (se) {
+    var sh = headRow_(se, 'Session') || 4, m = Math.max(se.getLastRow() - sh - 1, 0);
+    var heads = se.getRange(sh, 1, 1, se.getLastColumn()).getDisplayValues()[0];
+    var col = function (h) { return heads.map(function (x) { return String(x).trim().toLowerCase(); }).indexOf(h.toLowerCase()); };
+    var wk = []; heads.forEach(function (h, i) { var mm = String(h).trim().match(/^(wk|week)\s*(\d+)$/i); if (mm) wk[+mm[2] - 1] = i; });
+    lib.weeks = Math.max(1, wk.length);
+    var cur = null, sec = '';
+    (m ? se.getRange(sh + 2, 1, m, se.getLastColumn()).getDisplayValues() : []).forEach(function (r) {
+      if (/^example:/i.test(r.join(' '))) return;
+      var name = String(r[col('Session')]).trim();
+      if (name) { cur = { name: name, kind: String(r[col('Kind')]).trim().toLowerCase(), minutes: String(r[col('Minutes')]).trim(), note: String(r[col('Session note')]).trim(), items: [] }; lib.sessions.push(cur); sec = ''; }
+      if (!cur) return;
+      var e = String(r[col('Exercise')]).trim();
+      if (String(r[col('Section')]).trim()) sec = String(r[col('Section')]).trim();
+      if (!e) return;
+      var doses = wk.map(function (i) { return i === undefined ? '' : String(r[i]).trim(); });
+      while (doses.length && !doses[doses.length - 1]) doses.pop();
+      cur.items.push({ section: sec, section_note: col('Section note') >= 0 ? String(r[col('Section note')]).trim() : '', exercise: e, rest: col('Rest') >= 0 ? String(r[col('Rest')]).trim() : '', doses: doses });
+    });
+  }
+  return { host: 'sheet', editable: true, lib: lib, used: libraryUsage_() };
+}
+
+// Sessions picked on a team tab (pattern, changes, test days) can't be removed or renamed by the library wizard.
+function libraryUsage_() {
+  var ss = SpreadsheetApp.getActive(), used = { sessions: {}, tests: {} };
+  teamsRows_().rows.forEach(function (t) {
+    var sh = ss.getSheetByName(t.name);
+    if (!sh) return;
+    var add = function (v, where) { v = String(v).trim(); if (!v || /^(off|rest)$/i.test(v)) return; (used.sessions[v] = used.sessions[v] || []); if (used.sessions[v].indexOf(where) < 0) used.sessions[v].push(where); };
+    sh.getRange(8, 3, 7, 1).getDisplayValues().forEach(function (r) { add(r[0], t.name); });
+    sh.getRange(21, 3, 20, 1).getDisplayValues().forEach(function (r) { add(r[0], t.name); });
+    var td = testDaysRow_(sh);
+    if (td) sh.getRange(td + 4, 2, 20, 1).getDisplayValues().forEach(function (r) { add(r[0], t.name + ' test days'); });
+  });
+  return used;
+}
+
+function librarySave(lib, publish) {
+  var ss = SpreadsheetApp.getActive(), lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    var ex = ss.getSheetByName('Exercises') || ss.getSheetByName('Library'), se = ss.getSheetByName('Sessions');
+    if (!ex || !se) return { ok: false, errors: ['This needs the Exercises and Sessions tabs'] };
+    var used = libraryUsage_().sessions, names = (lib.sessions || []).map(function (s) { return s.name; });
+    var missing = Object.keys(used).filter(function (n) { return names.indexOf(n) < 0; });
+    if (missing.length) return { ok: false, errors: missing.map(function (n) { return 'Session ' + n + ' is used by ' + used[n].join(', ') + ', so it can’t be removed or renamed'; }) };
+    if ((lib.tests || []).length && !headCol_(ex, 'Unit')) setUpTesting_();
+
+    // Exercises tab: exercises, then tests.
+    var eh = headRow_(ex, 'Exercise') || 4, ew = ex.getLastColumn();
+    if (ex.getLastRow() >= eh + 2) ex.getRange(eh + 2, 1, ex.getLastRow() - eh - 1, ew).clearContent();
+    var ec = function (h) { return headCol_(ex, h); }, BET = { higher: 'Higher', lower: 'Lower', none: 'Not scored' };
+    var erows = [];
+    (lib.exercises || []).forEach(function (e) { var r = new Array(ew).fill(''); r[ec('Exercise') - 1] = e.name; if (ec('Type')) r[ec('Type') - 1] = e.type || ''; if (ec('Video')) r[ec('Video') - 1] = e.video || ''; if (ec('Coaching cue')) r[ec('Coaching cue') - 1] = e.cue || ''; erows.push(r); });
+    (lib.tests || []).forEach(function (t) {
+      var r = new Array(ew).fill(''), put = function (h, v) { if (ec(h)) r[ec(h) - 1] = v === null || v === undefined ? '' : v; };
+      put('Exercise', t.name); put('Type', 'Test'); put('Coaching cue', t.how); put('Unit', t.unit); put('Better is', BET[t.better] || '');
+      put('Decimals', t.decimals); put('Target', t.target); put('IC men avg', t.ic_men_avg); put('IC men SD', t.ic_men_sd);
+      put('IC women avg', t.ic_women_avg); put('IC women SD', t.ic_women_sd); put('IC source', t.ic_source); erows.push(r);
+    });
+    if (erows.length) ex.getRange(eh + 2, 1, erows.length, ew).setValues(erows);
+
+    // Sessions tab: one row per exercise, week columns added if needed.
+    var sh = headRow_(se, 'Session') || 4;
+    var weeks = Math.max(1, lib.weeks || 1);
+    (lib.sessions || []).forEach(function (s) { (s.items || []).forEach(function (i) { weeks = Math.max(weeks, (i.doses || []).length); }); });
+    var heads = se.getRange(sh, 1, 1, se.getLastColumn()).getDisplayValues()[0], wk = [];
+    heads.forEach(function (h, i) { var mm = String(h).trim().match(/^(wk|week)\s*(\d+)$/i); if (mm) wk[+mm[2] - 1] = i + 1; });
+    for (var w = wk.length; w < weeks; w++) {
+      var c = se.getLastColumn() + 1;
+      se.getRange(sh, c).setValue('Wk ' + (w + 1)).setFontWeight('bold').setFontColor('#FFFFFF').setBackground(NAVY_);
+      wk[w] = c;
+    }
+    var sw = se.getLastColumn(), scol = function (h) { return headCol_(se, h); };
+    if (se.getLastRow() >= sh + 2) se.getRange(sh + 2, 1, se.getLastRow() - sh - 1, sw).clearContent();
+    var srows = [];
+    (lib.sessions || []).forEach(function (s) {
+      var items = (s.items || []).length ? s.items : [{}], lastSec = null;
+      items.forEach(function (i, n) {
+        var r = new Array(sw).fill(''), put = function (h, v) { if (scol(h)) r[scol(h) - 1] = v === null || v === undefined ? '' : v; };
+        if (!n) { put('Session', s.name); put('Kind', { gym: 'Gym', speed: 'Speed', run: 'Run', test: 'Test' }[s.kind] || s.kind); put('Minutes', s.minutes); put('Session note', s.note); }
+        if (i.section && i.section !== lastSec) { put('Section', i.section); put('Section note', i.section_note); lastSec = i.section; }
+        put('Exercise', i.exercise || ''); put('Rest', i.rest || '');
+        (i.doses || []).forEach(function (d, k) { if (wk[k]) r[wk[k] - 1] = d || ''; });
+        srows.push(r);
+      });
+    });
+    if (srows.length) se.getRange(sh + 2, 1, srows.length, sw).setValues(srows);
+    checks_();
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+  if (!publish) return { ok: true, saved: true, summary: 'Saved to the Exercises and Sessions tabs. Players see the changes once the teams are published.' };
+  var out = post_({});
   out.saved = true;
   if (out.ok) out.published = true;
   return out;

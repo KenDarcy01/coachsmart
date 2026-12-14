@@ -98,7 +98,8 @@ export type Testing = {
 export type Built = { errors: string[]; warnings: string[]; library?: Library; tests?: Test[]; teams?: (TeamOut & { testing: Testing })[] };
 
 // only: publish just this team (by its Team / tab name); others must still be valid.
-export function build(tabs: Record<string, unknown>, only = ""): Built {
+// libraryOnly: check just the Exercises and Sessions tabs (the library wizard).
+export function build(tabs: Record<string, unknown>, only = "", libraryOnly = false): Built {
   const errors: string[] = [];
   const warnings: string[] = [];
   const err = (tab: string, r: Row | null, msg: string) => errors.push(`${tab}${r ? ` row ${r.n}` : ""}: ${msg}`);
@@ -207,6 +208,21 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       });
     }
   }
+
+  const finish = (teams: (TeamOut & { testing: Testing })[]): Built => {
+    if (skipped) warnings.push(`${skipped} example row(s) were skipped`);
+    if (errors.length) return { errors: errors.slice(0, 50), warnings };
+    const library: Library = {
+      exercises: [...ex.values()],
+      sessions: [
+        ...[...sessions.values()].map(({ n: _n, ...s }) => s),
+        ...[...testSessions.values()].map((t) => ({ name: t.name, kind: "test", minutes: t.minutes, note: t.note,
+          items: t.tests.map((e) => ({ section: "", section_note: "", exercise: e, rest: "", doses: [] as string[] })) })),
+      ],
+    };
+    return { errors, warnings, library, tests: [...tests.values()], teams };
+  };
+  if (libraryOnly) return finish([]);
 
   // ---- Teams ----
   const tTab = tab("Teams");
@@ -398,19 +414,8 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       },
     });
   });
-  if (skipped) warnings.push(`${skipped} example row(s) were skipped`);
   if (!only && !teamRows.some((t) => t.status === "live")) errors.push("No team is Live on the Teams tab, so there is nothing to publish");
-
-  if (errors.length) return { errors: errors.slice(0, 50), warnings };
-  const library: Library = {
-    exercises: [...ex.values()],
-    sessions: [
-      ...[...sessions.values()].map(({ n: _n, ...s }) => s),
-      ...[...testSessions.values()].map((t) => ({ name: t.name, kind: "test", minutes: t.minutes, note: t.note,
-        items: t.tests.map((e) => ({ section: "", section_note: "", exercise: e, rest: "", doses: [] as string[] })) })),
-    ],
-  };
-  return { errors, warnings, library, tests: [...tests.values()], teams };
+  return finish(teams);
 }
 
 // Keep what the team already had before the new programme starts, so players

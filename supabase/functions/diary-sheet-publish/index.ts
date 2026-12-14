@@ -16,6 +16,9 @@
 //      { action: "wizard_team", team }                 that team's current setup
 //      { action: "wizard_save", team, setup }          check, save, and publish if setup.status is live
 //      { action: "wizard_hand_back", team }            let the sheet manage the team again
+//      { action: "library_load" }                      the club library (exercises, tests, sessions) and where it's used
+//      { action: "library_save", lib }                 all-team admins: check and save it, then re-publish dashboard-managed Live teams
+//      { action: "library_hand_back" }                 let the sheet's Exercises and Sessions tabs be the library again
 //    The library (exercises, sessions, tests) is read from the database and laid out as
 //    sheet tabs (fromdb.ts), so the same build() checks it.
 //
@@ -30,7 +33,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { build, keepEarlier, sameSecret, tidy, type Built, type Plan } from "./parse.ts";
-import { libraryTabs, teamTabs, type Setup } from "./fromdb.ts";
+import { dbToLib, libraryTabs, libToDb, teamTabs, type Lib, type Setup } from "./fromdb.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -65,11 +68,28 @@ async function fromSheet(req: Request, sb: any) {
   let body: { by?: string; team?: string; dryRun?: boolean; tabs?: Record<string, unknown> };
   try { body = await req.json(); } catch { return json({ error: "Not JSON" }, 400); }
 
-  const built = build(body.tabs ?? {}, tidy(body.team));
+  const diaryTeams = await diaryTeamsByCode(sb);
+  const tabs = body.tabs ?? {};
+
+  // The library comes from the database once it is managed on the dashboard.
+  const codes = new Set(Object.entries(tabs).filter(([k]) => /^teams$/i.test(k.trim())).flatMap(([, g]) =>
+    (Array.isArray(g) ? g : []).flatMap((r: unknown) => (Array.isArray(r) ? r : []).map((c) => tidy(c).toUpperCase()))));
+  const clubIds: number[] = [...new Set<number>(diaryTeams.filter((t: any) => codes.has(tidy(t.team_unique_code).toUpperCase())).map((t: any) => t.club_id))];
+  const preWarn: string[] = [];
+  if (clubIds.length === 1) {
+    const { data: cs } = await sb.from("diary_club_setup").select("library_on").eq("club_id", clubIds[0]).maybeSingle();
+    if (cs && cs.library_on === "web") {
+      for (const k of Object.keys(tabs)) if (/^(exercises|library|sessions)$/i.test(k.trim())) delete (tabs as any)[k];
+      Object.assign(tabs, libraryTabs(await libraryFor(sb, clubIds[0])));
+      preWarn.push("The exercises, tests and sessions came from the diary dashboard's library (Set up > Library), not this sheet's Exercises and Sessions tabs.");
+    }
+  }
+
+  const built = build(tabs, tidy(body.team));
+  built.warnings.unshift(...preWarn);
   if (built.errors.length) return json({ ok: false, errors: built.errors, warnings: built.warnings }, 422);
 
   // Skip teams now managed on the dashboard.
-  const diaryTeams = await diaryTeamsByCode(sb);
   const { data: web } = await sb.from("diary_team_setup").select("team_id").eq("managed_on", "web");
   const webIds = new Set((web || []).map((x: any) => x.team_id));
   const keep: Built["teams"] = [];
@@ -175,7 +195,7 @@ async function fromWizard(req: Request, sb: any) {
 
   const body = await req.json().catch(() => ({}));
   const team = body.team !== undefined ? teams.find((t: any) => String(t.team_id) === String(body.team)) : null;
-  if (body.action !== "wizard_load" && !team) throw new HttpError(403, "You are not an admin for that team");
+  if (!["wizard_load", "library_load", "library_save", "library_hand_back"].includes(body.action) && !team) throw new HttpError(403, "You are not an admin for that team");
 
   switch (body.action) {
     case "wizard_load": return json(await wizardLoad(sb, teams, allTeams));
@@ -183,6 +203,18 @@ async function fromWizard(req: Request, sb: any) {
     case "wizard_save": {
       const [res, status] = await wizardSave(sb, team, body.setup || {}, me);
       return json(res, status);
+    }
+    case "library_load": return json(await libraryLoad(sb, teams, allTeams));
+    case "library_save": {
+      if (!allTeams) throw new HttpError(403, "Only admins for every team can change the club library.");
+      const [res, status] = await librarySave(sb, teams, body.lib || {}, me);
+      return json(res, status);
+    }
+    case "library_hand_back": {
+      if (!allTeams) throw new HttpError(403, "Only admins for every team can change the club library.");
+      const { error } = await sb.from("diary_club_setup").upsert({ club_id: teams[0].club_id, library_on: "sheet", saved_at: new Date().toISOString(), saved_by: me });
+      if (error) throw error;
+      return json({ ok: true });
     }
     case "wizard_hand_back": {
       const { error } = await sb.from("diary_team_setup").update({ managed_on: "sheet", saved_at: new Date().toISOString(), saved_by: me }).eq("team_id", team.team_id);
@@ -306,4 +338,78 @@ async function wizardSave(sb: any, team: any, raw: any, me: string): Promise<[un
   const [res, status] = await publish(sb, built, me, false, diaryTeams);
   if ((res as any).ok) { await store(); (res as any).saved = true; (res as any).published = true; }
   return [res, status];
+}
+
+// ---------------------------------------------------------------- the library wizard
+/** Where each session and test is in use: sessions by teams' plans and test days, tests that have results. */
+async function usage(sb: any, club: number) {
+  const { data: clubTeams } = await sb.from("teams").select("team_id, team_name").eq("club_id", club).eq("diary", true);
+  const ids = (clubTeams || []).map((t: any) => t.team_id);
+  const nameOf = (id: number) => ((clubTeams || []).find((t: any) => t.team_id === id) || {}).team_name || "a team";
+  const sessions: Record<string, string[]> = {}, tests: Record<string, string[]> = {};
+  const use = (o: Record<string, string[]>, k: string, w: string) => { if (!k) return; (o[k] ||= []); if (!o[k].includes(w)) o[k].push(w); };
+  if (!ids.length) return { sessions, tests };
+  const [pr, st, td, rs] = await Promise.all([
+    sb.from("diary_programmes").select("team_id, pattern, changes").in("team_id", ids),
+    sb.from("diary_team_setup").select("team_id, managed_on, setup").in("team_id", ids).eq("managed_on", "web"),
+    sb.from("testing_days").select("team_id, session").in("team_id", ids),
+    sb.from("testing_results").select("test:testing_tests!inner(name, club_id)").eq("test.club_id", club).limit(5000),
+  ]);
+  const web = new Set((st.data || []).map((x: any) => x.team_id));
+  for (const p of pr.data || []) if (!web.has(p.team_id)) for (const x of [...(p.pattern || []), ...(p.changes || [])]) if (x.session && x.session !== "Off") use(sessions, x.session, nameOf(p.team_id));
+  for (const x of st.data || []) {
+    const su = x.setup || {};
+    for (const y of [...(su.pattern || []), ...(su.changes || [])]) if (y.session && y.session !== "Off") use(sessions, y.session, nameOf(x.team_id));
+    for (const y of su.test_days || []) use(sessions, y.session, nameOf(x.team_id) + " test days");
+  }
+  for (const d of td.data || []) if (d.session) use(sessions, d.session, nameOf(d.team_id) + " test days");
+  for (const r of rs.data || []) if (r.test) use(tests, r.test.name, "results already entered");
+  return { sessions, tests };
+}
+
+async function libraryLoad(sb: any, teams: any[], allTeams: boolean) {
+  const club = teams[0].club_id;
+  const [db, used, cs] = await Promise.all([
+    libraryFor(sb, club), usage(sb, club),
+    sb.from("diary_club_setup").select("library_on").eq("club_id", club).maybeSingle(),
+  ]);
+  return { host: "web", editable: allTeams, managed_on: cs.data?.library_on || "sheet", lib: dbToLib(db), used };
+}
+
+async function librarySave(sb: any, teams: any[], raw: Lib, me: string): Promise<[unknown, number]> {
+  const club = teams[0].club_id;
+  const db = libToDb(raw);
+  const built = build(libraryTabs(db), "", true);
+  if (built.errors.length) return [{ ok: false, errors: built.errors, warnings: built.warnings }, 422];
+  const used = await usage(sb, club);
+  const names = new Set(db.sessions.map((s) => s.name));
+  const missing = Object.entries(used.sessions).filter(([n]) => !names.has(n)).map(([n, w]) => `Session ${n} is used by ${w.join(", ")}, so it can't be removed or renamed`);
+  if (missing.length) return [{ ok: false, errors: missing }, 422];
+
+  const { error } = await sb.rpc("diary_publish_club", { p_club: club, p_library: built.library, p_teams: [], p_by: me });
+  if (error) return [{ ok: false, errors: ["Saving failed: " + error.message] }, 500];
+  const { error: tErr } = await sb.rpc("testing_publish", { p_club: club, p_tests: built.tests || [], p_teams: [], p_by: me });
+  if (tErr) return [{ ok: false, errors: ["The library was saved, but saving the tests failed: " + tErr.message] }, 500];
+  const { error: cErr } = await sb.from("diary_club_setup").upsert({ club_id: club, library_on: "web", saved_at: new Date().toISOString(), saved_by: me });
+  if (cErr) throw cErr;
+
+  // Teams managed on the dashboard that are Live get the new sessions now.
+  const warnings = [...built.warnings];
+  const { data: clubTeams } = await sb.from("teams").select("team_id, team_name, team_unique_code, club_id, team_juvenile").eq("club_id", club).eq("diary", true);
+  const { data: webTeams } = await sb.from("diary_team_setup").select("team_id, setup").eq("managed_on", "web").in("team_id", (clubTeams || []).map((t: any) => t.team_id));
+  const lib = await libraryFor(sb, club);
+  const updated: string[] = [];
+  for (const w of webTeams || []) {
+    const team = (clubTeams || []).find((t: any) => t.team_id === w.team_id);
+    if (!team || !w.setup || w.setup.status !== "live") continue;
+    const setup = cleanSetup(w.setup);
+    const b = build({ ...libraryTabs(lib), ...teamTabs(team.team_name, tidy(team.team_unique_code).toUpperCase(), setup, true) }, team.team_name);
+    if (b.errors.length) { warnings.push(`${team.team_name} wasn't updated: ${b.errors[0]}`); continue; }
+    const [r] = await publish(sb, b, me, false, clubTeams || []);
+    if ((r as any).ok) updated.push(team.team_name); else warnings.push(`${team.team_name} wasn't updated: ${((r as any).errors || [])[0] || "error"}`);
+  }
+  const summary = `${db.exercises.length} exercise(s), ${db.tests.length} test(s), ${db.sessions.length} session(s) saved.` +
+    (updated.length ? ` Updated in the diary for ${updated.join(", ")}.` : "") +
+    " Teams set up in the Google Sheet get the changes the next time the sheet publishes.";
+  return [{ ok: true, saved: true, published: !!updated.length, summary, warnings }, 200];
 }
