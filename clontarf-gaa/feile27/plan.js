@@ -45,7 +45,8 @@ window.FEILE = (function () {
   const FEILE_END = WEEKENDS[WEEKENDS.length - 1].to;
   // The girls' prep programme begins Wed 25 Nov (key dates sheet).
   const PLAN_START = '2026-11-25';
-  const VIEW_START = '2026-11-25';
+  // The diary shows days from Thu 17 Dec, the start of the Christmas block (Ken, 14 Dec).
+  const VIEW_START = '2026-12-17';
 
   const PHASES = [
     { key: 'foundation', name: 'Foundation', from: '2026-11-25', to: '2026-12-13', aim: 'Learn every exercise properly and make wall ball a habit.' },
