@@ -173,7 +173,7 @@ window.FEILE = (function () {
       'Hand passes off a wall in 30 s, weaker fist only. Count them.',
       'Stand on one leg with your eyes closed. Longest hold on each leg?',
       'Parkrun day: write down your time. It is the one to beat on 9 Jan.',
-      'Toe taps on a ball for 30 s. Count every touch.',
+      'Solo off both feet: how many solos in a row, swapping feet each time, before you lose it?',
       'Walk 20 m bouncing the sliotar on the hurl. Fewest drops wins.',
       'Keepy-uppy with a football, feet only. What is your best streak?',
       'Ten kicks at a target from 10 m, five each foot. Hits out of 10?',
