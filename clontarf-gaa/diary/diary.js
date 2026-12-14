@@ -6,7 +6,7 @@
   let P = null;
   // "Clontarf Senior Footballers" under "Clontarf GAA" reads as "Senior Footballers".
   const teamName = t => String(t.team_name || '').replace(/^clontarf\s+/i, '');
-  const { ticked, toggle, value, setValue, saved } = window.ACCOUNT;
+  const { ticked, toggle, setTicks, value, setValue, saved } = window.ACCOUNT;
 
   // A CoachSmart event as a timeline item: information only, no tick box.
   function csEvent(e) {
@@ -87,6 +87,8 @@
     ];
     return { d, b, wk, items };
   }
+  // The exercise boxes inside a session, with the ids sessionHtml gives them.
+  const subIds = it => (it.s.blocks || []).flatMap((b, bi) => b.items.map((_, xi) => `x:${it.id}:${bi}:${xi}`));
   const tickables = plan => plan.items.filter(i => i.s);
   const dayTicks = plan => {
     const ids = tickables(plan).map(i => i.id);
@@ -274,8 +276,20 @@
     }
     const id = e.target.dataset && e.target.dataset.tick;
     if (!id) return;
-    toggle(current, id);
-    const t = dayTicks(planDay(current));
+    const plan = planDay(current), on = e.target.checked;
+    const sess = plan.items.find(it => it.s && it.id === id);
+    const parent = !sess && id.startsWith('x:') && plan.items.find(it => it.s && id.startsWith('x:' + it.id + ':'));
+    if (sess && subIds(sess).length) {
+      // Ticking a session ticks every exercise in it; unticking clears them.
+      const ids = [id, ...subIds(sess)];
+      setTicks(current, ids, on);
+      ids.forEach(x => { const b = document.querySelector(`[data-tick="${x}"]`); if (b) b.checked = on; });
+    } else if (parent && on && !ticked(current, parent.id) && subIds(parent).every(x => x === id || ticked(current, x))) {
+      // The last exercise ticked: the session is done too.
+      setTicks(current, [id, parent.id], true);
+      const b = document.querySelector(`[data-tick="${parent.id}"]`); if (b) b.checked = true;
+    } else toggle(current, id);
+    const t = dayTicks(plan);
     const s = document.querySelector('.score'); if (s) s.innerHTML = `<b>${t.done}</b>/${t.total}`;
     strip();
   });

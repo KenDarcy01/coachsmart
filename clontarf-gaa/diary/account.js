@@ -230,6 +230,12 @@ window.ACCOUNT = (function () {
     if (store[d][id]) delete store[d][id]; else store[d][id] = 1;
     keep(); return push(d);
   }
+  // Several boxes at once (a session and its exercises), saved together.
+  function setTicks(d, ids, on) {
+    store[d] = store[d] || {};
+    ids.forEach(id => { if (on) store[d][id] = 1; else delete store[d][id]; });
+    keep(); return push(d);
+  }
   // Numbers the player types in (bodyweight, best sets), kept with the day's ticks.
   // Resolves true once the account has it, false if the save failed.
   const value = (d, id) => (store[d] && typeof store[d][id] === 'string') ? store[d][id] : '';
@@ -275,7 +281,7 @@ window.ACCOUNT = (function () {
   });
   boot();
   return {
-    ready, ticked, toggle, value, setValue, saved,
+    ready, ticked, toggle, setTicks, value, setValue, saved,
     published: () => published, team: () => team, events: () => events, local
   };
 })();
