@@ -60,7 +60,7 @@ const SESSIONS = [
   ['Quick feet', 'Home', 'Reaction and agility in a small space', 'Camogie', 12, [fixed(F.QUICKFEET)]],
   ['Club astro hurling wall', 'Home', 'With friends. Suggested day, or any day that suits your group', '', 30, [fixed(F.WALL_FOOTBALL), fixed(F.WALL_CAMOGIE)]],
   ['Jog at talking pace', 'Run', '20 minutes', '', 26, [fixed(F.jog(20))]],
-  ['Jog with friends', 'Run', '30 minutes at talking pace', '', 36, [fixed(F.jog(30, true))]],
+  ['Jog with friends', 'Run', '20 minutes at talking pace', '', 26, [fixed(F.jog(20, true))]],
   ['Team parkrun', 'Run', "St Anne's Park, 5 km", '', 45, [fixed(F.PARKRUN)]],
   ['Midweek run', 'Run', 'At chat pace', '', '', [runSection('thu')]],
   ['Long run', 'Run', 'At chat pace', '', '', [runSection('sat')]]
