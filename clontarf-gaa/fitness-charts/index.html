@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Fitness testing chart options</title>
+<meta name="claude:search" content="A SWOT analysis for the whole squad or one player, strength-for-size views (lifts against bodyweight, a per-kg league, weight classes, size trend) and sample charts for a GAA squad's fitness test results, built from made-up demo players: a player card, squad strip plots, the 1 km as a race, training groups, rank over time, small radar shapes, a quadrant scatter, a radar profile, a heatmap and a progress chart. Pick a player to highlight them in every chart.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f5f6fb,#0d1424);--card:light-dark(#fff,#16203a);--ink:light-dark(#1b2333,#eef1f8);--muted:light-dark(#5b6478,#a7b0c4);--line:light-dark(#e3e7f0,#28344f);--navy:light-dark(#1b3a6b,#8fb0e8);--red:#ed1b2e;--mid:light-dark(#eceef3,#2a3450)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:#1b3a6b;color:#fff;border-bottom:6px solid var(--red);padding:28px 16px 24px}
+.in{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(30px,4.6vw,46px)/1.05 Oswald,sans-serif;margin:0 0 8px;text-transform:uppercase;letter-spacing:.01em}
+header p{margin:0;max-width:70ch;opacity:.9}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:16px}
+select{font:16px Inter,sans-serif;padding:10px 12px;border-radius:10px;border:0;min-height:44px}
+.note{font-size:13px;opacity:.85}
+.grid{max-width:1240px;margin:0 auto;padding:0 16px 10px;display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));align-items:start}
+.band{max-width:1240px;margin:26px auto 12px;padding:0 16px;font:600 28px/1.1 Oswald,sans-serif;text-transform:uppercase;color:var(--navy)}
+.pc{background:#1b3a6b;color:#fff;border-radius:14px;padding:18px;border-top:6px solid var(--red);display:grid;gap:16px;grid-template-columns:minmax(0,180px) minmax(0,1fr)}
+@media(max-width:560px){.pc{grid-template-columns:1fr}}
+.pc .nm{font:600 22px/1.1 Oswald,sans-serif;text-transform:uppercase}.pc .big{font:600 68px/1 Oswald,sans-serif;margin-top:8px}.pc small{display:block;opacity:.85;font-size:13px}
+.att{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.att div{background:rgba(255,255,255,.1);border-radius:10px;padding:8px 10px}
+.att b{font:600 20px Oswald,sans-serif}.att span{font-size:13px;opacity:.85;display:block}.att i{display:block;height:5px;border-radius:3px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}.att u{display:block;height:100%;background:#fff}
+.badges{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.badges span{background:#fff;color:#1b3a6b;border-radius:999px;padding:4px 12px;font-size:13px;font-weight:600}.badges .w{background:var(--red);color:#fff}
+.sp{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr);gap:0 10px;align-items:center;margin:8px 0}
+.sp .lab{font-weight:600;font-size:14px}.sp .lab small{display:block;font-weight:400;color:var(--muted);font-size:12px}
+.trk{position:relative;height:60px}.trk>*{position:absolute}
+.trk .ln{left:0;right:0;top:28px;height:2px;background:var(--line)}.trk .iqr{top:20px;height:18px;background:var(--mid);border-radius:4px}
+.trk .mean{top:15px;width:2px;height:28px;background:var(--muted)}.trk .ic{top:23px;width:11px;height:11px;margin-left:-6px;transform:rotate(45deg);border:2px solid var(--ink);background:var(--card)}
+.trk .d{top:24px;width:10px;height:10px;margin-left:-5px;border-radius:50%;background:var(--navy);opacity:.5}
+.trk .me{top:20px;width:18px;height:18px;margin-left:-9px;border-radius:50%;background:var(--red);border:2px solid var(--card);z-index:2}
+.trk .val{top:0;transform:translateX(-50%);font-size:12px;font-weight:600;white-space:nowrap}.trk .e0,.trk .e1{top:42px;font-size:12px;color:var(--muted)}.trk .e0{left:0}.trk .e1{right:0}
+.gr{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}.gr h3{font:600 17px Oswald,sans-serif;margin:0 0 2px;text-transform:uppercase;color:var(--navy)}.gr p{margin:0 0 8px;font-size:13px;color:var(--muted)}
+.chip{display:flex;justify-content:space-between;gap:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 10px;margin-bottom:6px;font:14px Inter,sans-serif;cursor:pointer;min-height:40px;text-align:left}.chip.sel{border:2px solid var(--red)}
+.seg{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}.seg button{min-height:44px;padding:8px 16px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--navy);font:600 15px Inter,sans-serif;cursor:pointer}.seg button.on{background:#1b3a6b;border-color:#1b3a6b;color:#fff}
+.sw{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}@media(max-width:720px){.sw{grid-template-columns:1fr}}
+.sw>div{border-radius:14px;padding:14px;background:var(--bg);border:1px solid var(--line)}
+.sw .sh{display:flex;gap:12px;align-items:center;margin-bottom:6px}.sw .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;color:#fff;font:700 20px Inter,sans-serif;flex:none}
+.sw .q0 .ic,.sw .q2 .ic{background:#1b3a6b}.sw .q1 .ic,.sw .q3 .ic{background:#ed1b2e}.sw .q0,.sw .q2{border-top:6px solid #1b3a6b}.sw .q1,.sw .q3{border-top:6px solid #ed1b2e}
+.sw h3{font:600 22px/1.1 Oswald,sans-serif;text-transform:uppercase;margin:0;color:var(--navy)}.sw h3 em{font-style:normal;font-size:14px;background:var(--mid);color:var(--ink);border-radius:999px;padding:1px 9px;vertical-align:3px;margin-left:4px}.sw small{color:var(--muted);font-size:13px}
+.si{display:grid;grid-template-columns:minmax(0,96px) minmax(0,1fr);gap:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px;align-items:start}
+.si .bg{font:600 26px/1.05 Oswald,sans-serif;color:var(--navy);overflow-wrap:anywhere}.q1 .si .bg,.q3 .si .bg{color:#c6101f}
+.si .tx b{display:block;font-size:15px;line-height:1.3}.si .tx p{margin:6px 0 0;font-size:13px;color:var(--muted);line-height:1.4}.sw .none{color:var(--muted);margin:10px 4px}
+.mtr{display:flex;flex-wrap:wrap;gap:3px;margin-top:8px}.mtr i{width:11px;height:11px;border-radius:50%;background:var(--mid);border:1px solid var(--line)}.mtr i.on{background:#1b3a6b;border-color:#1b3a6b}.mtr i.r{background:#ed1b2e;border-color:#ed1b2e}
+.ppl{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px;align-items:center}.ppl button{width:34px;height:34px;border-radius:50%;border:2px solid var(--card);background:#1b3a6b;color:#fff;font:600 12px Inter,sans-serif;cursor:pointer;box-shadow:0 0 0 1px var(--line)}.q1 .ppl button,.q3 .ppl button{background:#c6101f}.ppl span{font-size:13px;color:var(--muted);margin-left:4px}
+.ds{position:relative;height:40px;margin:6px 4px 0}.ds>*{position:absolute}.ds .ln{left:0;right:0;top:13px;height:2px;background:var(--line)}.ds .d{top:9px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:var(--navy);opacity:.35}
+.ds .me{top:5px;width:17px;height:17px;margin-left:-8.5px;border-radius:50%;background:#ed1b2e;border:2px solid var(--card)}.ds .rf{top:3px;width:2px;height:22px;background:var(--ink)}.ds .rl{top:-12px;transform:translateX(-50%);font-size:11px;font-weight:600}
+.ds .e0,.ds .e1{top:24px;font-size:11px;color:var(--muted)}.ds .e0{left:0}.ds .e1{right:0}
+.vsb{margin-top:8px;display:grid;gap:4px}.vsb div{display:grid;grid-template-columns:80px minmax(0,1fr) 62px;gap:8px;align-items:center;font-size:12px}.vsb span{color:var(--muted)}.vsb i{height:10px;background:var(--mid);border-radius:4px;overflow:hidden}.vsb u{display:block;height:100%;background:var(--muted);border-radius:0 4px 4px 0}.vsb u.me{background:#ed1b2e}.vsb b{font-variant-numeric:tabular-nums}
+.spk{display:block;width:100%;margin-top:6px}
+@media(max-width:520px){.si{grid-template-columns:1fr;gap:4px}.si .bg{font-size:28px}.vsb div{grid-template-columns:70px minmax(0,1fr) 54px}}
+.tiles{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,170px),1fr))}
+.tile{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:var(--bg)}.tile span{font-size:13px;color:var(--muted);display:block}.tile b{font:600 30px/1.1 Oswald,sans-serif;color:var(--navy);display:block;margin:3px 0}
+.lg{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.lg th{text-align:left;padding:0;white-space:nowrap;border-bottom:1px solid var(--line)}.lg th button{background:none;border:0;font:600 13px Inter,sans-serif;color:var(--muted);cursor:pointer;padding:10px 8px;min-height:40px}.lg th button.on{color:var(--ink)}
+.lg td{padding:7px 8px;border-bottom:1px solid var(--line);white-space:nowrap}.lg tr{cursor:pointer}.lg tr.sel td{background:rgba(237,27,46,.08)}.lg tr.sel td.n{font-weight:600;color:var(--red);background:linear-gradient(rgba(237,27,46,.08),rgba(237,27,46,.08)),var(--card)}.lg td.n,.lg th:first-child{position:sticky;left:0;background:var(--card);z-index:1}
+.lg .bc{display:flex;align-items:center;gap:8px}.lg .bc i{display:block;height:10px;border-radius:0 4px 4px 0;background:var(--navy);flex:none}
+.cls{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums;margin-bottom:16px}.cls th,.cls td{padding:7px 8px;border-bottom:1px solid var(--line);text-align:right}.cls th:first-child,.cls td:first-child{text-align:left;color:var(--muted)}
+.cls thead th{font:600 15px Oswald,sans-serif;text-transform:uppercase;color:var(--navy)}.cls thead small{display:block;font:400 12px Inter,sans-serif;text-transform:none;color:var(--muted)}.cls td.best{font-weight:700}.cls td{white-space:nowrap}.cls td:first-child{white-space:normal}@media(max-width:560px){.cls{font-size:13px}.cls th,.cls td{padding:7px 4px}}
+.mini{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:6px}.mini button{background:none;border:2px solid transparent;border-radius:10px;padding:4px;color:var(--ink);font:12px Inter,sans-serif;cursor:pointer}.mini button.sel{border-color:var(--red)}
+section{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px}
+section.wide{grid-column:1/-1}
+h2{font:600 22px/1.15 Oswald,sans-serif;color:var(--navy);margin:0 0 4px;text-transform:uppercase}
+.why{color:var(--muted);margin:0 0 10px;font-size:15px}
+svg{display:block;width:100%;overflow:visible}
+svg text{fill:var(--ink);font:12px Inter,sans-serif}
+.tick{fill:var(--muted)}
+.ax{stroke:var(--line)}
+.q{font:600 13px Inter,sans-serif;fill:var(--muted)}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:var(--bg);padding:6px 9px;border-radius:8px;font-size:13px;display:none;z-index:9;max-width:240px}
+.hm{width:100%;border-collapse:separate;border-spacing:2px;font-size:13px}
+.hm th{font-weight:600;color:var(--muted);text-align:center;padding:4px;white-space:nowrap}
+.hm th.n{text-align:left}
+.hm td{text-align:center;padding:6px 4px;border-radius:4px;font-variant-numeric:tabular-nums;color:#1b2333}
+.hm td.n{text-align:left;background:none;color:var(--ink);white-space:nowrap;cursor:pointer}
+.hm tr.sel td.n{color:var(--red);font-weight:600}
+.scroll{overflow-x:auto}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:6px 0}
+.legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.tabs{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px}.tabs .in{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.tb{display:flex;gap:6px}.tb button{min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--navy);font:600 15px Inter,sans-serif;cursor:pointer}.tb button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+.tabs .jump{display:flex;flex-wrap:wrap;gap:6px;margin:0}.tabs .jump a{color:var(--navy);border:0;padding:8px 8px;font-size:14px;text-decoration:none;min-height:auto}.tabs .jump a:hover{text-decoration:underline}
+.band .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;margin-right:10px;vertical-align:2px}
+.band{scroll-margin-top:80px}.bandsub{max-width:1240px;margin:-6px auto 12px;padding:0 16px;color:var(--muted)}
+.foot{max-width:1240px;margin:0 auto;padding:0 16px 30px;color:var(--muted);font-size:13px}
+</style>
+</head>
+<body>
+<header><div class="in">
+<h1>Fitness testing: chart options</h1>
+<p>Sample charts for reading the Senior Footballers' test results. Each player's results are turned into T-scores: 50 is the squad average on the day, and every 10 points is one standard deviation, so tests in kg, cm and seconds can sit on one scale.</p>
+<div class="bar"><label>Highlight a player <select id="who"></select></label><span class="note">Made-up demo players. Latest full test day: 12 Dec 2026.</span></div>
+</div></header>
+<nav class="tabs"><div class="in"><div class="tb" role="tablist"><button type="button" role="tab" id="t-squad" aria-selected="true">The squad</button><button type="button" role="tab" id="t-player" aria-selected="false">One player</button></div><div class="jump" id="jump"></div></div></nav>
+<div class="view" id="v-squad">
+<h2 class="band" id="s1"><span class="num">1</span>Squad overview</h2><p class="bandsub">Where the squad stands on 12 Dec, in words and in one table.</p>
+<div class="grid"><section class="wide"><h2>Squad SWOT</h2><p class="why">Written automatically from the test results by fixed rules, so it rewrites itself after every test day. Opportunities are the quickest gains; threats are the risks to watch.</p><div class="sw" id="sw-sq"></div></section>
+<section class="wide"><h2>Every player, every test</h2><p class="why">Blue is above the squad, red below, grey about average. Sorted by average T. Blank means not tested that day. Tap a name to highlight the player.</p>
+<div class="legend"><span><i style="background:#c6101f"></i>35 or less</span><span><i style="background:#f3a6ad"></i>40</span><span><i style="background:#e6e8ee"></i>50</span><span><i style="background:#9db6e0"></i>60</span><span><i style="background:#1b3a6b"></i>65 or more</span></div>
+<div class="scroll"><table class="hm" id="heat"></table></div></section></div>
+<h2 class="band" id="s2"><span class="num">2</span>Strengths and gaps</h2><p class="bandsub">Who is strong at what, and how to group them for training.</p>
+<div class="grid"><section><h2>Where each player is strong</h2><p class="why">Speed and power (CMJ, 20 m sprint) across, strength (hex bar, bench, chin-ups) up. The lines are the squad average, so each corner says what a player needs next.</p><svg id="quad"></svg></section>
+<section><h2>Squad shapes</h2><p class="why">Every player's profile as a small radar. The inner ring is the squad average; a missed test sits on that ring. Tap one to select it.</p><div class="mini" id="minis"></div></section>
+<section class="wide"><h2>Who needs what</h2><p class="why">Each player goes in the group for their weakest area, weakest first. A ready-made list for splitting the squad in the gym or on the pitch.</p><div class="gr" id="groups"></div></section>
+<section class="wide"><h2>The 1 km as a race</h2><p class="why">Everyone's 12 Dec time replayed together: where each player is on the track when the fastest man finishes, at even pace. The marks are metres behind the winner.</p><svg id="race"></svg></section></div>
+<h2 class="band" id="s3"><span class="num">3</span>Strength for size</h2><p class="bandsub">Lifts set against bodyweight, so a light player lifting well gets credit.</p>
+<div class="grid"><section><h2>Pound for pound</h2><p class="why">Any test against bodyweight. Players above the solid line do better than their size predicts.</p><div class="seg" id="p4seg"></div><svg id="p4p"></svg><div class="legend"><span><i style="background:var(--muted);height:2px;vertical-align:4px"></i>Squad trend for that bodyweight</span><span id="p4leg"><i style="background:none;border-top:2px dashed var(--muted);height:0;vertical-align:4px"></i>Multiples of bodyweight</span></div><p class="why" id="p4note" style="margin-top:8px"></p></section>
+<section><h2>Stronger than their size predicts</h2><p class="why">Hex bar plus bench, compared with what the squad trend says a player of that bodyweight lifts. Blue lifts more than expected, red less.</p><svg id="exp"></svg></section>
+<section class="wide"><h2>Strength for size league</h2><p class="why">× BW is the lift divided by bodyweight. Lifted per kg adds hex bar and bench together. Tap a heading to sort, tap a row to select the player.</p><div class="scroll"><table class="lg" id="league"></table></div></section>
+<section class="wide"><h2>Weight classes</h2><p class="why">The squad split into three even bodyweight bands. The best band on each row is in bold. Below, each band is listed strongest for size first (hex bar + bench per kg).</p><div class="scroll"><table class="cls" id="cls"></table></div><div class="gr" id="clsp"></div></section>
+<section class="wide"><h2>Bigger, lighter, stronger?</h2><p class="why">Change in bodyweight against change in hex bar since 19 Sep. Each corner tells a different story about what the block did.</p><svg id="chg"></svg><p class="why" id="chgnote" style="margin-top:8px"></p></section></div>
+<h2 class="band" id="s4"><span class="num">4</span>Progress</h2><p class="bandsub">How the squad has moved since the first test day on 19 Sep.</p>
+<div class="grid"><section class="wide"><h2>Who improved since September</h2><p class="why">Average T on 19 Sep (grey dot) and 12 Dec (coloured dot) for everyone who did both. Blue moved up within the squad, red moved down.</p><svg id="prog"></svg></section>
+<section class="wide"><h2>Rank over time</h2><p class="why">Squad ranking by average T on the three full test days. Follow one line to see who is climbing.</p><svg id="bump"></svg></section></div>
+</div>
+<div class="view" id="v-player" hidden>
+<h2 class="band" id="p1"><span class="num">1</span>Summary</h2><p class="bandsub">What a player would see first in My tests.</p>
+<div class="grid"><section class="wide"><h2>Player card</h2><p class="why">One screen a player would screenshot: overall score, rank, every test in real numbers, the best test and the one to work on. Suits My tests on a phone.</p><div id="card"></div></section>
+<section class="wide"><h2 id="swptitle">Player SWOT</h2><p class="why">The same rules applied to one player against the squad.</p><div class="sw" id="sw-pl"></div></section></div>
+<h2 class="band" id="p2"><span class="num">2</span>Profile</h2><p class="bandsub">Every test, as a shape and in real numbers against the squad.</p>
+<div class="grid"><section><h2 id="rtitle">Player profile</h2><p class="why">Each spoke is one test, as a T-score. The grey ring is the squad average (50). The dashed shape is the same player on 14 Nov.</p><svg id="radar"></svg><div class="legend"><span><i style="background:var(--red)"></i>12 Dec</span><span><i style="background:transparent;border:2px dashed var(--navy)"></i>14 Nov</span><span><i style="background:var(--mid)"></i>Squad average</span></div></section>
+<section><h2>Where you sit in the squad</h2><p class="why">Real numbers, not scores. Each dot is a team-mate, and right is better on every row.</p><div class="legend"><span><i style="background:var(--red);border-radius:50%;width:10px"></i>Selected player</span><span><i style="background:var(--navy);opacity:.5;border-radius:50%;width:10px"></i>Team-mates</span><span><i style="background:var(--mid)"></i>Middle half of the squad</span><span><i style="background:var(--muted);width:2px"></i>Squad average</span><span><i style="border:2px solid var(--ink);width:10px;transform:rotate(45deg)"></i>Inter-county average</span></div><div id="strip"></div></section></div>
+<h2 class="band" id="p3"><span class="num">3</span>Strength for size</h2><p class="bandsub">The player's lifts set against bodyweight.</p>
+<div class="grid"><section class="wide"><h2 id="sztitle">Strength for size</h2><p class="why">The selected player's lifts set against bodyweight, on 12 Dec.</p><div class="tiles" id="tiles"></div></section>
+<section class="wide"><h2>Where you sit for size</h2><p class="why">The same squad view, in size-adjusted numbers. Jump power is worked out from CMJ height and bodyweight (Sayers formula); sprint momentum is bodyweight × average speed over the 20 m.</p><div id="sstrip"></div></section></div>
+</div>
+<p class="foot" style="margin-top:14px">Sample built from the demo data now in the diary. The squad view suits the dashboard's Testing tab; the player view suits a player's My tests.</p>
+<div class="tip" id="tip"></div>
+<script>
+{
+const NAMES={1575:"Cian Brennan",1576:"Pádraig Hughes",1577:"Gavin Healy",1578:"Niall Farrell",1579:"Dylan Kelly",1580:"Ryan Healy",1581:"Stephen Lynch",1582:"Ruairí Moran",1583:"Eoin Farrell",1584:"Shane McGrath",1585:"Seán Gallagher",1586:"Tom Hughes",1587:"Seán O'Brien",1588:"Mark Fitzgerald",1589:"Gavin O'Brien",1590:"James Power",1591:"David O'Neill",1592:"Aidan Healy",1593:"Declan Brennan",1594:"Kevin Power",1595:"Eoin McCarthy",1596:"Gavin Brennan",1597:"Tadhg McGrath",1598:"Colm Power",1599:"Mark Flynn",1600:"James Lynch",1601:"Aidan Kennedy",1602:"Mark Keane",1603:"Tadhg Doyle",1604:"Conor O'Brien"};
+const RAW="1|1575|k201,s3.17,b97.5,w79.2,u26,c38,h155;1|1577|k206,s3.21,b80,w78.1,u39.5,c44.8,h172.5;1|1578|k223,s2.99,b105,w86.3,u45,c37.9,h167.5;1|1579|k217,s2.88,b75,w86.6,c33.9,h142.5;1|1581|k202,s3.11,b90,w86.2,u36.5,c34.6,h172.5;1|1583|s3.08,b75,w69.9,u31,c45.3,h105;1|1585|k203,s2.97,b110,w90.7,u48.5,c35.6,h215;1|1586|k210,s3.12,b105,w92.9,u43,c39.4,h172.5;1|1587|k188,s3.02,b135,w89.5,u46.5,c38.5,h155;1|1588|k219,s3.07,b90,w80,u33,c38,h122.5;1|1589|k223,s3.25,b85,w81.8,u51,c34.2,h172.5;1|1590|k186,s3.13,b105,w72.3,u46,c40.6,h157.5;1|1591|k205,s2.83,b100,w80.8,u37,c35.9,h167.5;1|1592|k214,s3.06,b75,w79.6,u29.5,c44.9,h162.5;1|1593|k211,s2.91,b115,w84.1,u37.5,h177.5;1|1594|k224,s3.11,b92.5,w89.6,u35.5,c38.8,h172.5;1|1595|k201,s2.93,b90,w74.7,u47.5,c48.1,h147.5;1|1596|k189,s3.17,b115,w82.9,u44,c47.7,h162.5;1|1597|s3.23,b60,w75,u14.5,c34.7,h100;1|1598|k193,s3.08,b100,w76.1,u43.5,c39.6,h182.5;1|1599|k203,s3,b90,w84.9,u32.5,c41.5,h170;1|1600|k208,s2.94,b80,w72.5,u55.5,c41,h157.5;1|1601|k189,s2.95,b92.5,w62.2,u37,c43,h150;1|1603|k203,s3.16,b92.5,w82.1,u39.5,c32.9,h145;1|1604|k216,s3.03,b100,w93.8,u42.5,c39.7,h202.5;3|1575|k196,s3.19,b102.5,w79.6,u32.5,c36.7,h160;3|1577|k201,s3.1,b82.5,w76.9,u42,h175;3|1578|k218,s2.89,b102.5,w86.7,u43;3|1579|k210,s2.9,b77.5,w86.9,u27.5,c37.7,h147.5;3|1580|k211,b85,w79.6,u40.5,c42.1,h155;3|1581|k202,b92.5,w87.4,u34,c36.8,h180;3|1582|k210,s2.94,b97.5,w79,u49,c34.2,h162.5;3|1583|k207,s3.08,b80,w68,u26,c44.6,h115;3|1584|k214,s3.02,b80,w68.6,u46.5,c47.3,h130;3|1585|k196,s2.97,b112.5,w87.6,u57,c37.9,h220;3|1586|k204,s3,b107.5,w91.2,u43.5,c36,h182.5;3|1587|k180,s3.06,b140,w88.6,u43.5,c41.4,h162.5;3|1588|k221,s2.98,b92.5,w80.6,u37.5,c39.4,h130;3|1589|k213,s3.15,b87.5,w81.3,u55.5,c35.4,h172.5;3|1590|k185,s3.14,b107.5,w71.8,u42.5,c41.6,h167.5;3|1592|k209,s3.05,b77.5,w78,u36.5,c44.6,h170;3|1593|k211,s2.89,b112.5,w84.6,u35,c44.4,h187.5;3|1595|k200,s2.96,b95,w73.7,u53,c46.3,h150;3|1596|k192,s3.15,b115,w81.4,u47,c48.9,h165;3|1599|k201,s2.99,b90,w82.8,u32,c44.6,h182.5;3|1600|s2.87,b80,w73,u52.5,c42.9,h160;3|1601|k192,s2.97,b87.5,w61.1,u38.5,c46.9,h150;3|1602|s2.92,b105,w69,u66.5,c43.8,h160;3|1603|k205,s3.09,b95,w82.3,u43,c31.9,h155;4|1575|k198,s3.15,b100,w78.4,u30.5,c39.9,h162.5;4|1576|k205,b105,w83.4,u28,c36.8,h147.5;4|1577|k199,s3.05,b85,w77.1,u42,c44,h177.5;4|1578|k206,s2.9,b105,w86.5,u47.5,c37.9,h170;4|1579|k215,s2.95,b77.5,w85,u30,c41.2,h155;4|1580|k202,s3.18,b85,w76.1,u42,c41.7,h155;4|1581|k206,s3.15,b92.5,w85,u41,c33.4,h182.5;4|1582|k211,s2.94,b97.5,w78.1,u49,c34.2,h165;4|1583|k216,s3.05,b82.5,w67.8,u29.5,c42.6,h110;4|1585|k196,s3.06,b115,w88.8,c36.4,h220;4|1586|k206,s3.11,b107.5,w92.1,u45.5,c38.7,h175;4|1587|k181,s3.05,b142.5,w86.1,u48,c40.6,h167.5;4|1589|k216,s3.14,b87.5,w82.8,u59,c35.7,h182.5;4|1590|k184,s3.15,b107.5,w73.3,u46.5,c41.4;4|1591|k191,s2.91,b107.5,w78.8,u42,c40.4,h172.5;4|1592|k213,s2.97,b82.5,w76.7,u35.5,c45.2,h167.5;4|1595|k194,s2.84,b95,w73,u53,c46.5,h150;4|1596|k184,b117.5,w82.9,u44.5,c47.7,h165;4|1597|k212,s3.19,b60,w73.5,u16.5,c30.8,h102.5;4|1599|s3,b95,w83.5,u39.5,c43.7,h180;4|1601|s2.85,b87.5,w60.4,u43.5,c43.7,h147.5;4|1602|k195,s2.87,b100,w68.9,u70.5,c45.9,h162.5;4|1603|k192,s3.02,b92.5,w81.6,u43,c34.7,h157.5;4|1604|k208,s2.95,b105,w93.4,u44.5,c39.4,h205";
+const TESTS=[["c","CMJ",1],["s","20 m sprint",-1],["h","Hex bar",1],["b","Bench",1],["u","Chin-ups",1],["k","1 km",-1]];
+const days={};
+RAW.split(";").forEach(r=>{const[d,p,v]=r.split("|");const o={};v.split(",").forEach(x=>{o[x[0]]=+x.slice(1)});(days[d]=days[d]||{})[p]=o});
+function score(d){const v=days[d],out={};for(const p in v)out[p]={};for(const[k,,dir]of TESTS){const xs=Object.values(v).map(o=>o[k]).filter(x=>x!==undefined);if(!xs.length)continue;const m=xs.reduce((a,b)=>a+b)/xs.length,sd=Math.sqrt(xs.reduce((a,b)=>a+(b-m)**2,0)/xs.length);for(const p in v)if(v[p][k]!==undefined)out[p][k]=50+10*dir*(v[p][k]-m)/sd}return out}
+const T={1:score(1),3:score(3),4:score(4)};
+const avg=a=>{a=a.filter(x=>x!==undefined);return a.length?a.reduce((x,y)=>x+y)/a.length:undefined};
+const r1=x=>Math.round(x*10)/10;
+const avgT=o=>avg(TESTS.map(t=>o[t[0]]));
+const last=T[4];
+const ranked=Object.keys(last).sort((a,b)=>avgT(last[b])-avgT(last[a]));
+let sel=ranked[0];
+const who=document.getElementById("who");
+who.innerHTML=ranked.map(p=>`<option value="${p}">${NAMES[p]}</option>`).join("");
+who.onchange=()=>{sel=who.value;draw()};
+const tip=document.getElementById("tip");
+function hover(el,text){el.addEventListener("pointerenter",e=>{tip.textContent=text;tip.style.display="block"});el.addEventListener("pointermove",e=>{tip.style.left=Math.min(e.clientX+12,innerWidth-250)+"px";tip.style.top=e.clientY+12+"px"});el.addEventListener("pointerleave",()=>tip.style.display="none")}
+const NS="http://www.w3.org/2000/svg";
+function el(tag,at,parent,text){const e=document.createElementNS(NS,tag);for(const k in at)e.setAttribute(k,at[k]);if(text!==undefined)e.textContent=text;parent.appendChild(e);return e}
+
+function quad(){
+  const svg=document.getElementById("quad");svg.innerHTML="";
+  const W=svg.clientWidth||520,H=Math.min(W*.8,460),L=40,R=14,Tp=14,B=40;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const pts=ranked.map(p=>({p,x:avg(["c","s"].map(k=>last[p][k])),y:avg(["h","b","u"].map(k=>last[p][k]))})).filter(o=>o.x!==undefined&&o.y!==undefined);
+  const lo=25,hi=75,sx=v=>L+(W-L-R)*(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo),sy=v=>Tp+(H-Tp-B)*(1-(Math.max(lo,Math.min(hi,v))-lo)/(hi-lo));
+  [[lo,50,50,hi,"Strong, needs speed"],[50,hi,50,hi,"Strong and fast"],[lo,50,lo,50,"Needs both"],[50,hi,lo,50,"Fast, needs strength"]].forEach(([x0,x1,y0,y1,t],i)=>{el("rect",{x:sx(x0),y:sy(y1),width:sx(x1)-sx(x0),height:sy(y0)-sy(y1),fill:i===1?"rgba(27,58,107,.07)":i===2?"rgba(237,27,46,.06)":"transparent"},svg);el("text",{x:i%2?sx(x1)-8:sx(x0)+8,y:y1===hi?sy(y1)+18:sy(y0)-8,"text-anchor":i%2?"end":"start",class:"q"},svg,t)});
+  el("line",{x1:sx(50),x2:sx(50),y1:Tp,y2:H-B,class:"ax","stroke-width":1.5},svg);el("line",{x1:L,x2:W-R,y1:sy(50),y2:sy(50),class:"ax","stroke-width":1.5},svg);
+  [30,40,50,60,70].forEach(v=>{el("text",{x:sx(v),y:H-B+16,"text-anchor":"middle",class:"tick"},svg,v);el("text",{x:L-8,y:sy(v)+4,"text-anchor":"end",class:"tick"},svg,v)});
+  el("text",{x:(L+W-R)/2,y:H-6,"text-anchor":"middle",class:"tick"},svg,"Speed and power (T) →");
+  el("text",{x:12,y:(Tp+H-B)/2,transform:`rotate(-90 12 ${(Tp+H-B)/2})`,"text-anchor":"middle",class:"tick"},svg,"Strength (T) →");
+  pts.sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(o=>{const on=o.p===sel;const g=el("g",{},svg);el("circle",{cx:sx(o.x),cy:sy(o.y),r:14,fill:"transparent"},g);el("circle",{cx:sx(o.x),cy:sy(o.y),r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);if(on)el("text",{x:sx(o.x)+12,y:sy(o.y)+4,style:"font-weight:600"},g,NAMES[o.p]);hover(g,`${NAMES[o.p]}: speed and power ${r1(o.x)}, strength ${r1(o.y)}`);g.style.cursor="pointer";g.onclick=()=>{sel=o.p;who.value=sel;draw()}});
+}
+
+function radar(){
+  const svg=document.getElementById("radar");svg.innerHTML="";document.getElementById("rtitle").textContent=NAMES[sel];
+  const W=svg.clientWidth||520,H=Math.min(W,400),cx=W/2,cy=H/2,R=Math.min(W,H)/2-46;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const n=TESTS.length,ang=i=>-Math.PI/2+2*Math.PI*i/n,rr=v=>R*(Math.max(20,Math.min(80,v))-20)/60,P=(i,v)=>[cx+rr(v)*Math.cos(ang(i)),cy+rr(v)*Math.sin(ang(i))];
+  [30,40,60,70,80].forEach(v=>el("polygon",{points:TESTS.map((t,i)=>P(i,v).join(",")).join(" "),fill:"none",class:"ax"},svg));
+  el("polygon",{points:TESTS.map((t,i)=>P(i,50).join(",")).join(" "),fill:"var(--mid)",stroke:"var(--muted)","stroke-width":1},svg);
+  TESTS.forEach((t,i)=>{const[x,y]=P(i,80);el("line",{x1:cx,y1:cy,x2:x,y2:y,class:"ax"},svg);const[lx,ly]=[cx+(R+22)*Math.cos(ang(i)),cy+(R+22)*Math.sin(ang(i))];el("text",{x:lx,y:ly+4,"text-anchor":Math.abs(lx-cx)<10?"middle":lx>cx?"start":"end",style:"font-weight:600"},svg,t[1])});
+  const shape=(o,at)=>{const ks=TESTS.map((t,i)=>o&&o[t[0]]!==undefined?P(i,o[t[0]]):null);if(ks.filter(Boolean).length<3)return;el("polygon",{points:ks.map((p,i)=>(p||P(i,50)).join(",")).join(" "),...at},svg)};
+  shape(T[3][sel],{fill:"none",stroke:"var(--navy)","stroke-width":2,"stroke-dasharray":"5 4"});
+  shape(last[sel],{fill:"rgba(237,27,46,.18)",stroke:"#ed1b2e","stroke-width":2.5});
+  TESTS.forEach((t,i)=>{const v=last[sel][t[0]];if(v===undefined)return;const[x,y]=P(i,v);const g=el("g",{},svg);el("circle",{cx:x,cy:y,r:12,fill:"transparent"},g);el("circle",{cx:x,cy:y,r:4.5,fill:"#ed1b2e",stroke:"var(--card)","stroke-width":2},g);hover(g,`${t[1]}: T ${r1(v)}${T[3][sel]&&T[3][sel][t[0]]!==undefined?` (14 Nov ${r1(T[3][sel][t[0]])})`:""}`)});
+}
+
+function colour(v){const stops=[[35,[198,16,31]],[42,[243,166,173]],[50,[230,232,238]],[58,[157,182,224]],[65,[27,58,107]]];v=Math.max(35,Math.min(65,v));for(let i=1;i<stops.length;i++)if(v<=stops[i][0]){const[a,c0]=stops[i-1],[b,c1]=stops[i],f=(v-a)/(b-a);return`rgb(${c0.map((c,j)=>Math.round(c+(c1[j]-c)*f)).join(",")})`}}
+function heat(){
+  const t=document.getElementById("heat");
+  t.innerHTML=`<thead><tr><th class="n">Player</th>${TESTS.map(x=>`<th>${x[1]}</th>`).join("")}<th>Avg T</th></tr></thead><tbody>${ranked.map(p=>{const a=avgT(last[p]);return`<tr data-p="${p}" class="${p===sel?"sel":""}"><td class="n">${NAMES[p]}</td>${TESTS.map(x=>{const v=last[p][x[0]];return v===undefined?"<td></td>":`<td style="background:${colour(v)};${v>=60||v<=38?"color:#fff":""}">${Math.round(v)}</td>`}).join("")}<td style="background:${colour(a)};font-weight:600;${a>=60||a<=38?"color:#fff":""}">${r1(a)}</td></tr>`}).join("")}</tbody>`;
+  t.querySelectorAll("tr[data-p]").forEach(r=>r.onclick=()=>{sel=r.dataset.p;who.value=sel;draw()});
+}
+
+function prog(){
+  const svg=document.getElementById("prog");svg.innerHTML="";
+  const rows=Object.keys(last).filter(p=>T[1][p]).map(p=>({p,a:avgT(T[1][p]),b:avgT(last[p])})).filter(o=>o.a!==undefined&&o.b!==undefined).sort((x,y)=>(y.b-y.a)-(x.b-x.a));
+  const W=svg.clientWidth||1000,rh=24,Tp=24,H=Tp+rows.length*rh+30,L=Math.min(170,W*.36),R=60;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const lo=25,hi=70,sx=v=>L+(W-L-R)*(v-lo)/(hi-lo);
+  [30,40,50,60,70].forEach(v=>{el("line",{x1:sx(v),x2:sx(v),y1:Tp-6,y2:H-26,class:"ax","stroke-dasharray":v===50?"":"2 4"},svg);el("text",{x:sx(v),y:H-8,"text-anchor":"middle",class:"tick"},svg,v)});
+  el("text",{x:sx(50),y:12,"text-anchor":"middle",class:"tick"},svg,"Squad average");
+  rows.forEach((o,i)=>{const y=Tp+i*rh+rh/2,up=o.b>=o.a,on=o.p===sel,c=up?"var(--navy)":"#ed1b2e";const g=el("g",{},svg);
+    el("rect",{x:0,y:y-rh/2,width:W,height:rh,fill:on?"rgba(237,27,46,.08)":"transparent"},g);
+    el("text",{x:L-10,y:y+4,"text-anchor":"end",style:on?"font-weight:600":""},g,NAMES[o.p]);
+    el("line",{x1:sx(o.a),x2:sx(o.b),y1:y,y2:y,stroke:c,"stroke-width":2},g);
+    el("circle",{cx:sx(o.a),cy:y,r:4.5,fill:"var(--muted)"},g);el("circle",{cx:sx(o.b),cy:y,r:5.5,fill:c,stroke:"var(--card)","stroke-width":2},g);
+    el("text",{x:W-R+8,y:y+4,class:"tick"},g,(up?"+":"")+r1(o.b-o.a));
+    hover(g,`${NAMES[o.p]}: ${r1(o.a)} on 19 Sep → ${r1(o.b)} on 12 Dec`);g.style.cursor="pointer";g.onclick=()=>{sel=o.p;who.value=sel;draw()}});
+}
+
+const $=id=>document.getElementById(id);
+const UNIT={c:" cm",s:" s",h:" kg",b:" kg",u:" pts",k:"",w:" kg"};
+const fmt=(k,v)=>k==="k"?`${Math.floor(v/60)}:${String(Math.round(v%60)).padStart(2,"0")}`:k==="s"?v.toFixed(2):String(r1(v));
+const IC={c:41.1,s:3.09};
+const DOM=[["Speed and power",["c","s"],"CMJ and 20 m sprint"],["Strength",["h","b","u"],"Hex bar, bench and chin-ups"],["Engine",["k"],"1 km time trial"]];
+const D4=days[4];
+const pick=p=>{sel=p;who.value=p;draw()};
+
+function card(){
+  const o=last[sel],a=avgT(o),rank=ranked.indexOf(sel)+1,sep=T[1][sel]?avgT(T[1][sel]):undefined;
+  const have=TESTS.filter(t=>o[t[0]]!==undefined).sort((x,y)=>o[y[0]]-o[x[0]]),best=have[0],worst=have[have.length-1];
+  $("card").innerHTML=`<div class="pc"><div><div class="nm">${NAMES[sel]}</div><div class="big">${r1(a)}</div><small>Average T on 12 Dec</small><small>Ranked ${rank} of ${ranked.length}</small><small>${sep===undefined?"No September test":`${a>=sep?"Up":"Down"} ${r1(Math.abs(a-sep))} since 19 Sep`}</small>
+    <div class="badges"><span>Best: ${best[1]}</span><span class="w">Work on: ${worst[1]}</span></div></div>
+    <div class="att">${TESTS.map(([k,l])=>o[k]===undefined?`<div><span>${l}</span><b>–</b><span>Not tested</span></div>`:`<div><span>${l}</span><b>${fmt(k,D4[sel][k])}${UNIT[k]}</b><span>T ${Math.round(o[k])}</span><i><u style="width:${Math.max(4,Math.min(100,(o[k]-20)/60*100))}%"></u></i></div>`).join("")}</div></div>`;
+}
+
+function stripRow(box,l,sub,vals,dir,f,ic){
+  const ps=Object.keys(vals).filter(p=>vals[p]!==undefined),xs=ps.map(p=>vals[p]).sort((a,b)=>a-b);
+  const lo=xs[0],hi=xs[xs.length-1],pad=(hi-lo)*.05,pos=v=>Math.max(0,Math.min(100,100*(dir>0?v-lo+pad:hi-v+pad)/(hi-lo+2*pad)));
+  const q=g=>{const i=(xs.length-1)*g,a=Math.floor(i);return xs[a]+(xs[Math.min(a+1,xs.length-1)]-xs[a])*(i-a)};
+  const m=xs.reduce((a,b)=>a+b)/xs.length,a=pos(q(.25)),b=pos(q(.75));
+  const row=document.createElement("div");row.className="sp";
+  const mine=vals[sel];
+  row.innerHTML=`<div class="lab">${l}<small>${mine===undefined?"Not tested":sub}</small></div><div class="trk"><span class="ln"></span><span class="iqr" style="left:${Math.min(a,b)}%;width:${Math.abs(a-b)}%"></span><span class="mean" style="left:${pos(m)}%"></span>${ic?`<span class="ic" style="left:${pos(ic)}%"></span>`:""}<span class="e0">${f(dir>0?lo:hi)}</span><span class="e1">${f(dir>0?hi:lo)}</span></div>`;
+  const trk=row.querySelector(".trk");
+  ps.filter(p=>p!==sel).forEach(p=>{const d=document.createElement("span");d.className="d";d.style.left=pos(vals[p])+"%";d.style.cursor="pointer";d.onclick=()=>pick(p);hover(d,`${NAMES[p]}: ${f(vals[p])}`);trk.appendChild(d)});
+  if(mine!==undefined){const d=document.createElement("span");d.className="me";d.style.left=pos(mine)+"%";hover(d,`${NAMES[sel]}: ${f(mine)} (squad average ${f(m)})`);trk.appendChild(d);const v=document.createElement("span");v.className="val";v.style.left=Math.max(7,Math.min(93,pos(mine)))+"%";v.textContent=f(mine);trk.appendChild(v)}
+  box.appendChild(row);
+}
+function strip(){
+  const box=$("strip");box.innerHTML="";
+  TESTS.forEach(([k,l,dir])=>{const vals={};for(const p in D4)vals[p]=D4[p][k];stripRow(box,l,dir>0?"Higher is better":"Lower is better",vals,dir,v=>fmt(k,v)+UNIT[k],IC[k])});
+}
+
+const lin=pts=>{const mx=avg(pts.map(o=>o.x)),my=avg(pts.map(o=>o.y));let a=0,b=0,c=0;pts.forEach(o=>{a+=(o.x-mx)*(o.y-my);b+=(o.x-mx)**2;c+=(o.y-my)**2});const m=b?a/b:0;return{m,c:my-m*mx,r:b&&c?a/Math.sqrt(b*c):0}};
+const totFit=lin(ranked.filter(p=>D4[p].w&&D4[p].h&&D4[p].b).map(p=>({x:D4[p].w,y:D4[p].h+D4[p].b})));
+const SZ={};
+ranked.forEach(p=>{const o=D4[p],z=SZ[p]={w:o.w,u:o.u};if(!o.w)return;if(o.h)z.hx=o.h/o.w;if(o.b)z.bx=o.b/o.w;if(o.h&&o.b){z.tot=(o.h+o.b)/o.w;z.exp=o.h+o.b-(totFit.m*o.w+totFit.c)}if(o.s)z.mom=o.w*20/o.s;if(o.c){z.pw=60.7*o.c+45.3*o.w-2055;z.pwk=z.pw/o.w}});
+const rankOf=(k,p)=>{if(SZ[p][k]===undefined)return null;const xs=ranked.filter(q=>SZ[q][k]!==undefined);return[xs.filter(q=>SZ[q][k]>SZ[p][k]).length+1,xs.length]};
+const sgn=(v,d)=>(v>0?"+":v<0?"−":"")+(d?Math.abs(v).toFixed(d):Math.round(Math.abs(v)));
+
+function tiles(){
+  const z=SZ[sel],o=D4[sel],sep=days[1][sel],rk=k=>{const r=rankOf(k,sel);return r?`${ord(r[0])} of ${r[1]} in the squad`:"Not tested on 12 Dec"};
+  $("sztitle").textContent=`${NAMES[sel]}: strength for size`;
+  const t=[["Bodyweight",`${r1(z.w)} kg`,sep&&sep.w?(Math.abs(z.w-sep.w)<.05?"Same as 19 Sep":`${z.w>sep.w?"Up":"Down"} ${r1(Math.abs(z.w-sep.w))} kg since 19 Sep`):"No September weight"],
+    ["Hex bar ÷ bodyweight",z.hx?z.hx.toFixed(2)+"×":"–",z.hx?`${o.h} kg. ${rk("hx")}`:rk("hx")],
+    ["Bench ÷ bodyweight",z.bx?z.bx.toFixed(2)+"×":"–",z.bx?`${o.b} kg. ${rk("bx")}`:rk("bx")],
+    ["Lifted per kg of bodyweight",z.tot?z.tot.toFixed(2)+" kg":"–",z.tot?`Hex bar + bench. ${rk("tot")}`:"Needs hex bar and bench"],
+    ["Against the size trend",z.exp===undefined?"–":(Math.abs(z.exp)<.5?"0":sgn(z.exp))+" kg",z.exp===undefined?"Needs hex bar and bench":Math.abs(z.exp)<.5?`Right on the squad trend for ${r1(z.w)} kg`:`${z.exp>=0?"More":"Less"} than the squad trend predicts at ${r1(z.w)} kg`]];
+  $("tiles").innerHTML=t.map(([l,v,sub])=>`<div class="tile"><span>${l}</span><b>${v}</b><span>${sub}</span></div>`).join("");
+}
+
+function nice(lo,hi,n){const raw=(hi-lo)/n,p=10**Math.floor(Math.log10(raw)),st=[1,2,2.5,5,10].map(m=>m*p).find(v=>v>=raw),out=[];for(let v=Math.ceil(lo/st-1e-9)*st;v<=hi+1e-9;v+=st)out.push(+v.toFixed(6));return out}
+function scat(id,pts,o){
+  const svg=$(id);svg.innerHTML="";
+  const W=svg.clientWidth||520,H=Math.max(300,Math.min(W*.8,440)),L=48,R=14,Tp=14,B=40;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const ext=(a,pad,min)=>{let lo=Math.min(...a),hi=Math.max(...a);if(o.zero){lo=Math.min(lo,-min);hi=Math.max(hi,min)}const d=(hi-lo||1)*pad;return[lo-d,hi+d]};
+  const[x0,x1]=ext(pts.map(q=>q.x),.1,2),[y0,y1]=ext(pts.map(q=>q.y),o.zero&&W<480?.24:.12,5);
+  const sx=v=>L+(W-L-R)*(v-x0)/(x1-x0),sy=v=>{const g=(v-y0)/(y1-y0);return Tp+(H-Tp-B)*(o.inv?g:1-g)};
+  const cp=el("clipPath",{id:id+"clip"},svg);el("rect",{x:L,y:Tp,width:W-L-R,height:H-Tp-B},cp);
+  const fx=o.fx||(v=>v),fy=o.fy||(v=>v);
+  nice(x0,x1,W<480?4:6).forEach(v=>el("text",{x:sx(v),y:H-B+16,"text-anchor":"middle",class:"tick"},svg,fx(v)));
+  nice(y0,y1,6).forEach(v=>{el("line",{x1:L,x2:W-R,y1:sy(v),y2:sy(v),class:"ax"},svg);el("text",{x:L-8,y:sy(v)+4,"text-anchor":"end",class:"tick"},svg,fy(v))});
+  if(o.zero){el("line",{x1:sx(0),x2:sx(0),y1:Tp,y2:H-B,stroke:"var(--muted)","stroke-width":1.5},svg);el("line",{x1:L,x2:W-R,y1:sy(0),y2:sy(0),stroke:"var(--muted)","stroke-width":1.5},svg);
+    o.zero.forEach((t,i)=>el("text",{x:i%2?W-R-6:L+6,y:i<2?Tp+14+(W<480&&i%2?16:0):H-B-8-(W<480&&i%2?16:0),"text-anchor":i%2?"end":"start",class:"q",style:"paint-order:stroke;stroke:var(--card);stroke-width:4px"},svg,t))}
+  (o.rat||[]).forEach(r=>{el("line",{x1:sx(x0),y1:sy(x0*r),x2:sx(x1),y2:sy(x1*r),stroke:"var(--muted)","stroke-dasharray":"5 5","stroke-width":1.5,"clip-path":`url(#${id}clip)`},svg);
+    const lx=Math.min(x1,y1/r)-(x1-x0)*.012;if(lx*r>y0)el("text",{x:sx(lx)-4,y:Math.max(Tp+12,sy(lx*r)-8),"text-anchor":"end",class:"q"},svg,W<480?`${r}×`:`${r}× bodyweight`)});
+  if(o.trend){const f=lin(pts);el("line",{x1:sx(x0),y1:sy(f.m*x0+f.c),x2:sx(x1),y2:sy(f.m*x1+f.c),stroke:"var(--muted)","stroke-width":2,"clip-path":`url(#${id}clip)`},svg)}
+  el("text",{x:(L+W-R)/2,y:H-6,"text-anchor":"middle",class:"tick"},svg,o.xl);
+  el("text",{x:12,y:(Tp+H-B)/2,transform:`rotate(-90 12 ${(Tp+H-B)/2})`,"text-anchor":"middle",class:"tick"},svg,o.yl);
+  pts.slice().sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(q=>{const on=q.p===sel,g=el("g",{},svg),X=sx(q.x),Y=sy(q.y),far=X>L+(W-L-R)*.6;
+    el("circle",{cx:X,cy:Y,r:14,fill:"transparent"},g);el("circle",{cx:X,cy:Y,r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);
+    if(on)el("text",{x:X+(far?-12:12),y:Y+4,"text-anchor":far?"end":"start",style:"font-weight:600;paint-order:stroke;stroke:var(--card);stroke-width:4px"},g,o.lab(q));
+    hover(g,o.tip(q));g.style.cursor="pointer";g.onclick=()=>pick(q.p)});
+}
+
+let pk="h";
+const PK=[["h","Hex bar","Hex bar 1RM (kg)",[1.5,2,2.5],["more","less"]],["b","Bench","Bench (kg)",[1,1.25,1.5],["more","less"]],["u","Chin-ups","Chin-ups (points)",null,["more","fewer"]],["c","CMJ","CMJ (cm)",null,["higher","lower"]],["s","20 m sprint","20 m sprint (s), faster is up",null,["slower","faster"]],["k","1 km","1 km (min:sec), faster is up",null,["slower","faster"]]];
+function p4p(){
+  $("p4seg").innerHTML=PK.map(([k,l])=>`<button type="button" data-k="${k}" class="${k===pk?"on":""}">${l}</button>`).join("");
+  $("p4seg").querySelectorAll("button").forEach(b=>b.onclick=()=>{pk=b.dataset.k;p4p()});
+  const[,nm,yl,rat,wd]=PK.find(x=>x[0]===pk),dir=dirOf(pk);
+  const pts=Object.keys(D4).filter(p=>D4[p].w&&D4[p][pk]!==undefined).map(p=>({p,x:D4[p].w,y:D4[p][pk]})),f=lin(pts);
+  $("p4leg").style.display=rat?"":"none";
+  $("p4note").textContent=Math.abs(f.r)<.15?`${nm}: bodyweight makes almost no difference in this squad, so size is no excuse here.`:`${nm}: every extra 10 kg of bodyweight goes with about ${dlt(pk,10*f.m)} ${wd[f.m>0?0:1]} in this squad.`;
+  const val=q=>`${fmt(pk,q.y)}${UNIT[pk]}`,ex=q=>dir*(q.y-(f.m*q.x+f.c));
+  scat("p4p",pts,{xl:"Bodyweight (kg)",yl,inv:dir<0,fy:v=>fmt(pk,v),rat,trend:true,
+    lab:q=>rat?`${NAMES[q.p]} · ${(q.y/q.x).toFixed(2)}×`:`${NAMES[q.p]} · ${val(q)}`,
+    tip:q=>`${NAMES[q.p]}: ${val(q)} at ${q.x} kg bodyweight${rat?` = ${(q.y/q.x).toFixed(2)}× bodyweight`:""}. ${dlt(pk,ex(q))} ${ex(q)>=0?"better":"worse"} than the trend for that weight.`});
+}
+
+function expc(){
+  const svg=$("exp");svg.innerHTML="";
+  const rows=ranked.filter(p=>SZ[p].exp!==undefined).map(p=>({p,v:SZ[p].exp})).sort((a,b)=>b.v-a.v);
+  const W=svg.clientWidth||520,rh=24,Tp=26,H=Tp+rows.length*rh+6,L=Math.min(150,W*.36),R=58;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const mx=Math.max(...rows.map(o=>Math.abs(o.v)))*1.05,sx=v=>L+(W-L-R)*(v+mx)/(2*mx),x0=sx(0);
+  el("text",{x:x0-8,y:14,"text-anchor":"end",class:"tick"},svg,"← Less than expected");el("text",{x:x0+8,y:14,class:"tick"},svg,"More than expected →");
+  rows.forEach((o,i)=>{const y=Tp+i*rh+rh/2,on=o.p===sel,g=el("g",{},svg),x1=sx(o.v),s=o.v>=0?1:-1,h=7,w=Math.abs(x1-x0),r=Math.min(4,w);
+    el("rect",{x:0,y:y-rh/2,width:W,height:rh,fill:on?"rgba(237,27,46,.08)":"transparent"},g);
+    el("text",{x:L-10,y:y+4,"text-anchor":"end",style:on?"font-weight:600":""},g,NAMES[o.p]);
+    el("path",{d:`M${x0},${y-h}H${x1-s*r}Q${x1},${y-h} ${x1},${y-h+r}V${y+h-r}Q${x1},${y+h} ${x1-s*r},${y+h}H${x0}Z`,fill:o.v>=0?"var(--navy)":"#c6101f"},g);
+    el("text",{x:W-R+8,y:y+4,class:"tick"},g,sgn(o.v)+" kg");
+    const d=D4[o.p];hover(g,`${NAMES[o.p]}: ${d.h+d.b} kg (hex bar ${d.h} + bench ${d.b}) at ${d.w} kg. The trend predicts ${Math.round(totFit.m*d.w+totFit.c)} kg.`);g.style.cursor="pointer";g.onclick=()=>pick(o.p)});
+  el("line",{x1:x0,x2:x0,y1:Tp-4,y2:H-4,stroke:"var(--muted)","stroke-width":1.5},svg);
+}
+
+let lgSort="tot";
+function league(){
+  const cols=[["w","Bodyweight"],["hx","Hex bar × BW"],["bx","Bench × BW"],["u","Chin-ups"],["tot","Lifted per kg"],["exp","Against size trend"]];
+  const mx={hx:Math.max(...ranked.map(p=>SZ[p].hx||0)),bx:Math.max(...ranked.map(p=>SZ[p].bx||0))};
+  const cell=(p,k)=>{const v=SZ[p][k];if(v===undefined)return"–";
+    return k==="w"?r1(v)+" kg":k==="u"?r1(v)+" pts":k==="tot"?v.toFixed(2)+" kg":k==="exp"?sgn(v)+" kg":`<span class="bc"><i style="width:${Math.round(70*v/mx[k])}px"></i>${v.toFixed(2)}× <small style="color:var(--muted)">${D4[p][k==="hx"?"h":"b"]} kg</small></span>`};
+  const rows=ranked.slice().sort((a,b)=>(SZ[b][lgSort]??-1e9)-(SZ[a][lgSort]??-1e9));
+  const t=$("league");
+  t.innerHTML=`<thead><tr><th><button type="button" disabled style="cursor:default">Player</button></th>${cols.map(([k,l])=>`<th><button type="button" data-k="${k}" class="${k===lgSort?"on":""}">${l}${k===lgSort?" ▼":""}</button></th>`).join("")}</tr></thead><tbody>${rows.map((p,i)=>`<tr data-p="${p}" class="${p===sel?"sel":""}"><td class="n">${i+1}. ${NAMES[p]}</td>${cols.map(([k])=>`<td>${cell(p,k)}</td>`).join("")}</tr>`).join("")}</tbody>`;
+  t.querySelectorAll("th button[data-k]").forEach(b=>b.onclick=()=>{lgSort=b.dataset.k;league()});
+  t.querySelectorAll("tr[data-p]").forEach(r=>r.onclick=()=>pick(r.dataset.p));
+}
+
+function sstrip(){
+  const box=$("sstrip");box.innerHTML="";
+  [["hx","Hex bar","× bodyweight",v=>v.toFixed(2)+"×"],["bx","Bench","× bodyweight",v=>v.toFixed(2)+"×"],["tot","Hex + bench","kg per kg of bodyweight",v=>v.toFixed(2)+" kg"],["pw","Jump power","watts",v=>Math.round(v/10)*10+" W"],["pwk","Jump power","watts per kg",v=>v.toFixed(1)+" W/kg"],["mom","Sprint momentum","weight × speed",v=>Math.round(v)+" kg·m/s"]]
+    .forEach(([k,l,sub,f])=>{const vals={};ranked.forEach(p=>vals[p]=SZ[p][k]);stripRow(box,l,sub,vals,1,f)});
+}
+
+function chg(){
+  const pts=ranked.filter(p=>days[1][p]&&days[1][p].w&&days[1][p].h&&D4[p].h&&D4[p].w).map(p=>({p,x:r1(D4[p].w-days[1][p].w),y:D4[p].h-days[1][p].h}));
+  const me=pts.find(q=>q.p===sel);
+  $("chgnote").textContent=me?`${NAMES[sel]}: bodyweight ${sgn(me.x,1)} kg and hex bar ${sgn(me.y,1)} kg since 19 Sep.`:`${NAMES[sel]} does not have a weight and hex bar result on both days.`;
+  scat("chg",pts,{xl:"Bodyweight change (kg)",yl:"Hex bar change (kg)",zero:["Lighter and stronger","Heavier and stronger","Lighter, not stronger","Heavier, not stronger"],fx:v=>sgn(v,Number.isInteger(v)?0:1),fy:v=>sgn(v,Number.isInteger(v)?0:1),
+    lab:q=>NAMES[q.p],tip:q=>`${NAMES[q.p]}: bodyweight ${sgn(q.x,1)} kg (now ${D4[q.p].w} kg), hex bar ${sgn(q.y,1)} kg (now ${D4[q.p].h} kg)`});
+}
+
+function classes(){
+  const ws=ranked.map(p=>D4[p].w).filter(Boolean).sort((a,b)=>a-b),qq=g=>{const i=(ws.length-1)*g,a=Math.floor(i);return ws[a]+(ws[Math.min(a+1,ws.length-1)]-ws[a])*(i-a)},c1=Math.round(qq(1/3)),c2=Math.round(qq(2/3));
+  const C=[["Lighter",`Under ${c1} kg`,w=>w<c1],["Middle",`${c1} to ${c2} kg`,w=>w>=c1&&w<=c2],["Heavier",`Over ${c2} kg`,w=>w>c2]].map(([n,d,t])=>({n,d,ps:ranked.filter(p=>D4[p].w&&t(D4[p].w))}));
+  const R=[["Players",ps=>ps.length,v=>v,0],["Average bodyweight",ps=>avg(ps.map(p=>D4[p].w)),v=>r1(v)+" kg",0],["Hex bar",ps=>avg(ps.map(p=>D4[p].h)),v=>Math.round(v)+" kg",1],["Hex bar × bodyweight",ps=>avg(ps.map(p=>SZ[p].hx)),v=>v.toFixed(2)+"×",1],["Bench",ps=>avg(ps.map(p=>D4[p].b)),v=>Math.round(v)+" kg",1],["Bench × bodyweight",ps=>avg(ps.map(p=>SZ[p].bx)),v=>v.toFixed(2)+"×",1],["Chin-ups",ps=>avg(ps.map(p=>D4[p].u)),v=>r1(v)+" pts",1],["CMJ",ps=>avg(ps.map(p=>D4[p].c)),v=>r1(v)+" cm",1],["20 m sprint",ps=>avg(ps.map(p=>D4[p].s)),v=>v.toFixed(2)+" s",-1],["1 km",ps=>avg(ps.map(p=>D4[p].k)),v=>fmt("k",v),-1],["Sprint momentum (kg·m/s)",ps=>avg(ps.map(p=>SZ[p].mom)),v=>Math.round(v),1]];
+  $("cls").innerHTML=`<thead><tr><th></th>${C.map(c=>`<th>${c.n}<small>${c.d}</small></th>`).join("")}</tr></thead><tbody>${R.map(([l,g,f,dir])=>{const vs=C.map(c=>g(c.ps)),best=dir?Math.max(...vs.filter(v=>v!==undefined).map(v=>dir*v)):null;return`<tr><td>${l}</td>${vs.map(v=>v===undefined?"<td>–</td>":`<td class="${dir&&dir*v===best?"best":""}">${f(v)}</td>`).join("")}</tr>`}).join("")}</tbody>`;
+  $("clsp").innerHTML=C.map(c=>`<div><h3>${c.n} · ${c.ps.length}</h3><p>${c.d}</p>${c.ps.slice().sort((a,b)=>(SZ[b].tot??-1)-(SZ[a].tot??-1)).map(p=>`<button type="button" class="chip${p===sel?" sel":""}" data-p="${p}"><span>${NAMES[p]} <small style="color:var(--muted)">${r1(D4[p].w)} kg</small></span><b>${SZ[p].tot?SZ[p].tot.toFixed(2)+" /kg":"–"}</b></button>`).join("")}</div>`).join("");
+  $("clsp").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pick(b.dataset.p));
+}
+
+function race(){
+  const svg=$("race");svg.innerHTML="";
+  const pts=Object.keys(D4).filter(p=>D4[p].k).map(p=>({p,t:D4[p].k})),tb=Math.min(...pts.map(o=>o.t));
+  pts.forEach(o=>o.m=1000*(1-tb/o.t));
+  const maxm=Math.ceil(Math.max(...pts.map(o=>o.m))/50)*50;
+  const W=svg.clientWidth||1000,H=178,L=12,R=40,top=40,bot=132;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const sx=m=>W-R-(W-L-R)*m/maxm;
+  el("rect",{x:L-8,y:top,width:W-R-L+8,height:bot-top,rx:10,fill:"var(--mid)"},svg);
+  for(let m=50;m<=maxm;m+=50){el("line",{x1:sx(m),x2:sx(m),y1:top,y2:bot,stroke:"var(--card)","stroke-width":2},svg);el("text",{x:sx(m),y:bot+16,"text-anchor":"middle",class:"tick"},svg,W<600?`${m} m`:`${m} m back`)}
+  el("rect",{x:sx(0)-2,y:top-6,width:5,height:bot-top+12,fill:"var(--ink)"},svg);el("text",{x:sx(0),y:bot+30,"text-anchor":"middle",style:"font-weight:600"},svg,"Finish");
+  const placed=[],offs=[0,-22,22,-11,11,-33,33];
+  pts.sort((a,b)=>a.m-b.m).forEach(o=>{o.x=sx(o.m);const mid=(top+bot)/2;o.y=mid+(offs.find(f=>!placed.some(q=>Math.abs(q.x-o.x)<14&&Math.abs(q.y-(mid+f))<11))??0);placed.push(o)});
+  pts.sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(o=>{const on=o.p===sel,g=el("g",{},svg);el("circle",{cx:o.x,cy:o.y,r:13,fill:"transparent"},g);el("circle",{cx:o.x,cy:o.y,r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);
+    hover(g,`${NAMES[o.p]}: ${fmt("k",o.t)}${o.m<.5?", first home":`, ${Math.round(o.m)} m behind the winner`}`);g.style.cursor="pointer";g.onclick=()=>pick(o.p)});
+  const me=pts.find(o=>o.p===sel),right=me&&me.x>W/2;
+  const nar=W<600;el("text",{x:me&&!nar?(right?Math.min(me.x,W-4):Math.max(me.x,4)):L-8,y:24,"text-anchor":me&&right&&!nar?"end":"start",style:"font-weight:600;font-size:14px"},svg,me?`${NAMES[sel]} · ${fmt("k",me.t)} · ${me.m<.5?"first home":Math.round(me.m)+" m behind"}`:`${NAMES[sel]} has no 1 km time on 12 Dec`);
+  if(me)el("line",{x1:me.x,x2:me.x,y1:28,y2:me.y-9,stroke:"#ed1b2e","stroke-width":1.5},svg);
+}
+
+function groups(){
+  const G=DOM.map(d=>({d,ps:[]})),ok=[];
+  ranked.forEach(p=>{const ds=DOM.map((d,i)=>({i,v:avg(d[1].map(k=>last[p][k]))})).filter(o=>o.v!==undefined).sort((a,b)=>a.v-b.v);if(!ds.length)return;ds[0].v>=50?ok.push({p,v:ds[0].v}):G[ds[0].i].ps.push({p,v:ds[0].v})});
+  const chips=ps=>ps.sort((a,b)=>a.v-b.v).map(o=>`<button type="button" class="chip${o.p===sel?" sel":""}" data-p="${o.p}"><span>${NAMES[o.p]}</span><b>T ${Math.round(o.v)}</b></button>`).join("")||'<p>Nobody</p>';
+  $("groups").innerHTML=G.map(g=>`<div><h3>${g.d[0]} · ${g.ps.length}</h3><p>${g.d[2]}</p>${chips(g.ps)}</div>`).join("")+`<div><h3>On track · ${ok.length}</h3><p>At or above the squad average in every area. The number is their lowest area.</p>${chips(ok)}</div>`;
+  $("groups").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pick(b.dataset.p));
+}
+
+function bump(){
+  const svg=$("bump");svg.innerHTML="";
+  const ds=[1,3,4],labs=["19 Sep","14 Nov","12 Dec"],rk={};
+  ds.forEach(d=>Object.keys(T[d]).filter(p=>avgT(T[d][p])!==undefined).sort((a,b)=>avgT(T[d][b])-avgT(T[d][a])).forEach((p,i)=>{(rk[p]=rk[p]||{})[d]=i+1}));
+  const n=Math.max(...ds.map(d=>Object.keys(T[d]).length)),W=svg.clientWidth||560,side=Math.min(150,W*.31),rh=20,Tp=30,H=Tp+n*rh+6;svg.setAttribute("viewBox",`0 0 ${W} ${H}`);svg.style.height=H+"px";
+  const x=i=>side+(W-2*side)*i/2,y=r=>Tp+(r-.5)*rh;
+  labs.forEach((l,i)=>el("text",{x:x(i),y:14,"text-anchor":"middle",class:"tick",style:"font-weight:600"},svg,l));
+  Object.keys(rk).sort((a,b)=>(a===sel)-(b===sel)).forEach(p=>{const on=p===sel,pts=ds.map((d,i)=>rk[p][d]?[x(i),y(rk[p][d])]:null).filter(Boolean),str=pts.map(q=>q.join(",")).join(" "),g=el("g",{},svg);
+    if(pts.length>1){el("polyline",{points:str,fill:"none",stroke:"transparent","stroke-width":14},g);el("polyline",{points:str,fill:"none",stroke:on?"#ed1b2e":"var(--muted)","stroke-width":on?3:1.5,opacity:on?1:.4,"stroke-linejoin":"round"},g)}
+    pts.forEach(q=>el("circle",{cx:q[0],cy:q[1],r:on?5:3,fill:on?"#ed1b2e":"var(--muted)"},g));
+    if(rk[p][1])el("text",{x:x(0)-10,y:y(rk[p][1])+4,"text-anchor":"end",style:on?"font-weight:700":""},g,`${NAMES[p]}  ${rk[p][1]}`);
+    if(rk[p][4])el("text",{x:x(2)+10,y:y(rk[p][4])+4,style:on?"font-weight:700":""},g,`${rk[p][4]}  ${NAMES[p]}`);
+    hover(g,`${NAMES[p]}: ${ds.map((d,i)=>`${labs[i]} ${rk[p][d]?"#"+rk[p][d]:"not tested"}`).join(", ")}`);g.style.cursor="pointer";g.onclick=()=>pick(p)});
+}
+
+function minis(){
+  const n=TESTS.length,pt=(i,v)=>{const r=40*(Math.max(20,Math.min(80,v))-20)/60,a=-Math.PI/2+2*Math.PI*i/n;return(50+r*Math.cos(a)).toFixed(1)+","+(50+r*Math.sin(a)).toFixed(1)},ring=v=>TESTS.map((t,i)=>pt(i,v)).join(" ");
+  $("minis").innerHTML=ranked.map(p=>{const o=last[p],on=p===sel;return`<button type="button" class="${on?"sel":""}" data-p="${p}"><svg viewBox="0 0 100 100" aria-hidden="true"><polygon points="${ring(80)}" fill="none" stroke="var(--line)"/><polygon points="${ring(50)}" fill="var(--mid)"/><polygon points="${TESTS.map((t,i)=>pt(i,o[t[0]]===undefined?50:o[t[0]])).join(" ")}" fill="${on?"rgba(237,27,46,.3)":"rgba(27,58,107,.25)"}" stroke="${on?"#ed1b2e":"var(--navy)"}" stroke-width="2"/></svg>${NAMES[p]}</button>`}).join("");
+  $("minis").querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pick(b.dataset.p));
+}
+
+const AWAY={1:{1576:"a",1580:"i",1582:"i",1584:"a",1602:"a"},2:{1582:"i",1586:"a",1588:"a",1597:"i",1601:"a"},3:{1576:"i",1591:"i",1594:"i",1597:"i",1598:"i",1604:"a"},4:{1584:"a",1588:"a",1593:"i",1594:"i",1598:"a",1600:"a"}};
+const ALL=Object.keys(NAMES);
+const ord=n=>n+(n%100>10&&n%100<14?"th":["th","st","nd","rd"][n%10]||"th");
+const lst=a=>a.length<2?a.join(""):a.length<=5?a.slice(0,-1).join(", ")+" and "+a[a.length-1]:a.slice(0,5).join(", ")+` and ${a.length-5} more`;
+const full=k=>TESTS.find(t=>t[0]===k)[1],dirOf=k=>TESTS.find(t=>t[0]===k)[2];
+const dlt=(k,v)=>k==="k"?Math.round(Math.abs(v))+" s":k==="s"?Math.abs(v).toFixed(2)+" s":r1(Math.abs(v))+UNIT[k];
+const ST={};TESTS.forEach(([k])=>{const xs=Object.values(D4).map(o=>o[k]).filter(x=>x!==undefined),m=avg(xs);ST[k]={n:xs.length,m,sd:Math.sqrt(avg(xs.map(x=>(x-m)**2))),lo:Math.min(...xs),hi:Math.max(...xs)}});
+const areaOf=p=>DOM.map((d,i)=>({i,n:d[0],v:avg(d[1].map(k=>last[p][k]))})).filter(o=>o.v!==undefined).sort((a,b)=>a.v-b.v);
+const pos01=(v,lo,hi,dir)=>{const f=(v-lo)/((hi-lo)||1);return Math.max(2,Math.min(98,100*(dir>0?f:1-f)))};
+const V={
+  meter:(n,N,bad)=>`<div class="mtr">${Array.from({length:N},(_,i)=>`<i class="${i<n?(bad?"r":"on"):""}"></i>`).join("")}</div>`,
+  people:ps=>`<div class="ppl">${ps.slice(0,8).map(p=>`<button type="button" data-p="${p}" title="${NAMES[p]}">${NAMES[p].split(" ").map(w=>w[0]).join("").slice(0,2)}</button>`).join("")}${ps.length>8?`<span>+${ps.length-8}</span>`:""}</div>`,
+  dist:(k,mine,refs=[])=>{const xs=Object.values(D4).map(o=>o[k]).filter(x=>x!==undefined),dir=dirOf(k),lo=Math.min(...xs,...refs.map(r=>r[0])),hi=Math.max(...xs,...refs.map(r=>r[0])),P=v=>pos01(v,lo,hi,dir);
+    return`<div class="ds"><span class="ln"></span>${xs.map(x=>`<span class="d" style="left:${P(x)}%"></span>`).join("")}${refs.map(r=>[P(r[0]),r[1]]).sort((a,b)=>a[0]-b[0]).map(([x,l],i,A)=>{const close=A.length>1&&Math.abs(A[1][0]-A[0][0])<12,tr=close?(i?"translateX(4px)":"translateX(calc(-100% - 4px))"):"translateX(-50%)";return`<span class="rf" style="left:${x}%"></span><span class="rl" style="left:${x}%;transform:${tr}">${l}</span>`}).join("")}${mine!==undefined?`<span class="me" style="left:${P(mine)}%"></span>`:""}<span class="e0">worse</span><span class="e1">better</span></div>`},
+  vs:(rows,dir,lo,hi)=>`<div class="vsb">${rows.map(([l,v,t,me])=>`<div><span>${l}</span><i><u class="${me?"me":""}" style="width:${pos01(v,lo,hi,dir)}%"></u></i><b>${t}</b></div>`).join("")}</div>`,
+  spark:(vals,labs,f,dir)=>{const W=150,H=40,lo=Math.min(...vals),hi=Math.max(...vals),x=i=>10+i*(W-20)/(vals.length-1),y=v=>{const g=(v-lo)/((hi-lo)||1);return 8+(H-16)*(dir>0?1-g:g)},good=dir*(vals[vals.length-1]-vals[0])>=0,c=good?"var(--navy)":"#ed1b2e";
+    return`<svg class="spk" viewBox="0 0 ${W} ${H+14}" style="max-width:${W}px"><polyline points="${vals.map((v,i)=>x(i)+","+y(v)).join(" ")}" fill="none" stroke="${c}" stroke-width="2.5" stroke-linejoin="round"/>${vals.map((v,i)=>`<circle cx="${x(i)}" cy="${y(v)}" r="${i===vals.length-1?5:3.5}" fill="${c}"/><text x="${x(i)}" y="${H+12}" text-anchor="middle" class="tick" style="font-size:10px">${labs[i]}</text>`).join("")}</svg>`}
+};
+const it=(big,head,note,viz="")=>({big,head,note,viz});
+const NM=ps=>lst(ps.map(p=>NAMES[p]));
+
+function swotSquad(){
+  const S=[],Wk=[],O=[],Th=[],n4=ranked.length;
+  for(const k in IC){const d=dirOf(k)*(ST[k].m-IC[k])/ST[k].sd,f=v=>fmt(k,v)+UNIT[k],ahead=d>.1,behind=d<-.1;
+    (behind?Wk:S).push(it(f(ST[k].m),`${full(k)}: ${ahead?"ahead of":behind?"behind":"level with"} inter-county`,`Squad average ${f(ST[k].m)} against an inter-county average of ${f(IC[k])}.`,V.dist(k,undefined,[[ST[k].m,"squad"],[IC[k],"IC"]])))}
+  const ch=TESTS.map(([k,l,dir])=>{const ps=ranked.filter(p=>D4[p][k]!==undefined&&days[1][p]&&days[1][p][k]!==undefined),ds=ps.map(p=>dir*(D4[p][k]-days[1][p][k]));return{k,l,n:ps.length,m:avg(ds),up:ds.filter(x=>x>0).length,z:avg(ds)/ST[k].sd}}).sort((a,b)=>b.z-a.z);
+  ch.slice(0,2).filter(c=>c.z>.1).forEach(c=>S.push(it("+"+dlt(c.k,c.m),`${c.l} improving`,`Average gain since 19 Sep. ${c.up} of ${c.n} players improved.`,V.meter(c.up,c.n))));
+  ch.filter(c=>c.z<=.05).forEach(c=>Wk.push(it(`${c.up}/${c.n}`,`${c.l} has stalled`,`Only ${c.up} of ${c.n} players improved since 19 Sep.`,V.meter(c.up,c.n,true))));
+  const hx=ranked.filter(p=>D4[p].h&&D4[p].w).map(p=>({p,r:D4[p].h/D4[p].w})),two=hx.filter(o=>o.r>=2),low=hx.filter(o=>o.r<1.7).sort((a,b)=>a.r-b.r),near=hx.filter(o=>o.r>=1.85&&o.r<2);
+  if(two.length)S.push(it(`${two.length}/${hx.length}`,"Hex bar 2× bodyweight or more","Players lifting at least twice their bodyweight.",V.meter(two.length,hx.length)));
+  {const b=ranked.filter(p=>SZ[p].exp>=20).sort((x,y)=>SZ[y].exp-SZ[x].exp),w=ranked.filter(p=>SZ[p].exp<=-20).sort((x,y)=>SZ[x].exp-SZ[y].exp);
+    if(b.length)S.push(it(b.length,"Strong for their size",`20 kg or more above the squad trend on hex bar plus bench: ${NM(b)}.`,V.people(b)));
+    if(w.length)O.push(it(w.length,"Strength is the easy win",`Each lifts 20 kg or more below the squad trend for their bodyweight: ${NM(w)}.`,V.people(w)))}
+  const sub3=ranked.filter(p=>D4[p].s<3),nr3=ranked.filter(p=>D4[p].s>=3&&D4[p].s<=3.06);
+  if(sub3.length)S.push(it(`${sub3.length}/${ST.s.n}`,"Sub-3.0 s over 20 m","Players under 3.0 s on the 20 m sprint.",V.meter(sub3.length,ST.s.n)));
+  if(low.length)Wk.push(it(low.length,"Under 1.7× bodyweight on hex bar",`${NM(low.map(o=>o.p))}.`,V.people(low.map(o=>o.p))));
+  const wide=TESTS.map(([k,l,dir])=>({k,l,dir,cv:ST[k].sd/ST[k].m})).sort((a,b)=>b.cv-a.cv)[0];
+  Wk.push(it(`${fmt(wide.k,ST[wide.k].lo)}–${fmt(wide.k,ST[wide.k].hi)}`,`${wide.l}: widest spread`,"The biggest gap between the best and the rest of any test.",V.dist(wide.k)));
+  const cnt=DOM.map(()=>0),one=[];ranked.forEach(p=>{const a=areaOf(p);if(!a.length||a[0].v>=50)return;cnt[a[0].i]++;if(a[0].v<45&&a.length>1&&a.slice(1).every(x=>x.v>=50))one.push(p)});
+  const big=cnt.indexOf(Math.max(...cnt));
+  O.push(it(`${cnt[big]}/${n4}`,`${DOM[big][0]} block`,`The weakest area for ${cnt[big]} of ${n4} players, so one shared block reaches the most.`,V.meter(cnt[big],n4)));
+  if(one.length)O.push(it(one.length,"One weak area away",`Only one area holds back ${lst(one.map(p=>`${NAMES[p]} (${areaOf(p)[0].n.toLowerCase()})`))}.`,V.people(one)));
+  if(nr3.length)O.push(it(nr3.length,"Close to sub-3.0 s",`Within 0.06 s: ${NM(nr3)}.`,V.people(nr3)));
+  if(near.length)O.push(it(near.length,"Close to 2× bodyweight",`On the hex bar: ${NM(near.map(o=>o.p))}.`,V.people(near.map(o=>o.p))));
+  const injNow=ALL.filter(p=>AWAY[4][p]==="i"),injRep=ALL.filter(p=>[1,2,3,4].filter(d=>AWAY[d][p]==="i").length>=2),miss=ALL.filter(p=>[1,2,3,4].filter(d=>AWAY[d][p]).length>=2);
+  Th.push(it(`${n4}/${ALL.length}`,"Turn-out on 12 Dec",`${ALL.length-n4} of the squad were absent or injured.`,V.meter(n4,ALL.length)));
+  if(miss.length)Th.push(it(miss.length,"Missed 2+ of 4 test days",`${NM(miss)}.`,V.people(miss)));
+  if(injNow.length)Th.push(it(injNow.length,"Injured on 12 Dec",`${NM(injNow)}.`,V.people(injNow)));
+  if(injRep.length)Th.push(it(injRep.length,"Injured on 2+ test days",`${NM(injRep)}.`,V.people(injRep)));
+  const slide=ranked.filter(p=>T[1][p]&&avgT(T[1][p])-avgT(last[p])>=2);
+  if(slide.length)Th.push(it(slide.length,"Slipping since September",`Average T down 2 or more: ${NM(slide)}.`,V.people(slide)));
+  const gaps=ranked.filter(p=>TESTS.some(t=>D4[p][t[0]]===undefined));
+  if(gaps.length)Th.push(it(gaps.length,"Missed a test on 12 Dec","Their scores rest on fewer tests.",V.people(gaps)));
+  return[S,Wk,O,Th];
+}
+
+function swotPlayer(p){
+  const S=[],Wk=[],O=[],Th=[],o=last[p],raw=D4[p],sep=days[1][p],nov=days[3][p],a=avgT(o),rank=ranked.indexOf(p)+1;
+  const have=TESTS.map(t=>t[0]).filter(k=>o[k]!==undefined);
+  const rk=k=>{const xs=Object.values(D4).map(q=>q[k]).filter(x=>x!==undefined);return[xs.filter(x=>dirOf(k)*(x-raw[k])>0).length+1,xs.length]};
+  const line=(k,arr)=>{const[r,n]=rk(k);arr.push(it(fmt(k,raw[k])+UNIT[k],`${full(k)} · ${ord(r)} of ${n}`,`T-score ${Math.round(o[k])}. Squad average ${fmt(k,ST[k].m)}${UNIT[k]}${IC[k]?`, inter-county ${fmt(k,IC[k])}${UNIT[k]} (IC)`:""}.`,V.dist(k,raw[k],IC[k]?[[IC[k],"IC"]]:[])))};
+  have.filter(k=>o[k]>=57).sort((x,y)=>o[y]-o[x]).slice(0,3).forEach(k=>line(k,S));
+  have.filter(k=>o[k]<=45).sort((x,y)=>o[x]-o[y]).slice(0,3).forEach(k=>line(k,Wk));
+  const shown=new Set(have.filter(k=>o[k]>=57||o[k]<=45));
+  for(const k in IC)if(raw[k]!==undefined&&!shown.has(k)){const d=dirOf(k)*(raw[k]-IC[k]),f=v=>fmt(k,v)+UNIT[k];
+    if(d>0||o[k]<50&&d<0)(d>0?S:Wk).push(it((d>0?"+":"−")+dlt(k,d),`${full(k)} v inter-county`,`${f(raw[k])} against ${f(IC[k])}.`,V.vs([["Player",raw[k],f(raw[k]),1],["Inter-county",IC[k],f(IC[k])]],dirOf(k),Math.min(raw[k],IC[k])*(dirOf(k)>0?.8:.95),Math.max(raw[k],IC[k])*(dirOf(k)>0?1.02:1.05))))}
+  if(raw.h&&raw.w){const r=raw.h/raw.w,b=V.vs([["Player",r,r.toFixed(2)+"×",1],["Target",2,"2.00×"]],1,1,2.6);
+    if(r>=2)S.push(it(r.toFixed(2)+"×","Hex bar × bodyweight",`${raw.h} kg at ${raw.w} kg bodyweight.`,b));
+    else if(r>=1.85)O.push(it(Math.ceil((2*raw.w-raw.h)/2.5)*2.5+" kg","Short of 2× bodyweight",`Hex bar ${raw.h} kg at ${raw.w} kg bodyweight.`,b));
+    else if(r<1.7)Wk.push(it(r.toFixed(2)+"×","Hex bar × bodyweight","Under 1.7 times bodyweight.",b))}
+  if(SZ[p].exp>=12)S.push(it("+"+Math.round(SZ[p].exp)+" kg","Strong for size",`More across hex bar and bench than the squad trend predicts at ${Math.round(raw.w)} kg.`));
+  else if(SZ[p].exp<=-12)Wk.push(it("−"+Math.round(-SZ[p].exp)+" kg","Light on strength for size",`Less across hex bar and bench than the squad trend predicts at ${Math.round(raw.w)} kg.`));
+  if(raw.s>=3&&raw.s<=3.08)O.push(it((raw.s-2.99).toFixed(2)+" s","From a sub-3.0 sprint",`Now ${raw.s.toFixed(2)} s over 20 m.`,V.dist("s",raw.s,[[2.99,"3.0"]])));
+  const tol={k:2,s:.03,c:1,h:0,b:0,u:1},L3=["Sep","Nov","Dec"];
+  if(sep){const both=have.filter(k=>sep[k]!==undefined),up=both.filter(k=>dirOf(k)*(raw[k]-sep[k])>0);
+    if(both.length>=3&&up.length>=both.length*.6)S.push(it(`${up.length}/${both.length}`,"Tests improved since September","Measured against the 19 Sep results.",V.meter(up.length,both.length)));
+    both.filter(k=>dirOf(k)*(raw[k]-sep[k])<-tol[k]).slice(0,3).forEach(k=>{const vs=[sep[k],nov&&nov[k],raw[k]],ok=vs.every(v=>v!==undefined);Th.push(it("−"+dlt(k,raw[k]-sep[k]),`${full(k)} gone backwards`,`${fmt(k,sep[k])} on 19 Sep to ${fmt(k,raw[k])}${UNIT[k]} now.`,ok?V.spark(vs,L3,v=>v,dirOf(k)):""))});
+    if(sep.w&&raw.w&&Math.abs(raw.w-sep.w)>=2)Th.push(it((raw.w>sep.w?"+":"−")+r1(Math.abs(raw.w-sep.w))+" kg","Bodyweight change since September","Check that it is intended.",nov&&nov.w?V.spark([sep.w,nov.w,raw.w],L3,v=>v,1):""))}
+  if(sep&&nov)have.filter(k=>sep[k]!==undefined&&nov[k]!==undefined&&dirOf(k)*(nov[k]-sep[k])>0&&dirOf(k)*(raw[k]-nov[k])>0).slice(0,2).forEach(k=>O.push(it("+"+dlt(k,raw[k]-sep[k]),`${full(k)}: up every test`,"Momentum to build on.",V.spark([sep[k],nov[k],raw[k]],L3,v=>v,dirOf(k)))));
+  const wk=have.slice().sort((x,y)=>o[x]-o[y])[0];
+  if(o[wk]<48){const a2=avgT({...o,[wk]:50}),nr=ranked.filter(q=>q!==p&&avgT(last[q])>a2).length+1,gap=dirOf(wk)*(ST[wk].m-raw[wk]);
+    O.push(it(nr<rank?`${ord(rank)} → ${ord(nr)}`:"+"+r1(a2-a)+" T",`Bring ${full(wk)} to squad average`,`That is ${dlt(wk,gap)} better, to ${fmt(wk,ST[wk].m)}${UNIT[wk]}.`,V.dist(wk,raw[wk],[[ST[wk].m,"avg"]])))}
+  if(rank>1){const q=ranked[rank-2];O.push(it(r1(avgT(last[q])-a)+" T",`Behind ${NAMES[q]} in ${ord(rank-1)}`,"The gap to the next place up.",V.people([q])))}
+  if(T[3][p]){const a3=avgT(T[3][p]);if(a3-a>=1.5)Th.push(it("−"+r1(a3-a)+" T","Average T down since November",`${r1(a3)} on 14 Nov, ${r1(a)} on 12 Dec.`,T[1][p]?V.spark([avgT(T[1][p]),a3,a],L3,v=>v,1):""))}
+  const miss=[1,2,3,4].filter(d=>AWAY[d][p]),inj=miss.filter(d=>AWAY[d][p]==="i").length;
+  if(miss.length)Th.push(it(`${miss.length}/4`,"Test days missed",inj?`${inj} through injury. Trends are less certain.`:"Trends are less certain.",V.meter(miss.length,4,true)));
+  const none=TESTS.filter(t=>o[t[0]]===undefined).map(t=>t[1]);
+  if(none.length)Th.push(it(none.length,`No ${lst(none)} on 12 Dec`,`The score rests on ${have.length} tests.`));
+  return[S,Wk,O,Th];
+}
+
+function swot(){
+  const ICO=["▲","▼","➚","!"];
+  const put=(id,q,sq)=>{const H=[["Strengths",sq?"What the squad does well":"What this player does well"],["Weaknesses",sq?"Where the squad is short":"Where this player is short"],["Opportunities","The quickest gains from here"],["Threats","Risks to keep an eye on"]];
+    $(id).innerHTML=H.map(([h,sub],i)=>`<div class="q${i}"><div class="sh"><span class="ic">${ICO[i]}</span><div><h3>${h} <em>${q[i].length}</em></h3><small>${sub}</small></div></div>${q[i].map(x=>`<div class="si"><div class="bg">${x.big}</div><div class="tx"><b>${x.head}</b>${x.viz}<p>${x.note}</p></div></div>`).join("")||`<p class="none">Nothing flagged from these results.</p>`}</div>`).join("");
+    $(id).querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pick(b.dataset.p))};
+  put("sw-sq",swotSquad(),true);put("sw-pl",swotPlayer(sel),false);$("swptitle").textContent=`${NAMES[sel]}: SWOT`;
+}
+let view="squad";
+function setView(v){view=v;$("v-squad").hidden=v!=="squad";$("v-player").hidden=v!=="player";$("t-squad").setAttribute("aria-selected",v==="squad");$("t-player").setAttribute("aria-selected",v==="player");
+  $("jump").innerHTML=[...document.querySelectorAll(`#v-${v} h2.band`)].map(h=>`<a href="#${h.id}">${h.lastChild.textContent}</a>`).join("");draw()}
+$("t-squad").onclick=()=>setView("squad");$("t-player").onclick=()=>setView("player");
+function draw(){swot();tiles();p4p();expc();league();sstrip();chg();classes();card();strip();race();groups();bump();minis();quad();radar();heat();prog()}
+setView("squad");
+let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;draw()}});
+}
+</script>
+</body>
+</html>
