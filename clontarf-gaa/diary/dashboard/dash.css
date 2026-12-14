@@ -126,3 +126,6 @@ input, textarea, select, .box input, .sort select { font-size: 16px; }
 /* No page scroll bar (Ken, 11 Dec): the page still scrolls; wide tables keep theirs */
 html, body, .tabs { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { display: none; width: 0; height: 0; }
+.wz-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; flex-wrap: wrap; }
+.tab-mini { border: 1.5px solid var(--line); background: #fff; color: var(--navy); border-radius: 99px; padding: 6px 14px; font-weight: 600; }
+.tab-mini.on { background: var(--navy); color: #fff; border-color: var(--navy); }

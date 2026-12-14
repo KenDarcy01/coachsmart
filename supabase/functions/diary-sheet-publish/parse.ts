@@ -3,12 +3,21 @@
 //
 // The sheet (one per club, edited by the Director of Sport and S&C director):
 //   Teams      Team | Team code | Programme | Start (Monday) | Weeks | Ends (auto) | Status | Plan by
+//              … | Testing (Live/Off/blank) | Players see (Own results/Rank/Leaderboard)
 //   Exercises  Exercise | Type | Video | Coaching cue                      (the club library)
+//              Type "Test" makes a fitness test, which also uses: Unit | Better is | Decimals | Target |
+//              IC men avg | IC men SD | IC women avg | IC women SD | IC source  (Coaching cue = how to test)
+//              (the tab may be called "Library" instead)
 //   Sessions   Session | Kind | Minutes | Session note | Section | Section note | Exercise | Rest | Wk 1 … Wk 8
-//   <team tab> named as in Teams' Team column, three sections:
+//              Kind "Test" = a test session: its rows list tests, no doses needed
+//   <team tab> named as in Teams' Team column, four sections:
 //     1 Weekly pattern   Day | Time | Session | Note
 //     2 Changes          Date | Time | Session | Note          (one date; replaces that day's pattern)
 //     3 Notes and events Type | From | To | Message or event | Time | Where | Status
+//     4 Test days        Date | Test session | Name           (used only when the team's Testing is Live)
+// Tests go to the testing tables (testing_publish), never into a team's plan, so a
+// team that isn't testing never sees them. Test sessions are kept in the club
+// library (Kind "test", the tests as items) so the dashboard wizard can read them back.
 // On the styled tabs the headings are on row 4 with a grey hint row under them.
 // Rows with a cell starting "Example:" are skipped.
 type Cells = unknown[][];
@@ -22,6 +31,10 @@ const dowOf = (d: string) => (new Date(Date.parse(d + "T00:00:00Z")).getUTCDay()
 const DAYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
 const KINDS = ["gym", "speed", "run"];
 const OFF = ["off", "rest"];
+export const UNITS = ["kg", "cm", "s", "reps", "points", "m:ss"];
+const BETTER: Record<string, string> = { higher: "higher", lower: "lower", "not scored": "none", none: "none" };
+const SEE: Record<string, string> = { "": "own", "own results": "own", own: "own", rank: "rank", "rank only": "rank", leaderboard: "leaderboard" };
+const num = (s: string) => (s === "" ? null : /^-?\d+(\.\d+)?$/.test(s.replace(",", ".")) ? +s.replace(",", ".") : NaN);
 
 export function sameSecret(a: string, b: string) {
   if (!a || !b || a.length !== b.length) return false;
@@ -72,10 +85,21 @@ export type Plan = {
   blocks: { n: number; name: string; from: string; to: string; aim: string; bodyweight?: boolean }[];
   sessions: Record<string, unknown>; days: Record<string, unknown[]>; notes: Record<string, string[]>; extras: Record<string, unknown[]>;
 };
-export type Built = { errors: string[]; warnings: string[]; library?: Library; teams?: TeamOut[] };
+export type Test = {
+  name: string; unit: string; better: string; decimals: number; how: string; target: string;
+  ic_men_avg: number | null; ic_men_sd: number | null; ic_women_avg: number | null; ic_women_sd: number | null; ic_source: string;
+};
+export type Testing = {
+  set: boolean;                // Testing column filled in (Live or Off)
+  live: boolean; players_see: string;
+  tests: { name: string; scored: boolean }[];             // every test in the team's test sessions, in order
+  days: { day: string; name: string; session: string; tests: string[] }[];  // tests = that day's test session
+};
+export type Built = { errors: string[]; warnings: string[]; library?: Library; tests?: Test[]; teams?: (TeamOut & { testing: Testing })[] };
 
 // only: publish just this team (by its Team / tab name); others must still be valid.
-export function build(tabs: Record<string, unknown>, only = ""): Built {
+// libraryOnly: check just the Exercises and Sessions tabs (the library wizard).
+export function build(tabs: Record<string, unknown>, only = "", libraryOnly = false): Built {
   const errors: string[] = [];
   const warnings: string[] = [];
   const err = (tab: string, r: Row | null, msg: string) => errors.push(`${tab}${r ? ` row ${r.n}` : ""}: ${msg}`);
@@ -87,7 +111,8 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
 
   // ---- Exercises ----
   const ex = new Map<string, Library["exercises"][number]>();
-  const exTab = tab("Exercises");
+  const tests = new Map<string, Test>();
+  const exTab = tab("Exercises") || tab("Library");
   if (!exTab) errors.push("The Exercises tab is missing");
   else {
     const h = headingRow(exTab, ["Exercise"]);
@@ -97,7 +122,24 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       rows.forEach((r) => {
         const name = r.get("Exercise");
         if (!name) return;
-        if (ex.has(slug(name))) return err("Exercises", r, `${name} is in the library twice`);
+        if (ex.has(slug(name)) || tests.has(slug(name))) return err("Exercises", r, `${name} is in the library twice`);
+        if (r.get("Type").toLowerCase() === "test") {
+          const bad = (m: string) => err("Exercises", r, `${name}: ${m}`);
+          const unit = r.get("Unit").toLowerCase();
+          const better = BETTER[r.get("Better is").toLowerCase()];
+          const dec = num(r.get("Decimals"));
+          const ic = ["IC men avg", "IC men SD", "IC women avg", "IC women SD"].map((c) => num(r.get(c)));
+          if (!UNITS.includes(unit)) return bad(`Unit should be one of ${UNITS.join(", ")}`);
+          if (!better) return bad("Better is should be Higher, Lower or Not scored");
+          if (dec !== null && (isNaN(dec) || dec < 0 || dec > 3)) return bad("Decimals should be 0 to 3");
+          if (ic.some((x) => x !== null && isNaN(x))) return bad("the IC columns should be numbers (seconds for m:ss)");
+          if ((ic[1] !== null && ic[1] <= 0) || (ic[3] !== null && ic[3] <= 0)) return bad("an IC SD should be above 0");
+          tests.set(slug(name), {
+            name, unit, better, decimals: dec === null ? 1 : dec, how: r.get("Coaching cue") || r.get("Cue"), target: r.get("Target"),
+            ic_men_avg: ic[0], ic_men_sd: ic[1], ic_women_avg: ic[2], ic_women_sd: ic[3], ic_source: r.get("IC source"),
+          });
+          return;
+        }
         const video = r.get("Video");
         if (video && !/^https?:\/\//i.test(video)) err("Exercises", r, `Video "${video}" should be a link starting https://`);
         ex.set(slug(name), { name, type: r.get("Type"), video, cue: r.get("Coaching cue") || r.get("Cue") });
@@ -107,6 +149,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
 
   // ---- Sessions: one row per exercise; a blank Session carries on the one above ----
   const sessions = new Map<string, Library["sessions"][number] & { n: number }>();
+  const testSessions = new Map<string, { name: string; minutes: number | null; note: string; tests: string[] }>();
   const sTab = tab("Sessions");
   let wkCols: string[] = [];
   if (!sTab) errors.push("The Sessions tab is missing");
@@ -118,13 +161,32 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       if (!wkCols.length) errors.push("Sessions: no week columns (Wk 1, Wk 2 …)");
       const { rows, examples } = rowsAt(sTab, h); skipped += examples;
       let cur: (Library["sessions"][number] & { n: number }) | null = null;
+      let curTest: { name: string; minutes: number | null; note: string; tests: string[] } | null = null;
       let section = "", sectionNote = "";
       rows.forEach((r) => {
         const name = r.get("Session");
         if (name) {
-          if (sessions.has(slug(name))) { cur = null; return err("Sessions", r, `${name} is used twice; give each session its own name, or leave Session blank on its later rows`); }
+          cur = null; curTest = null;
+          if (sessions.has(slug(name)) || testSessions.has(slug(name))) return err("Sessions", r, `${name} is used twice; give each session its own name, or leave Session blank on its later rows`);
           const kind = r.get("Kind").toLowerCase();
-          if (!KINDS.includes(kind)) err("Sessions", r, `Kind "${r.get("Kind")}" should be Gym, Speed or Run`);
+          if (kind === "test") {
+            const m = r.get("Minutes");
+            curTest = { name, minutes: /^\d+$/.test(m) ? +m : null, note: r.get("Session note"), tests: [] };
+            testSessions.set(slug(name), curTest);
+          }
+        }
+        if (curTest) {
+          const e = r.get("Exercise");
+          if (!e) return;
+          const t = tests.get(slug(e));
+          if (!t) return err("Sessions", r, ex.has(slug(e)) ? `${e} is an exercise, not a test (a Test session lists tests: Type "Test" on the Exercises tab)` : `${e} isn't on the Exercises tab`);
+          if (curTest.tests.includes(t.name)) return err("Sessions", r, `${e} is in ${curTest.name} twice`);
+          curTest.tests.push(t.name);
+          return;
+        }
+        if (name) {
+          const kind = r.get("Kind").toLowerCase();
+          if (!KINDS.includes(kind)) err("Sessions", r, `Kind "${r.get("Kind")}" should be Gym, Speed, Run or Test`);
           const mins = r.get("Minutes");
           if (mins && !/^\d+$/.test(mins)) err("Sessions", r, `Minutes "${mins}" should be a number`);
           cur = { n: r.n, name, kind, minutes: mins ? +mins : null, note: r.get("Session note"), items: [] };
@@ -139,6 +201,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
         let last = "";
         wkCols.forEach((c) => { last = r.get(c) || last; doses.push(last); });
         if (!e) { if (doses.some(Boolean)) err("Sessions", r, "a dose is filled in but Exercise is blank"); return; }
+        if (tests.has(slug(e))) return err("Sessions", r, `${e} is a test: put it in a session with Kind "Test"`);
         if (!ex.has(slug(e))) return err("Sessions", r, `${e} isn't on the Exercises tab`);
         if (!doses[0]) err("Sessions", r, `${e} has no dose in ${wkCols[0]}`);
         cur.items.push({ section, section_note: sectionNote, exercise: ex.get(slug(e))!.name, rest: r.get("Rest"), doses });
@@ -146,9 +209,24 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
     }
   }
 
+  const finish = (teams: (TeamOut & { testing: Testing })[]): Built => {
+    if (skipped) warnings.push(`${skipped} example row(s) were skipped`);
+    if (errors.length) return { errors: errors.slice(0, 50), warnings };
+    const library: Library = {
+      exercises: [...ex.values()],
+      sessions: [
+        ...[...sessions.values()].map(({ n: _n, ...s }) => s),
+        ...[...testSessions.values()].map((t) => ({ name: t.name, kind: "test", minutes: t.minutes, note: t.note,
+          items: t.tests.map((e) => ({ section: "", section_note: "", exercise: e, rest: "", doses: [] as string[] })) })),
+      ],
+    };
+    return { errors, warnings, library, tests: [...tests.values()], teams };
+  };
+  if (libraryOnly) return finish([]);
+
   // ---- Teams ----
   const tTab = tab("Teams");
-  const teamRows: { r: Row; name: string; cs: string; prog: string; start: string; weeks: number; status: string; by: string }[] = [];
+  const teamRows: { r: Row; name: string; cs: string; prog: string; start: string; weeks: number; status: string; by: string; testing: string; see: string }[] = [];
   if (!tTab) errors.push("The Teams tab is missing");
   else {
     const h = headingRow(tTab, ["Team", "Start (Monday)"]) >= 0 ? headingRow(tTab, ["Team", "Start (Monday)"]) : headingRow(tTab, ["Team", "Start"]);
@@ -172,7 +250,11 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
         if (dowOf(start) !== 0) return bad(`Start ${start} is not a Monday`);
         if (!/^\d+$/.test(weeks) || +weeks < 1 || +weeks > 52) return bad(`Weeks "${weeks}" should be a number from 1 to 52`);
         if (!["live", "draft"].includes(status)) return bad(`Status "${r.get("Status")}" should be Draft or Live`);
-        teamRows.push({ r, name, cs: code, prog: r.get("Programme"), start, weeks: +weeks, status, by: r.get("Plan by") });
+        const testing = r.get("Testing").toLowerCase();
+        if (testing && !["live", "off"].includes(testing)) return bad(`Testing "${r.get("Testing")}" should be Live, Off or blank`);
+        const see = SEE[r.get("Players see").toLowerCase()];
+        if (!see) return bad(`Players see "${r.get("Players see")}" should be Own results, Rank or Leaderboard`);
+        teamRows.push({ r, name, cs: code, prog: r.get("Programme"), start, weeks: +weeks, status, by: r.get("Plan by"), testing, see });
       });
       if (!teamRows.length) errors.push("Teams: add a row for at least one team");
     }
@@ -180,7 +262,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
   if (only && !teamRows.some((t) => slug(t.name) === slug(only))) errors.push(`${only} isn't on the Teams tab. Add it there first.`);
 
   // ---- each team's tab ----
-  const teams: TeamOut[] = [];
+  const teams: (TeamOut & { testing: Testing })[] = [];
   teamRows.forEach((t) => {
     if (only && slug(t.name) !== slug(only)) return;
     if (only && t.status !== "live") return errors.push(`${t.name} is Draft on the Teams tab. Set Status to Live to publish it.`);
@@ -196,7 +278,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
     const used = new Set<string>();
     const sessionOf = (tab: string, r: Row, v: string) => {
       const s = sessions.get(slug(v));
-      if (!s) { err(tab, r, `session ${v} isn't on the Sessions tab`); return null; }
+      if (!s) { err(tab, r, testSessions.has(slug(v)) ? `${v} is a test session: put it under 4 · Test days` : `session ${v} isn't on the Sessions tab`); return null; }
       used.add(slug(v));
       return s;
     };
@@ -256,6 +338,28 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       });
     }
 
+    // 4 · Test days (only matter when Testing is Live)
+    const testing: Testing = { set: !!t.testing, live: t.testing === "live", players_see: t.see, tests: [], days: [] };
+    const tdh = findHead(["Date", "Test session"]);
+    if (tdh >= 0) {
+      const { rows, examples } = rowsAt(all, tdh, sectionTitle); skipped += examples;
+      rows.forEach((r) => {
+        const d = r.get("Date"), v = r.get("Test session");
+        if (!isDay(d)) return err(T, r, `Test day "${d}" is not a date`);
+        const s = testSessions.get(slug(v));
+        if (!s) return err(T, r, v ? `${v} isn't a session with Kind "Test" on the Sessions tab` : "Test session is blank");
+        if (!s.tests.length) return err(T, r, `${s.name} has no tests listed on the Sessions tab`);
+        if (testing.days.some((x) => x.day === d)) return err(T, r, `${d} is a test day twice`);
+        testing.days.push({ day: d, name: r.get("Name") || s.name, session: s.name, tests: s.tests });
+        s.tests.forEach((n) => {
+          if (!testing.tests.some((x) => x.name === n)) testing.tests.push({ name: n, scored: tests.get(slug(n))!.better !== "none" });
+        });
+      });
+    }
+    testing.days.sort((a, b) => a.day.localeCompare(b.day));
+    if (testing.live && !testing.days.length) warnings.push(`${T}: Testing is Live but there are no test days under 4 · Test days`);
+    if (!testing.live && testing.days.length && !t.testing) warnings.push(`${T}: test days are listed, but Testing is blank on the Teams tab, so they aren't used`);
+
     // ---- the plan the diary draws ----
     // A session can change dose each week, so each week of a session gets its
     // own entry (weeks with the same doses share one).
@@ -300,7 +404,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
     });
 
     teams.push({
-      tab: t.name, coachsmart: t.cs, status: t.status,
+      tab: t.name, coachsmart: t.cs, status: t.status, testing,
       programme: { name: t.prog, start: t.start, weeks: t.weeks, plan_by: t.by, pattern, changes },
       notes,
       plan: {
@@ -310,15 +414,8 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       },
     });
   });
-  if (skipped) warnings.push(`${skipped} example row(s) were skipped`);
   if (!only && !teamRows.some((t) => t.status === "live")) errors.push("No team is Live on the Teams tab, so there is nothing to publish");
-
-  if (errors.length) return { errors: errors.slice(0, 50), warnings };
-  const library: Library = {
-    exercises: [...ex.values()],
-    sessions: [...sessions.values()].map(({ n: _n, ...s }) => s),
-  };
-  return { errors, warnings, library, teams };
+  return finish(teams);
 }
 
 // Keep what the team already had before the new programme starts, so players

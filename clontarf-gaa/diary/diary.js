@@ -221,7 +221,8 @@
       ${notes.length ? `<section class="card note"><h2>From your coach</h2>${notes.map(n => `<p class="bn">${esc(n)}</p>`).join('')}</section>` : ''}
       ${log ? `<section class="card"><h2>Log it</h2>${log}</section>` : ''}
       ${P.WEIGHTS && plan.items.some(x => x.kind === 'gym') ? `<section class="card"><h2>Weights</h2><p class="bn">${esc(P.WEIGHTS)}</p></section>` : ''}
-      ${dow(d) === 7 && plan.b && (P.FORM || logsBodyweight(plan.b)) ? checkIn(plan) : ''}`;
+      ${dow(d) === 7 && plan.b && (P.FORM || logsBodyweight(plan.b)) ? checkIn(plan) : ''}
+      ${window.DIARY.cards.map(f => { try { return f(d) || ''; } catch (e) { return ''; } }).join('')}`;
   }
 
   function weekView() {
@@ -239,6 +240,8 @@
   function render() {
     hero(); strip(); dayView(); weekView();
   }
+  // For extras a team has switched on (account.js loads them): more cards on a day.
+  window.DIARY = { cards: [], redraw: () => { if (P) dayView(); } };
   if (new URLSearchParams(location.search).has('d')) history.replaceState(null, '', location.pathname);
 
   // Coming back to the page (app brought forward, or restored from the back/forward

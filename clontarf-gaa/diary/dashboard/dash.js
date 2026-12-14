@@ -7,6 +7,7 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.min.js';
   const FN = SUPABASE_URL + '/functions/v1/diary-dashboard';
+  const SETUP_FN = SUPABASE_URL + '/functions/v1/diary-sheet-publish';   // the Set up tab's wizard
 
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -64,7 +65,7 @@
 
   // ---- state ----
   let sb = null, D = null, P = null;
-  let view = 'squad', week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
+  let view = location.hash === '#setup' ? 'setup' : 'squad', week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
   let teamId = new URLSearchParams(location.search).get('team') || (() => { try { return localStorage.getItem('diary-dash-team'); } catch (e) { return null; } })();
   const tickOf = {};   // user_id -> day -> ticks
   const savedAt = {};  // user_id -> latest updated_at
@@ -130,7 +131,7 @@
     teamId = String(D.team.team_id);
     try { localStorage.setItem('diary-dash-team', teamId); } catch (e) {}
     P = planner(D.plan && D.plan.plan);
-    if (!P) { if (view !== 'admins') view = 'squad'; player = null; return render(); }
+    if (!P) { if (view !== 'admins' && view !== 'setup') view = 'squad'; player = null; return render(); }
     pdfLibs().catch(() => {});   // ready before the PDF button is tapped (phones need the tap fresh to share)
     const ws = weeks();
     if (!ws.includes(week)) week = monday(todayIso()) < ws[0] ? ws[0] : ws[ws.length - 1];
@@ -147,9 +148,9 @@
         <img src="../../images/clontarf-crest.png" alt="">
         <div class="tt"><div class="club">Clontarf GAA · Diary dashboard</div>
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
-        <div class="me"><span>${esc(D.me)}</span><button class="link" id="out">Sign out</button></div>
+        <div class="me"><span>${esc(D.me)}</span><a class="link" href="../">← Diary</a> <button class="link" id="out">Sign out</button></div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}${tab('setup', 'Set up')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
       <p class="foot">${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
@@ -263,7 +264,44 @@
     <section class="card"><h2>Admins for every team</h2><ul class="admins">${D.admins.filter(a => a.all).map(row).join('')}</ul></section>`);
   }
 
+  // ---- Set up: the team setup wizard (../wizard/), saved straight to the diary ----
+  let wizardLoaded = null;
+  function wizardFiles() {
+    if (wizardLoaded) return wizardLoaded;
+    const v = '20261214c';
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
+    return (wizardLoaded = script('../wizard/steps.js?v=' + v).then(() => Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)])));
+  }
+  async function setupCall(body) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please sign in');
+    const r = await fetch(SETUP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 422 || (r.ok && j)) return j;
+    throw new Error(j.error || 'Something went wrong');
+  }
+  let setupPart = 'teams';
+  function setupView() {
+    shell(`<section class="card wizard-card"><div class="wz-tabs">${[['teams', 'Teams'], ['library', 'Library: exercises, tests, sessions']].map(([k, l]) => `<button type="button" class="tab-mini${setupPart === k ? ' on' : ''}" data-setup="${k}">${l}</button>`).join('')}</div><div id="wzroot"><p class="muted">Loading…</p></div></section>`);
+    wizardFiles().then(() => {
+      const el = document.getElementById('wzroot');
+      if (!el || !window.DiaryWizard || !window.DiaryLibrary) return;
+      if (setupPart === 'library') window.DiaryLibrary.mount(el, {
+        load: () => setupCall({ action: 'library_load' }),
+        save: lib => setupCall({ action: 'library_save', lib }),
+        handBack: () => setupCall({ action: 'library_hand_back' }),
+      });
+      else window.DiaryWizard.mount(el, {
+        load: () => setupCall({ action: 'wizard_load' }),
+        loadTeam: t => setupCall({ action: 'wizard_team', team: t.team_id }),
+        save: (setup, publish) => setupCall({ action: 'wizard_save', team: setup.team_id, setup }),
+        handBack: t => setupCall({ action: 'wizard_hand_back', team: t.team_id }),
+      });
+    }).catch(() => { const el = document.getElementById('wzroot'); if (el) el.innerHTML = '<p class="err">Could not load the wizard. Check your signal and try again.</p>'; });
+  }
+
   function render() {
+    if (view === 'setup') return setupView();
     if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
     if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} from the club sheet yet. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();
@@ -476,6 +514,7 @@
       pb.disabled = false; pb.textContent = '⤓ PDF';
       return;
     }
+    const sp = t.closest('[data-setup]'); if (sp) { setupPart = sp.dataset.setup; render(); return; }
     const v = t.closest('[data-view]'); if (v) { view = v.dataset.view; render(); return; }
     const w = t.closest('[data-week]'); if (w && w.dataset.week) { week = w.dataset.week; render(); return; }
     const pr = t.closest('[data-player]');

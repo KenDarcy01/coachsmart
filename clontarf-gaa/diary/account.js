@@ -196,6 +196,18 @@ window.ACCOUNT = (function () {
     }
     setFoot(); who(); ungate(); done();
   }
+  // Anything extra the team has switched on (the server decides; most teams have
+  // nothing, and then nothing more is loaded or shown).
+  async function extras() {
+    let list = [];
+    try { const { data } = await sb.rpc('diary_extras', { p_team: team.team_id }); list = data || []; } catch (e) {}
+    list.filter(x => /^[a-z]+$/.test(x)).forEach(x => {
+      const s = document.createElement('script');
+      s.src = `extras/${x}.js?v=20261214a`;
+      document.head.appendChild(s);
+    });
+  }
+  ready.then(() => { if (team) extras(); });
   function setFoot() {
     const f = $('#saved-where');
     if (f && local()) f.textContent = 'Ticks and numbers stay on this phone only. Nothing is sent to the club.';
@@ -282,6 +294,7 @@ window.ACCOUNT = (function () {
   boot();
   return {
     ready, ticked, toggle, setTicks, value, setValue, saved,
-    published: () => published, team: () => team, events: () => events, local
+    published: () => published, team: () => team, events: () => events, local,
+    client: () => sb, user: () => user
   };
 })();
