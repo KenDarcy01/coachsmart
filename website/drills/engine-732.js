@@ -1,6 +1,6 @@
 (window.DrillEngines = window.DrillEngines || {})['732'] = (() => {
 // Built by tools/drills-kit/build.js from games/732.js (edit there, then rebuild).
-// 732 Win It, Keep It, Deliver to the Corner (Clontarf camogie, from Ken's hand-drawn Friday sheets 2026-12-14).
+// 732 Win It, Keep It, Deliver to the Corner (Dublin Minor camogie, from Ken's hand-drawn Friday sheets 2026-12-14).
 // Phase 1 (sheet 1): 4 v 2 in box A, win it and keep it for 3 passes, long delivery into the corner channel for the
 // full forward, 2 forwards attack the space with 1 defender covering: 3 v 2, go for goal.
 // Phase 2 (sheet 2, Ken: "even if the defenders win it they are clearing into a 2 v 1 so we keep the play rolling"):

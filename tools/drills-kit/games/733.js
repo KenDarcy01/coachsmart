@@ -1,4 +1,4 @@
-// 733 Puck-Out Press: 8 v 6 (Clontarf camogie, from Ken's hand-drawn Friday sheet 2026-12-14).
+// 733 Puck-Out Press: 8 v 6 (Dublin Minor camogie, from Ken's hand-drawn Friday sheet 2026-12-14).
 // Forwards (red) set up as if dropping off to stop the long puck-out and invite the short one. The goalkeeper
 // pucks short to the full-back line; the forwards press as a unit, close the nearest options and leave the 2
 // furthest away free. Backs (white) get 2 extra (8 v 6) and must work it or run it through one of the gates.
