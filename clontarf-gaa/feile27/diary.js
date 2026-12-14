@@ -353,7 +353,7 @@
 
   function watchLink(name, url) {
     const w = url ? { url, by: /youtube/i.test(url) ? 'YouTube' : 'GAA Activate' } : F.watch(name);
-    return w ? `<a class="watch" href="${esc(w.url)}" target="_blank" rel="noopener" title="${w.by === 'YouTube' ? 'YouTube videos' : 'GAA Activate videos'}">▶ Watch</a>` : '';
+    return w ? `<a class="watch" href="${esc(w.url)}" target="_blank" rel="noopener" title="${w.by}">▶ Watch</a>` : '';
   }
 
   function sessionHtml(d, sess, idx) {
