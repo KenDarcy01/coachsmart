@@ -145,7 +145,7 @@ window.FEILE = (function () {
     { n: 'Points at the target', d: 'Hits out of 10, each foot' }
   ] };
   const WALL_CAMOGIE = { title: 'Camogie', mins: 15, note: 'Helmets on.', items: [
-    { n: 'First-time ground strikes', d: '30 in a row, both sides' },
+    { n: 'Catch above the head', d: 'Strike it high off the wall, catch it above your head. 10 clean, hand protected' },
     { n: 'Strike and catch', d: 'Target 30 in a row' },
     { n: 'Jab lift and strike', d: '10 each side, lift on the move then strike to the wall' },
     { n: 'Points, both sides', d: 'Hits out of 10 on each side' }
@@ -178,7 +178,7 @@ window.FEILE = (function () {
       'Ten kicks at a target from 10 m, five each foot. Hits out of 10?',
       null, null, null, null,
       'Teach someone at home the hand pass. Then see who gets more catches in a row.',
-      'First-time ground strikes off a wall for 60 s. Count the clean ones.',
+      'Strike and catch off a wall for 60 s. Count the clean catches.',
       'Ruler drop: someone lets go of a ruler, you catch it. Best of 5, in cm.',
       'Last one of 2026: solo 20 m and back with a football. Fastest clean time?',
       'Write one skill you want to own by Féile and stick it on the fridge.',
@@ -311,7 +311,7 @@ window.FEILE = (function () {
   function camogie(p) {
     const far = p === 'build' || p === 'sharp';
     return { title: 'Camogie wall ball', mins: 13, note: 'Helmet on. Left and right grip every drill.', items: [
-      { n: 'Ground strike to wall', d: 'First time back. Target 30 in a row, both sides' },
+      { n: 'Strike from the hand to the wall', d: 'Target 30 in a row, both sides' },
       { n: 'Pull and catch', d: 'Strike from the hand, catch. Target 50 in a row' },
       { n: 'First-time overhead pull', d: '20 in a row' },
       { n: 'Jab lift and roll lift', d: '10 each side on the move' },
@@ -336,7 +336,7 @@ window.FEILE = (function () {
 
   const MATCHPREP = { title: 'Match prep touches', mins: 15, note: 'Light. Leave the legs fresh for tomorrow.', items: [
     { n: 'Hand passes and high catches off the wall', d: '5 minutes' },
-    { n: 'Ground strikes and pull and catch', d: '5 minutes' },
+    { n: 'Strike and catch off the wall', d: '5 minutes' },
     { n: 'Free-kick and point routine', d: '5 each, full routine every time' }
   ] };
 
@@ -346,7 +346,7 @@ window.FEILE = (function () {
       QF: { name: 'Quick feet', sub: 'Reaction and agility in a small space', blocks: [QUICKFEET] },
       WALL: { name: 'Club astro hurling wall', sub: 'With friends. Suggested day, or any day that suits your group', blocks: [WALL_FOOTBALL, WALL_CAMOGIE] },
       J20: { name: 'Jog at talking pace', sub: '20 minutes', kind: 'run', blocks: [jog(20)] },
-      J30: { name: 'Jog with friends', sub: '30 minutes at talking pace', kind: 'run', blocks: [jog(30, true)] },
+      J30: { name: 'Jog with friends', sub: '20 minutes at talking pace', kind: 'run', blocks: [jog(20, true)] },
       PR: { name: 'Team parkrun', sub: "St Anne's Park, 5 km", kind: 'run', blocks: [PARKRUN] },
       A: { name: 'Home session A', sub: 'Strength + football', blocks: [WARMUP, strength(p), football(p), COOLDOWN] },
       B: { name: 'Home session B', sub: 'Speed + camogie', blocks: [WARMUP, speed(p), camogie(p), COOLDOWN] },
@@ -401,9 +401,9 @@ window.FEILE = (function () {
     },
     camogie: {
       ball: [
-        G('Two-side wall ball', 'Helmet on. Other grip first.', [['Ground strike to wall', '30 in a row, left grip then right'], ['Pull and catch', '30 in a row'], ['Bounce on the hurl', '60 s on both faces of the bas']]),
+        G('Two-side wall ball', 'Helmet on. Other grip first.', [['Strike from the hand to the wall', '30 in a row, left grip then right'], ['Pull and catch', '30 in a row'], ['Bounce on the hurl', '60 s on both faces of the bas']]),
         G('Clean lifts', 'Hands soft, eyes on the sliotar.', [['Jab lift on the move', '10 each side'], ['Roll lift', '10 each side'], ['Lift and strike', '10 to the wall, left then right']]),
-        G('First-time touch', 'Let the hurl do the work.', [['First-time overhead pull', '20 in a row'], ['Ground stroke both sides', '20 each side'], ['Catch above the head', '10 high balls, hand protected']])
+        G('First-time touch', 'Let the hurl do the work.', [['First-time overhead pull', '20 in a row'], ['Hand pass off the wall', '20 each hand'], ['Catch above the head', '10 high balls, hand protected']])
       ],
       speed: [
         G('First three steps', 'Full rest between reps. Quality only.', [['Falling starts, hurl in hand', '6 x 10 m, walk back'], ['Side shuffle and go', '4 each way: shuffle 3 m, sprint 10 m'], ['Jump and stick landing', '2 x 5, knees over toes, soft and quiet']]),
@@ -436,7 +436,7 @@ window.FEILE = (function () {
     'Three-ball juggle: how many catches in a row? Beat your best'];
   const HABITS = [
     { id: 'water', n: 'Water bottle with you all day', d: 'Sip through the day and refill' },
-    { id: 'juggle', n: 'Juggling', d: JUGGLE[0], v: 'https://www.youtube.com/watch?v=dCYDZDlcO6g' },
+    { id: 'juggle', n: 'Juggling', d: JUGGLE[0] },
     { id: 'sleep', n: '9 hours sleep', d: 'Sleep is when you grow and recover. Phone out of the bedroom helps' },
     { id: 'breakfast', n: 'Breakfast to fuel the day', d: 'Something to eat before you head out, even on a day off' },
     { id: 'stretch', n: '5-minute stretch before bed', d: 'Hips, hamstrings, calves' }
@@ -446,45 +446,8 @@ window.FEILE = (function () {
     return [n % 5, (n + 2) % 5].map(i => HABITS[i]).map(h => h.id === 'juggle' ? { ...h, d: JUGGLE[blockWeek(d) - 1] + '. Tennis balls or rolled-up socks' } : h);
   }
 
-  // "Watch" links: a specific video, only for skills where seeing the
-  // technique helps (LGFA, GAA and Camogie skills clips) and two GAA Activate
-  // pages. Never a YouTube search. Where the description is clear, no link.
-  const ACTIVATE = {
-    run: 'https://ulster.gaa.ie/activate/training-videos/phase1/',
-    strength: 'https://ulster.gaa.ie/activate/training-videos/phase2/',
-    agility: 'https://ulster.gaa.ie/activate/training-videos/phase3/'
-  };
-  const YT = id => ({ u: 'https://www.youtube.com/watch?v=' + id, by: 'YouTube' });
-  // Watch links only where a video really helps (a skill's technique) and
-  // shows what is asked. Where the description is clear, no video (Ken, 14 Dec).
-  const WATCH = {
-    'Hamstrings': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Jump and stick landing': { u: ACTIVATE.run, by: 'GAA Activate' },
-    'Kick and catch': YT('R8xrAdi96C0'),
-    'Hand-pass wall': YT('Rij1BaKHv38'),
-    'High catch': YT('WxqVqxyFLhM'),
-    'Solo run': YT('OAMJ6-sWZBg'),
-    'Toe pick-up on the run': YT('f0NhadkjpUM'),
-    'Shoot at the chalk square': YT('jhCo_NP8T_A'),
-    'Ground strike to wall': YT('PqGTTUEvJ4c'),
-    'Pull and catch': YT('dCjxl53uNqE'),
-    'Jab lift and roll lift': YT('OrMVkGIwLn8'),
-    'Point shooting': YT('A4qGKdeviHU'),
-    'Mirror drill': YT('XPWv2pEnrpY'),
-    'Hand passes': YT('Rij1BaKHv38'),
-    'Points at the target': YT('jhCo_NP8T_A'),
-    'First-time ground strikes': YT('PqGTTUEvJ4c'),
-    'Strike and catch': YT('dCjxl53uNqE'),
-    'Jab lift and strike': YT('OrMVkGIwLn8'),
-    'Points': YT('A4qGKdeviHU'),
-    'Kicks at the chalk target': YT('jhCo_NP8T_A'),
-    'Strikes at the chalk target': YT('A4qGKdeviHU')
-  };
-  function watch(name) {
-    const w = WATCH[name] || WATCH[name.split(',')[0]];
-    if (!w) return null;
-    return w.u ? { url: w.u, by: w.by } : { url: 'https://www.youtube.com/results?search_query=' + encodeURIComponent(w.q), by: 'YouTube' };
-  }
+  // No video links (Ken, 14 Dec): the written description is the guide.
+  function watch() { return null; }
 
   // Eating well: principles, not menus. No dieting language.
   const EATING = [

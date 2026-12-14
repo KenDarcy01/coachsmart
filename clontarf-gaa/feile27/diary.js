@@ -168,7 +168,10 @@
     return groupWorkFor(d, CODES.filter(c => c.days.includes(code)).map(c => c.code));
   }
   // codes: 'football' and/or 'camogie', the codes of the day's home sessions.
+  // Development groups are not in use (Ken, 14 Dec): no group work, no My groups card.
+  const GROUPS_ON = false;
   function groupWorkFor(d, codes) {
+    if (!GROUPS_ON) return [];
     const week = Math.floor((parse(d) - parse(monday(F.PLAN_START))) / DAY / 7);
     const out = [];
     CODES.forEach(c => {
@@ -358,7 +361,9 @@
     $('#next').disabled = add(mon, 7) > F.FEILE_END;
   }
 
-  function watchLink(name, url) {
+  // No video links (Ken, 14 Dec): the description is the guide.
+  function watchLink() { return ''; }
+  function watchLinkUnused(name, url) {
     const w = url ? { url, by: /youtube/i.test(url) ? 'YouTube' : 'GAA Activate' } : F.watch(name);
     return w ? `<a class="watch" href="${esc(w.url)}" target="_blank" rel="noopener" title="${w.by}">▶ Watch</a>` : '';
   }
@@ -418,6 +423,7 @@
   }
 
   function groupsCard() {
+    if (!GROUPS_ON) return '';
     const n = myGroups.length;
     return `<section class="card groups"><h2>My groups</h2>
       <p class="gn">${n ? 'Your group exercises show on your home nights: football groups with the football sessions, camogie groups with the camogie ones.' : 'Your player card says which development groups you are in. Tap the same ones here and their 10-minute exercises join your plan.'}</p>
