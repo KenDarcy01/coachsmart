@@ -19,6 +19,9 @@
 //      { action: "library_load" }                      the club library (exercises, tests, sessions) and where it's used
 //      { action: "library_save", lib }                 all-team admins: check and save it, then re-publish dashboard-managed Live teams
 //      { action: "library_hand_back" }                 let the sheet's Exercises and Sessions tabs be the library again
+//      { action: "demo_load" }                         all-team admins: which teams hold demo testing data
+//      { action: "demo_seed", team, level }            all-team admins: give a team (no testing yet) demo testing data
+//      { action: "demo_clear" }                        all-team admins: remove all of the club's demo testing data
 //    The library (exercises, sessions, tests) is read from the database and laid out as
 //    sheet tabs (fromdb.ts), so the same build() checks it.
 //
@@ -173,6 +176,10 @@ async function publish(sb: any, built: Built, by: string | null, dryRun: boolean
       return [{ ok: false, errors: ["The diary plan was saved, but saving the testing failed: " + tErr.message] }, 500];
     }
     if (data && data.days_kept_with_results) warnings.push(`${data.days_kept_with_results} test day(s) no longer listed were kept because results were entered for them.`);
+    if (data && Array.isArray(data.demo_skipped) && data.demo_skipped.length) {
+      const names = found.filter((x: any) => data.demo_skipped.includes(x.team_id)).map((x: any) => x.team_name);
+      warnings.push(`Testing for ${names.join(", ") || "some teams"} was left as it is because they hold demo data. Remove the demo data (dashboard, Set up) to publish their testing.`);
+    }
   }
   return [{ ok: true, summary, warnings }, 200];
 }
@@ -195,7 +202,7 @@ async function fromWizard(req: Request, sb: any) {
 
   const body = await req.json().catch(() => ({}));
   const team = body.team !== undefined ? teams.find((t: any) => String(t.team_id) === String(body.team)) : null;
-  if (!["wizard_load", "library_load", "library_save", "library_hand_back"].includes(body.action) && !team) throw new HttpError(403, "You are not an admin for that team");
+  if (!["wizard_load", "library_load", "library_save", "library_hand_back", "demo_load", "demo_clear"].includes(body.action) && !team) throw new HttpError(403, "You are not an admin for that team");
 
   switch (body.action) {
     case "wizard_load": return json(await wizardLoad(sb, teams, allTeams));
@@ -215,6 +222,41 @@ async function fromWizard(req: Request, sb: any) {
       const { error } = await sb.from("diary_club_setup").upsert({ club_id: teams[0].club_id, library_on: "sheet", saved_at: new Date().toISOString(), saved_by: me });
       if (error) throw error;
       return json({ ok: true });
+    }
+    // Demo testing data (made-up players kept out of every CoachSmart list), for
+    // admins of every team: see what is there, add it to a team, remove it all.
+    case "demo_load": {
+      if (!allTeams) throw new HttpError(403, "Only admins for every team can manage demo data.");
+      const club = teams[0].club_id;
+      const [{ data: demo, error: dErr }, { data: live, error: lErr }, { data: players, error: pErr }] = await Promise.all([
+        sb.from("testing_demo").select("team_id, level, created_at").eq("club_id", club),
+        sb.from("testing_teams").select("team_id").in("team_id", teams.map((t: any) => t.team_id)),
+        sb.from("testing_demo_players").select("team_id").in("team_id", teams.map((t: any) => t.team_id)),
+      ]);
+      if (dErr || lErr || pErr) throw dErr || lErr || pErr;
+      const count: Record<string, number> = {};
+      for (const p of players || []) count[p.team_id] = (count[p.team_id] || 0) + 1;
+      return json({
+        teams: teams.map((t: any) => {
+          const d = (demo || []).find((x: any) => x.team_id === t.team_id);
+          return { team_id: t.team_id, team_name: t.team_name, juvenile: !!t.team_juvenile,
+            demo: d ? { level: d.level, created_at: d.created_at, players: count[t.team_id] || 0 } : null,
+            testing: (live || []).some((x: any) => x.team_id === t.team_id) };
+        }),
+      });
+    }
+    case "demo_seed": {
+      if (!allTeams) throw new HttpError(403, "Only admins for every team can manage demo data.");
+      const level = body.level === "junior" ? "junior" : "senior";
+      const { data, error } = await sb.rpc("testing_demo_seed", { p_team: team.team_id, p_level: level, p_players: 30, p_by: me });
+      if (error) return json({ ok: false, error: error.message }, 422);
+      return json({ ok: true, ...data });
+    }
+    case "demo_clear": {
+      if (!allTeams) throw new HttpError(403, "Only admins for every team can manage demo data.");
+      const { data, error } = await sb.rpc("testing_demo_clear", { p_club: teams[0].club_id });
+      if (error) throw error;
+      return json({ ok: true, ...data });
     }
     case "wizard_hand_back": {
       const { error } = await sb.from("diary_team_setup").update({ managed_on: "sheet", saved_at: new Date().toISOString(), saved_by: me }).eq("team_id", team.team_id);

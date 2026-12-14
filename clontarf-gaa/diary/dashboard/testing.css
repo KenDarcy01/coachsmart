@@ -1,0 +1,51 @@
+/* Diary dashboard · Testing tab (loaded only for testing teams) */
+.ts-head h2 { margin: 0; font-family: var(--heading-font); color: var(--navy); text-transform: uppercase; letter-spacing: .03em; }
+.ts-title { display: flex; align-items: center; gap: 10px; }
+.ts-demo { background: var(--part-bg); color: var(--part); border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.ts-days { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; }
+.ts-day { flex: 0 0 auto; min-width: 150px; text-align: left; border: 1px solid var(--rule); background: #fff; border-radius: 12px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; color: var(--ink); }
+.ts-day b { font-family: var(--heading-font); color: var(--navy); font-size: 16px; }
+.ts-day span { font-size: 13px; }
+.ts-day em { font-style: normal; font-size: 12px; font-weight: 600; }
+.ts-day em.ok { color: var(--full); } .ts-day em.draft { color: var(--part); }
+.ts-day small { font-size: 12px; color: var(--muted); }
+.ts-day.on { border: 2px solid var(--red); background: #fdecee; }
+.ts-day.plan { background: transparent; border-style: dashed; color: var(--muted); }
+.ts-day.plan em { color: var(--muted); font-weight: 400; }
+.ts-parts { margin-top: 4px; }
+.ts-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.ts-bar h3 { margin: 0; flex: 1; color: var(--navy); }
+.ts-bar a.small { text-decoration: none; }
+.ts-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.ts-t { border-collapse: collapse; width: 100%; font-size: 14px; }
+.ts-t th, .ts-t td { padding: 7px 8px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; white-space: nowrap; }
+.ts-t thead th { font-size: 12px; color: var(--muted); font-weight: 600; position: sticky; top: 0; background: #fff; }
+.ts-t th small, .ts-t td small { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
+.ts-t td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.ts-t tbody tr { cursor: pointer; }
+.ts-t tbody tr:hover { background: #f7f8fc; }
+.ts-t tfoot th, .ts-t tfoot td { font-size: 13px; color: var(--muted); border-top: 2px solid var(--rule); }
+.ts-t .nm .linkish { background: none; border: 0; padding: 0; color: var(--navy); font-weight: 600; text-align: left; }
+.ts-t small.t.hi { color: var(--full); font-weight: 600; } .ts-t small.t.lo { color: var(--miss); font-weight: 600; }
+.up { color: var(--full); } .down { color: var(--miss); }
+.ts-away { margin-top: 10px; }
+.ts-chart h3, .card > h3 { color: var(--navy); margin: 0 0 6px; }
+.ts-chart h4 { margin: 0; color: var(--navy); font-size: 15px; }
+.ts-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--muted); margin: 4px 0 8px; }
+.ts-legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.ts-chart svg { width: 100%; height: auto; display: block; }
+.ts-chart.att svg { max-width: 760px; }
+.ts-chart .lbl { font-size: 13px; fill: var(--ink); }
+.ts-chart .lbl-in { font-size: 12px; fill: #fff; font-weight: 600; }
+.ts-chart .tick { font-size: 11px; fill: var(--muted); }
+.ts-chart .axis { stroke: var(--line); stroke-width: 1; }
+.ts-chart .band { fill: var(--navy); opacity: .08; }
+.ts-chart .ln { fill: none; stroke: var(--navy); stroke-width: 2; stroke-linejoin: round; }
+.ts-chart .dot { fill: var(--navy); stroke: #fff; stroke-width: 2; }
+.ts-chart .hit { fill: transparent; }
+.ts-chart g:hover .dot { fill: var(--red); }
+.ts-now { margin: 2px 0 4px; font-size: 13px; color: var(--muted); }
+.ts-now b { font-size: 18px; color: var(--ink); }
+.ts-now span { margin-left: 6px; font-weight: 600; }
+.ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
+.spark { width: 90px; height: 26px; } .spark polyline { fill: none; stroke: var(--navy); stroke-width: 2; } .spark circle { fill: var(--red); }

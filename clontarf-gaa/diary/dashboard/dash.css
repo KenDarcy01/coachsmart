@@ -129,3 +129,8 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { dis
 .wz-tabs { display: flex; gap: 6px; margin-bottom: 14px; border-bottom: 1px solid var(--line); padding-bottom: 10px; flex-wrap: wrap; }
 .tab-mini { border: 1.5px solid var(--line); background: #fff; color: var(--navy); border-radius: 99px; padding: 6px 14px; font-weight: 600; }
 .tab-mini.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+
+/* Set up · Demo data */
+.demo-t { border-collapse: collapse; width: 100%; margin: 10px 0; font-size: 14px; }
+.demo-t th, .demo-t td { padding: 8px; border-bottom: 1px solid var(--line); text-align: left; }
+.btn.danger { background: var(--red); }
