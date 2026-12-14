@@ -113,6 +113,9 @@ void main() {
       expect(club.canEdit(7), isTrue);
       expect(club.canEdit(8), isFalse);
       expect(pub.canEdit(7), isFalse);
+      expect(pub.canEdit(7, email: 'Ken.Darcy@gmail.com'), isTrue);
+      expect(club.canEdit(8, email: 'ken.darcy@gmail.com'), isTrue);
+      expect(pub.canEdit(7, email: 'a@b.ie'), isFalse);
       expect(club.canDelete(userId: 'u1', email: 'a@b.ie'), isTrue);
       expect(club.canDelete(userId: 'u2', email: 'a@b.ie'), isFalse);
       expect(pub.canDelete(userId: 'u2', email: 'Ken.Darcy@gmail.com'), isTrue);

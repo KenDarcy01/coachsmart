@@ -390,9 +390,12 @@ class V3Game {
   List<String> get harderIdeas => splitIdeas(variations);
 
   /// The club owns this game and it is my club: show Edit. A club the game
-  /// is only shared with doesn't edit it.
-  bool canEdit(int? myClubId) =>
-      ownerClubId != null && myClubId != null && ownerClubId == myClubId;
+  /// is only shared with doesn't edit it. A game admin edits every game,
+  /// public or shared, like Delete (Ken 2026-12-14); never Skills.
+  bool canEdit(int? myClubId, {String email = ''}) {
+    if (!isSkill && kGameAdmins.contains(email.toLowerCase())) return true;
+    return ownerClubId != null && myClubId != null && ownerClubId == myClubId;
+  }
 
   /// The coach who added it, or a game admin, may delete it (never Skills).
   bool canDelete({required String userId, required String email}) {

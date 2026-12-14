@@ -192,7 +192,9 @@ class _V3GameEditPageState extends State<V3GameEditPage> {
           _field(_tps, 'Coaching cues…', minLines: 3, multi: true),
           _label('Video URL'),
           _field(_video, 'https://youtube.com/…', type: TextInputType.url),
-          if (_pic == _Pic.current) ...[
+          // A shared game shows this club's own pictures; Remove Image would
+          // clear the owning club's picture instead, so it is left out.
+          if (_pic == _Pic.current && widget.game.homeClubId == null) ...[
             _label('Image'),
             ClipRRect(
               borderRadius: BorderRadius.circular(14),

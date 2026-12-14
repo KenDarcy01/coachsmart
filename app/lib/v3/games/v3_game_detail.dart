@@ -984,7 +984,8 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final canEdit = _g.canEdit(widget.myClubId);
+    final canEdit =
+        _g.canEdit(widget.myClubId, email: widget.api.userEmail);
     final canDelete =
         _g.canDelete(userId: widget.api.userId, email: widget.api.userEmail);
     return Scaffold(
