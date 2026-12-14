@@ -85,6 +85,7 @@ svg text{fill:var(--ink);font:12px Inter,sans-serif}
 .legend i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
 .tabs{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);padding:10px 16px}.tabs .in{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
 .tb{display:flex;gap:6px}.tb button{min-height:44px;padding:8px 18px;border-radius:999px;border:1px solid var(--line);background:var(--card);color:var(--navy);font:600 15px Inter,sans-serif;cursor:pointer}.tb button[aria-selected=true]{background:var(--red);border-color:var(--red);color:#fff}
+.pk[hidden]{display:none}.pk{display:flex;align-items:center;gap:8px;font-weight:600;color:var(--navy)}.pk select{border:1px solid var(--line);background:var(--card);color:var(--ink)}
 .tabs .jump{display:flex;flex-wrap:wrap;gap:6px;margin:0}.tabs .jump a{color:var(--navy);border:0;padding:8px 8px;font-size:14px;text-decoration:none;min-height:auto}.tabs .jump a:hover{text-decoration:underline}
 .band .num{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--red);color:#fff;font-size:20px;margin-right:10px;vertical-align:2px}
 .band{scroll-margin-top:80px}.bandsub{max-width:1240px;margin:-6px auto 12px;padding:0 16px;color:var(--muted)}
@@ -95,24 +96,24 @@ svg text{fill:var(--ink);font:12px Inter,sans-serif}
 <header><div class="in">
 <h1>Fitness testing: chart options</h1>
 <p>Sample charts for reading the Senior Footballers' test results. Each player's results are turned into T-scores: 50 is the squad average on the day, and every 10 points is one standard deviation, so tests in kg, cm and seconds can sit on one scale.</p>
-<div class="bar"><label>Highlight a player <select id="who"></select></label><span class="note">Made-up demo players. Latest full test day: 12 Dec 2026.</span></div>
+<div class="bar"><span class="note">Made-up demo players. Latest full test day: 12 Dec 2026.</span></div>
 </div></header>
-<nav class="tabs"><div class="in"><div class="tb" role="tablist"><button type="button" role="tab" id="t-squad" aria-selected="true">The squad</button><button type="button" role="tab" id="t-player" aria-selected="false">One player</button></div><div class="jump" id="jump"></div></div></nav>
+<nav class="tabs"><div class="in"><div class="tb" role="tablist"><button type="button" role="tab" id="t-squad" aria-selected="true">The squad</button><button type="button" role="tab" id="t-player" aria-selected="false">One player</button></div><label class="pk" id="pkl" hidden>Player <select id="who"></select></label><div class="jump" id="jump"></div></div></nav>
 <div class="view" id="v-squad">
 <h2 class="band" id="s1"><span class="num">1</span>Squad overview</h2><p class="bandsub">Where the squad stands on 12 Dec, in words and in one table.</p>
 <div class="grid"><section class="wide"><h2>Squad SWOT</h2><p class="why">Written automatically from the test results by fixed rules, so it rewrites itself after every test day. Opportunities are the quickest gains; threats are the risks to watch.</p><div class="sw" id="sw-sq"></div></section>
-<section class="wide"><h2>Every player, every test</h2><p class="why">Blue is above the squad, red below, grey about average. Sorted by average T. Blank means not tested that day. Tap a name to highlight the player.</p>
+<section class="wide"><h2>Every player, every test</h2><p class="why">Blue is above the squad, red below, grey about average. Sorted by average T. Blank means not tested that day. Tap a name to open that player.</p>
 <div class="legend"><span><i style="background:#c6101f"></i>35 or less</span><span><i style="background:#f3a6ad"></i>40</span><span><i style="background:#e6e8ee"></i>50</span><span><i style="background:#9db6e0"></i>60</span><span><i style="background:#1b3a6b"></i>65 or more</span></div>
 <div class="scroll"><table class="hm" id="heat"></table></div></section></div>
 <h2 class="band" id="s2"><span class="num">2</span>Strengths and gaps</h2><p class="bandsub">Who is strong at what, and how to group them for training.</p>
 <div class="grid"><section><h2>Where each player is strong</h2><p class="why">Speed and power (CMJ, 20 m sprint) across, strength (hex bar, bench, chin-ups) up. The lines are the squad average, so each corner says what a player needs next.</p><svg id="quad"></svg></section>
-<section><h2>Squad shapes</h2><p class="why">Every player's profile as a small radar. The inner ring is the squad average; a missed test sits on that ring. Tap one to select it.</p><div class="mini" id="minis"></div></section>
+<section><h2>Squad shapes</h2><p class="why">Every player's profile as a small radar. The inner ring is the squad average; a missed test sits on that ring. Tap one to open that player.</p><div class="mini" id="minis"></div></section>
 <section class="wide"><h2>Who needs what</h2><p class="why">Each player goes in the group for their weakest area, weakest first. A ready-made list for splitting the squad in the gym or on the pitch.</p><div class="gr" id="groups"></div></section>
 <section class="wide"><h2>The 1 km as a race</h2><p class="why">Everyone's 12 Dec time replayed together: where each player is on the track when the fastest man finishes, at even pace. The marks are metres behind the winner.</p><svg id="race"></svg></section></div>
 <h2 class="band" id="s3"><span class="num">3</span>Strength for size</h2><p class="bandsub">Lifts set against bodyweight, so a light player lifting well gets credit.</p>
 <div class="grid"><section><h2>Pound for pound</h2><p class="why">Any test against bodyweight. Players above the solid line do better than their size predicts.</p><div class="seg" id="p4seg"></div><svg id="p4p"></svg><div class="legend"><span><i style="background:var(--muted);height:2px;vertical-align:4px"></i>Squad trend for that bodyweight</span><span id="p4leg"><i style="background:none;border-top:2px dashed var(--muted);height:0;vertical-align:4px"></i>Multiples of bodyweight</span></div><p class="why" id="p4note" style="margin-top:8px"></p></section>
 <section><h2>Stronger than their size predicts</h2><p class="why">Hex bar plus bench, compared with what the squad trend says a player of that bodyweight lifts. Blue lifts more than expected, red less.</p><svg id="exp"></svg></section>
-<section class="wide"><h2>Strength for size league</h2><p class="why">× BW is the lift divided by bodyweight. Lifted per kg adds hex bar and bench together. Tap a heading to sort, tap a row to select the player.</p><div class="scroll"><table class="lg" id="league"></table></div></section>
+<section class="wide"><h2>Strength for size league</h2><p class="why">× BW is the lift divided by bodyweight. Lifted per kg adds hex bar and bench together. Tap a heading to sort, tap a row to open that player.</p><div class="scroll"><table class="lg" id="league"></table></div></section>
 <section class="wide"><h2>Weight classes</h2><p class="why">The squad split into three even bodyweight bands. The best band on each row is in bold. Below, each band is listed strongest for size first (hex bar + bench per kg).</p><div class="scroll"><table class="cls" id="cls"></table></div><div class="gr" id="clsp"></div></section>
 <section class="wide"><h2>Bigger, lighter, stronger?</h2><p class="why">Change in bodyweight against change in hex bar since 19 Sep. Each corner tells a different story about what the block did.</p><svg id="chg"></svg><p class="why" id="chgnote" style="margin-top:8px"></p></section></div>
 <h2 class="band" id="s4"><span class="num">4</span>Progress</h2><p class="bandsub">How the squad has moved since the first test day on 19 Sep.</p>
@@ -165,7 +166,7 @@ function quad(){
   [30,40,50,60,70].forEach(v=>{el("text",{x:sx(v),y:H-B+16,"text-anchor":"middle",class:"tick"},svg,v);el("text",{x:L-8,y:sy(v)+4,"text-anchor":"end",class:"tick"},svg,v)});
   el("text",{x:(L+W-R)/2,y:H-6,"text-anchor":"middle",class:"tick"},svg,"Speed and power (T) →");
   el("text",{x:12,y:(Tp+H-B)/2,transform:`rotate(-90 12 ${(Tp+H-B)/2})`,"text-anchor":"middle",class:"tick"},svg,"Strength (T) →");
-  pts.sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(o=>{const on=o.p===sel;const g=el("g",{},svg);el("circle",{cx:sx(o.x),cy:sy(o.y),r:14,fill:"transparent"},g);el("circle",{cx:sx(o.x),cy:sy(o.y),r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);if(on)el("text",{x:sx(o.x)+12,y:sy(o.y)+4,style:"font-weight:600"},g,NAMES[o.p]);hover(g,`${NAMES[o.p]}: speed and power ${r1(o.x)}, strength ${r1(o.y)}`);g.style.cursor="pointer";g.onclick=()=>{sel=o.p;who.value=sel;draw()}});
+  pts.sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(o=>{const on=o.p===sel;const g=el("g",{},svg);el("circle",{cx:sx(o.x),cy:sy(o.y),r:14,fill:"transparent"},g);el("circle",{cx:sx(o.x),cy:sy(o.y),r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);if(on)el("text",{x:sx(o.x)+12,y:sy(o.y)+4,style:"font-weight:600"},g,NAMES[o.p]);hover(g,`${NAMES[o.p]}: speed and power ${r1(o.x)}, strength ${r1(o.y)}`);g.style.cursor="pointer";g.onclick=()=>{pick(o.p)}});
 }
 
 function radar(){
@@ -185,7 +186,7 @@ function colour(v){const stops=[[35,[198,16,31]],[42,[243,166,173]],[50,[230,232
 function heat(){
   const t=document.getElementById("heat");
   t.innerHTML=`<thead><tr><th class="n">Player</th>${TESTS.map(x=>`<th>${x[1]}</th>`).join("")}<th>Avg T</th></tr></thead><tbody>${ranked.map(p=>{const a=avgT(last[p]);return`<tr data-p="${p}" class="${p===sel?"sel":""}"><td class="n">${NAMES[p]}</td>${TESTS.map(x=>{const v=last[p][x[0]];return v===undefined?"<td></td>":`<td style="background:${colour(v)};${v>=60||v<=38?"color:#fff":""}">${Math.round(v)}</td>`}).join("")}<td style="background:${colour(a)};font-weight:600;${a>=60||a<=38?"color:#fff":""}">${r1(a)}</td></tr>`}).join("")}</tbody>`;
-  t.querySelectorAll("tr[data-p]").forEach(r=>r.onclick=()=>{sel=r.dataset.p;who.value=sel;draw()});
+  t.querySelectorAll("tr[data-p]").forEach(r=>r.onclick=()=>{pick(r.dataset.p)});
 }
 
 function prog(){
@@ -201,7 +202,7 @@ function prog(){
     el("line",{x1:sx(o.a),x2:sx(o.b),y1:y,y2:y,stroke:c,"stroke-width":2},g);
     el("circle",{cx:sx(o.a),cy:y,r:4.5,fill:"var(--muted)"},g);el("circle",{cx:sx(o.b),cy:y,r:5.5,fill:c,stroke:"var(--card)","stroke-width":2},g);
     el("text",{x:W-R+8,y:y+4,class:"tick"},g,(up?"+":"")+r1(o.b-o.a));
-    hover(g,`${NAMES[o.p]}: ${r1(o.a)} on 19 Sep → ${r1(o.b)} on 12 Dec`);g.style.cursor="pointer";g.onclick=()=>{sel=o.p;who.value=sel;draw()}});
+    hover(g,`${NAMES[o.p]}: ${r1(o.a)} on 19 Sep → ${r1(o.b)} on 12 Dec`);g.style.cursor="pointer";g.onclick=()=>{pick(o.p)}});
 }
 
 const $=id=>document.getElementById(id);
@@ -210,7 +211,7 @@ const fmt=(k,v)=>k==="k"?`${Math.floor(v/60)}:${String(Math.round(v%60)).padStar
 const IC={c:41.1,s:3.09};
 const DOM=[["Speed and power",["c","s"],"CMJ and 20 m sprint"],["Strength",["h","b","u"],"Hex bar, bench and chin-ups"],["Engine",["k"],"1 km time trial"]];
 const D4=days[4];
-const pick=p=>{sel=p;who.value=p;draw()};
+const pick=p=>{sel=p;who.value=p;if(view!=="player"){setView("player");scrollTo(0,0)}else draw()};
 
 function card(){
   const o=last[sel],a=avgT(o),rank=ranked.indexOf(sel)+1,sep=T[1][sel]?avgT(T[1][sel]):undefined;
@@ -332,7 +333,7 @@ function sstrip(){
 function chg(){
   const pts=ranked.filter(p=>days[1][p]&&days[1][p].w&&days[1][p].h&&D4[p].h&&D4[p].w).map(p=>({p,x:r1(D4[p].w-days[1][p].w),y:D4[p].h-days[1][p].h}));
   const me=pts.find(q=>q.p===sel);
-  $("chgnote").textContent=me?`${NAMES[sel]}: bodyweight ${sgn(me.x,1)} kg and hex bar ${sgn(me.y,1)} kg since 19 Sep.`:`${NAMES[sel]} does not have a weight and hex bar result on both days.`;
+  $("chgnote").textContent=!sel?"Tap any dot to open that player.":me?`${NAMES[sel]}: bodyweight ${sgn(me.x,1)} kg and hex bar ${sgn(me.y,1)} kg since 19 Sep.`:`${NAMES[sel]} does not have a weight and hex bar result on both days.`;
   scat("chg",pts,{xl:"Bodyweight change (kg)",yl:"Hex bar change (kg)",zero:["Lighter and stronger","Heavier and stronger","Lighter, not stronger","Heavier, not stronger"],fx:v=>sgn(v,Number.isInteger(v)?0:1),fy:v=>sgn(v,Number.isInteger(v)?0:1),
     lab:q=>NAMES[q.p],tip:q=>`${NAMES[q.p]}: bodyweight ${sgn(q.x,1)} kg (now ${D4[q.p].w} kg), hex bar ${sgn(q.y,1)} kg (now ${D4[q.p].h} kg)`});
 }
@@ -361,7 +362,7 @@ function race(){
   pts.sort((a,b)=>(a.p===sel)-(b.p===sel)).forEach(o=>{const on=o.p===sel,g=el("g",{},svg);el("circle",{cx:o.x,cy:o.y,r:13,fill:"transparent"},g);el("circle",{cx:o.x,cy:o.y,r:on?8:5.5,fill:on?"#ed1b2e":"var(--navy)",stroke:"var(--card)","stroke-width":2,opacity:on?1:.8},g);
     hover(g,`${NAMES[o.p]}: ${fmt("k",o.t)}${o.m<.5?", first home":`, ${Math.round(o.m)} m behind the winner`}`);g.style.cursor="pointer";g.onclick=()=>pick(o.p)});
   const me=pts.find(o=>o.p===sel),right=me&&me.x>W/2;
-  const nar=W<600;el("text",{x:me&&!nar?(right?Math.min(me.x,W-4):Math.max(me.x,4)):L-8,y:24,"text-anchor":me&&right&&!nar?"end":"start",style:"font-weight:600;font-size:14px"},svg,me?`${NAMES[sel]} · ${fmt("k",me.t)} · ${me.m<.5?"first home":Math.round(me.m)+" m behind"}`:`${NAMES[sel]} has no 1 km time on 12 Dec`);
+  if(!sel)return;const nar=W<600;el("text",{x:me&&!nar?(right?Math.min(me.x,W-4):Math.max(me.x,4)):L-8,y:24,"text-anchor":me&&right&&!nar?"end":"start",style:"font-weight:600;font-size:14px"},svg,me?`${NAMES[sel]} · ${fmt("k",me.t)} · ${me.m<.5?"first home":Math.round(me.m)+" m behind"}`:`${NAMES[sel]} has no 1 km time on 12 Dec`);
   if(me)el("line",{x1:me.x,x2:me.x,y1:28,y2:me.y-9,stroke:"#ed1b2e","stroke-width":1.5},svg);
 }
 
@@ -490,13 +491,13 @@ function swot(){
   const put=(id,q,sq)=>{const H=[["Strengths",sq?"What the squad does well":"What this player does well"],["Weaknesses",sq?"Where the squad is short":"Where this player is short"],["Opportunities","The quickest gains from here"],["Threats","Risks to keep an eye on"]];
     $(id).innerHTML=H.map(([h,sub],i)=>`<div class="q${i}"><div class="sh"><span class="ic">${ICO[i]}</span><div><h3>${h} <em>${q[i].length}</em></h3><small>${sub}</small></div></div>${q[i].map(x=>`<div class="si"><div class="bg">${x.big}</div><div class="tx"><b>${x.head}</b>${x.viz}<p>${x.note}</p></div></div>`).join("")||`<p class="none">Nothing flagged from these results.</p>`}</div>`).join("");
     $(id).querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>pick(b.dataset.p))};
-  put("sw-sq",swotSquad(),true);put("sw-pl",swotPlayer(sel),false);$("swptitle").textContent=`${NAMES[sel]}: SWOT`;
+  if(view==="squad")put("sw-sq",swotSquad(),true);else{put("sw-pl",swotPlayer(sel),false);$("swptitle").textContent=`${NAMES[sel]}: SWOT`}
 }
 let view="squad";
-function setView(v){view=v;$("v-squad").hidden=v!=="squad";$("v-player").hidden=v!=="player";$("t-squad").setAttribute("aria-selected",v==="squad");$("t-player").setAttribute("aria-selected",v==="player");
+function setView(v){view=v;$("v-squad").hidden=v!=="squad";$("v-player").hidden=v!=="player";$("t-squad").setAttribute("aria-selected",v==="squad");$("t-player").setAttribute("aria-selected",v==="player");$("pkl").hidden=v!=="player";
   $("jump").innerHTML=[...document.querySelectorAll(`#v-${v} h2.band`)].map(h=>`<a href="#${h.id}">${h.lastChild.textContent}</a>`).join("");draw()}
 $("t-squad").onclick=()=>setView("squad");$("t-player").onclick=()=>setView("player");
-function draw(){swot();tiles();p4p();expc();league();sstrip();chg();classes();card();strip();race();groups();bump();minis();quad();radar();heat();prog()}
+function draw(){if(view==="player"){swot();card();radar();strip();tiles();sstrip();return}const keep=sel;sel="";try{swot();heat();quad();minis();groups();race();p4p();expc();league();classes();chg();prog();bump()}finally{sel=keep}}
 setView("squad");
 let lastW=innerWidth;addEventListener("resize",()=>{if(innerWidth!==lastW){lastW=innerWidth;draw()}});
 }
