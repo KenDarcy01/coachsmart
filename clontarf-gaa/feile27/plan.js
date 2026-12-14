@@ -50,7 +50,7 @@ window.FEILE = (function () {
   const PHASES = [
     { key: 'foundation', name: 'Foundation', from: '2026-11-25', to: '2026-12-13', aim: 'Learn every exercise properly and make wall ball a habit.' },
     // The Christmas block, one theme a week (all key 'christmas').
-    { key: 'christmas', name: 'Finish the season strong', from: '2026-12-14', to: '2026-12-20', aim: 'Last team session on Wednesday. The block starts Thursday: hand-eye, the astro wall and our first parkrun together.' },
+    { key: 'christmas', name: 'Finish the season strong', from: '2026-12-14', to: '2026-12-20', aim: 'Last team session on Wednesday. The block starts Thursday: hand-eye, the astro wall and our first team run.' },
     { key: 'christmas', name: 'Christmas week', from: '2026-12-21', to: '2026-12-27', aim: 'A light week: the astro wall twice, a jog and some hand-eye. 24 to 27 Dec fully off.' },
     { key: 'christmas', name: 'Keep it ticking over', from: '2026-12-28', to: '2027-01-03', aim: 'Short and fun: a jog with friends, the wall twice and your first benchmark check on Saturday.' },
     { key: 'christmas', name: 'Back in', from: '2027-01-04', to: '2027-01-10', aim: 'Team training is back on Tuesday. Team parkrun Saturday, New Year walk Sunday.' },
