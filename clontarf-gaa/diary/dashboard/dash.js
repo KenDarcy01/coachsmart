@@ -7,6 +7,7 @@
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.min.js';
   const FN = SUPABASE_URL + '/functions/v1/diary-dashboard';
+  const SETUP_FN = SUPABASE_URL + '/functions/v1/diary-sheet-publish';   // the Set up tab's wizard
 
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -149,7 +150,7 @@
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
         <div class="me"><span>${esc(D.me)}</span><button class="link" id="out">Sign out</button></div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}${tab('setup', 'Set up')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
       <p class="foot">${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
@@ -263,7 +264,38 @@
     <section class="card"><h2>Admins for every team</h2><ul class="admins">${D.admins.filter(a => a.all).map(row).join('')}</ul></section>`);
   }
 
+  // ---- Set up: the team setup wizard (../wizard/), saved straight to the diary ----
+  let wizardLoaded = null;
+  function wizardFiles() {
+    if (wizardLoaded) return wizardLoaded;
+    const v = '20261214a';
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
+    return (wizardLoaded = script('../wizard/wizard.js?v=' + v));
+  }
+  async function setupCall(body) {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) throw new Error('Please sign in');
+    const r = await fetch(SETUP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 422 || (r.ok && j)) return j;
+    throw new Error(j.error || 'Something went wrong');
+  }
+  function setupView() {
+    shell('<section class="card wizard-card"><div id="wzroot"><p class="muted">Loading…</p></div></section>');
+    wizardFiles().then(() => {
+      const el = document.getElementById('wzroot');
+      if (!el || !window.DiaryWizard) return;
+      window.DiaryWizard.mount(el, {
+        load: () => setupCall({ action: 'wizard_load' }),
+        loadTeam: t => setupCall({ action: 'wizard_team', team: t.team_id }),
+        save: (setup, publish) => setupCall({ action: 'wizard_save', team: setup.team_id, setup }),
+        handBack: t => setupCall({ action: 'wizard_hand_back', team: t.team_id }),
+      });
+    }).catch(() => { const el = document.getElementById('wzroot'); if (el) el.innerHTML = '<p class="err">Could not load the wizard. Check your signal and try again.</p>'; });
+  }
+
   function render() {
+    if (view === 'setup') return setupView();
     if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
     if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} from the club sheet yet. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();

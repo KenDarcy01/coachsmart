@@ -29,6 +29,8 @@ var NAVY_ = '#1B3A6B', PAPER_ = '#F5F6FB', GREY_ = '#6B7280';
 
 function onOpen() {
   SpreadsheetApp.getUi().createMenu('Diary')
+    .addItem('Team setup wizard', 'openWizard')
+    .addSeparator()
     .addItem('Publish this team', 'publishThisTeam')
     .addItem('Publish all Live teams', 'publishAll')
     .addItem('Check for problems (publishes nothing)', 'checkAll')
@@ -66,10 +68,10 @@ function tabs_() {
   return out;
 }
 
-function send_(extra, okTitle) {
-  var ui = SpreadsheetApp.getUi();
+// Sends the sheet to the diary. Returns the server's answer ({ ok, summary, warnings } or { errors }).
+function post_(extra) {
   var secret = PropertiesService.getScriptProperties().getProperty('DIARY_SECRET');
-  if (!secret) { ui.alert('Not set up yet', 'Add the DIARY_SECRET script property first (Extensions > Apps Script > Project Settings).', ui.ButtonSet.OK); return; }
+  if (!secret) return { ok: false, errors: ['Not set up yet: add the DIARY_SECRET script property first (Extensions > Apps Script > Project Settings).'] };
   var body = { by: Session.getActiveUser().getEmail(), tabs: tabs_() };
   Object.keys(extra).forEach(function (k) { body[k] = extra[k]; });
   var res = UrlFetchApp.fetch(URL_, {
@@ -79,11 +81,18 @@ function send_(extra, okTitle) {
   });
   var out;
   try { out = JSON.parse(res.getContentText()); } catch (e) { out = { error: res.getContentText() }; }
+  if (!out.ok && !out.errors) out.errors = [out.error || ('Error ' + res.getResponseCode())];
+  return out;
+}
+
+function send_(extra, okTitle) {
+  var ui = SpreadsheetApp.getUi();
+  var out = post_(extra);
   var warn = (out.warnings || []).length ? '\n\nWorth a look:\n• ' + out.warnings.join('\n• ') : '';
   if (out.ok) {
     ui.alert(okTitle, (out.dryRun ? 'Nothing was published. ' : 'Players see this the next time they open the diary.\n\n') + out.summary + warn, ui.ButtonSet.OK);
   } else {
-    var why = out.errors ? '• ' + out.errors.join('\n• ') : (out.error || ('Error ' + res.getResponseCode()));
+    var why = '• ' + out.errors.join('\n• ');
     ui.alert(extra.dryRun ? 'Problems found' : 'Not published', (extra.dryRun ? '' : 'Nothing has changed for players. ') + 'Fix these and try again:\n\n' + why + warn, ui.ButtonSet.OK);
   }
 }
@@ -284,9 +293,16 @@ var TESTS_ = [
 var TEST_COLS_ = ['Unit', 'Better is', 'Decimals', 'Target', 'IC men avg', 'IC men SD', 'IC women avg', 'IC women SD', 'IC source'];
 
 function setUpTesting() {
-  var ui = SpreadsheetApp.getUi(), ss = SpreadsheetApp.getActive(), done = [];
+  var ui = SpreadsheetApp.getUi(), done = setUpTesting_();
+  if (!done) { ui.alert('This needs the Teams, Exercises and Sessions tabs'); return; }
+  ui.alert('Testing set up', (done.length ? '• ' + done.join('\n• ') : 'Everything was already there.') +
+    '\n\nTo start testing a team: set Testing to Live on the Teams tab, add dates under 4 · Test days on its tab, then Publish. Teams with Testing blank or Off see nothing about testing.', ui.ButtonSet.OK);
+}
+// Adds what testing needs (columns, starter tests, a test session, section 4). Returns what it did, or null.
+function setUpTesting_() {
+  var ss = SpreadsheetApp.getActive(), done = [];
   var ex = ss.getSheetByName('Exercises'), se = ss.getSheetByName('Sessions'), teams = ss.getSheetByName('Teams');
-  if (!ex || !se || !teams) { ui.alert('This needs the Teams, Exercises and Sessions tabs'); return; }
+  if (!ex || !se || !teams) return null;
 
   // Exercises: the test columns, after the existing ones.
   var eh = headRow_(ex, 'Exercise');
@@ -344,9 +360,7 @@ function setUpTesting() {
   if (added.length) done.push('4 · Test days added to: ' + added.join(', '));
   checks_();
   done.push('Dropdowns and checks refreshed everywhere');
-
-  ui.alert('Testing set up', (done.length ? '• ' + done.join('\n• ') : 'Everything was already there.') +
-    '\n\nTo start testing a team: set Testing to Live on the Teams tab, add dates under 4 · Test days on its tab, then Publish. Teams with Testing blank or Off see nothing about testing.', ui.ButtonSet.OK);
+  return done;
 }
 
 // Row of the "4 · Test days" title on a team tab, or 0.
@@ -366,4 +380,138 @@ function testDays_(sh) {
 function repairDropdowns() {
   checks_();
   SpreadsheetApp.getUi().alert('Dropdowns repaired', 'Every dropdown and check is back in place. Cells that already hold a value the list doesn’t allow are marked with a red corner: fix those before publishing.', SpreadsheetApp.getUi().ButtonSet.OK);
+}
+
+/* ---------------------------------------------------------------- Team setup wizard */
+// The wizard's screens live on coachsmart.app (the same wizard as the diary
+// dashboard's Set up tab), so they update without pasting this script again.
+// It reads and writes this sheet only; "Save and publish" then publishes the team.
+var WIZARD_ = 'https://coachsmart.app/clontarf-gaa/diary/wizard/';
+function openWizard() {
+  var v = Utilities.formatDate(new Date(), 'UTC', 'yyyyMMddHH');
+  var html = '<!doctype html><html><head><base target="_top"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+    '<link rel="stylesheet" href="' + WIZARD_ + 'wizard.css?v=' + v + '"><style>body{margin:0;padding:16px 18px;background:#fff}</style></head><body>' +
+    '<div id="wz"><p style="font:14px system-ui;color:#6B7280">Loading…</p></div>' +
+    '<script>function run(fn){var args=[].slice.call(arguments,1);return new Promise(function(ok,no){google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){no(new Error(e&&e.message||e))})[fn].apply(null,args)})}' +
+    'function go(){DiaryWizard.mount(document.getElementById("wz"),{load:function(){return run("wizardData")},loadTeam:function(t){return run("wizardTeam",t.name)},save:function(s,p){return run("wizardSave",s,p)}})}</script>' +
+    '<script src="' + WIZARD_ + 'wizard.js?v=' + v + '" onload="go()" onerror="document.getElementById(\'wz\').textContent=\'The wizard could not load. Check your internet connection and try again.\'"></script>' +
+    '</body></html>';
+  SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(900).setHeight(640), 'Team setup');
+}
+
+function teamsRows_() {
+  var teams = SpreadsheetApp.getActive().getSheetByName('Teams');
+  if (!teams) return { sheet: null, rows: [] };
+  var th = headRow_(teams, 'Team') || 4, n = Math.max(teams.getLastRow() - th - 1, 0), out = [];
+  var col = {};
+  ['Team', 'Team code', 'Programme', 'Start (Monday)', 'Start', 'Weeks', 'Status', 'Plan by', 'Testing', 'Players see'].forEach(function (h) { col[h] = headCol_(teams, h); });
+  var vals = n ? teams.getRange(th + 2, 1, n, teams.getLastColumn()).getDisplayValues() : [];
+  vals.forEach(function (r, i) {
+    var get = function (h) { return col[h] ? String(r[col[h] - 1]).trim() : ''; };
+    if (!get('Team')) return;
+    out.push({ row: th + 2 + i, name: get('Team'), code: get('Team code'), programme: get('Programme'), start: get('Start (Monday)') || get('Start'),
+      weeks: +get('Weeks') || 0, status: get('Status').toLowerCase() === 'live' ? 'live' : 'draft', plan_by: get('Plan by'),
+      testing: get('Testing').toLowerCase(), players_see: { 'own results': 'own', rank: 'rank', leaderboard: 'leaderboard' }[get('Players see').toLowerCase()] || 'own' });
+  });
+  return { sheet: teams, rows: out, col: col, th: th };
+}
+
+function testSessions_() {
+  var se = SpreadsheetApp.getActive().getSheetByName('Sessions'), out = [];
+  if (!se) return out;
+  var h = headRow_(se, 'Session') || 4, n = Math.max(se.getLastRow() - h - 1, 0);
+  if (!n) return out;
+  var cS = headCol_(se, 'Session'), cK = headCol_(se, 'Kind'), cE = headCol_(se, 'Exercise');
+  var vals = se.getRange(h + 2, 1, n, se.getLastColumn()).getDisplayValues(), cur = null;
+  vals.forEach(function (r) {
+    var name = String(r[cS - 1]).trim();
+    if (name) cur = String(r[cK - 1]).trim().toLowerCase() === 'test' ? { name: name, tests: [] } : null;
+    if (name && cur) out.push(cur);
+    var e = String(r[cE - 1]).trim();
+    if (cur && e) cur.tests.push(e);
+  });
+  return out;
+}
+
+function wizardData() {
+  var t = teamsRows_();
+  return {
+    host: 'sheet',
+    teams: t.rows.map(function (r) { var o = {}; for (var k in r) if (k !== 'row') o[k] = r[k]; return o; }),
+    sessions: { training: sessionNames_().training, test: testSessions_() }
+  };
+}
+
+function wizardTeam(name) {
+  var sh = SpreadsheetApp.getActive().getSheetByName(name);
+  if (!sh) return { pattern: [], changes: [], notes: [], test_days: [] };
+  var dv = function (r, c, n, m) { return sh.getRange(r, c, n, m).getDisplayValues(); };
+  var pattern = dv(8, 1, 7, 4).map(function (r, i) {
+    var s = String(r[2]).trim();
+    return { day: i + 1, time: String(r[1]).trim(), session: /^(off|rest)$/i.test(s) ? '' : s, note: String(r[3]).trim() };
+  });
+  var changes = dv(21, 1, 20, 4).filter(function (r) { return String(r[0]).trim() && !/^example:/i.test(r.join(' ')); })
+    .map(function (r) { return { date: String(r[0]).trim(), time: String(r[1]).trim(), session: String(r[2]).trim(), note: String(r[3]).trim() }; });
+  var notes = dv(47, 1, 44, 7).filter(function (r) { return String(r[0]).trim() && !/^example:/i.test(r.join(' ')); })
+    .map(function (r) { return { type: String(r[0]).trim().toLowerCase() === 'event' ? 'event' : 'note', from: String(r[1]).trim(), to: String(r[2]).trim(),
+      message: String(r[3]).trim(), time: String(r[4]).trim(), where: String(r[5]).trim(), status: String(r[6]).trim().toLowerCase() === 'live' ? 'live' : 'draft' }; });
+  var td = testDaysRow_(sh), test_days = [];
+  if (td) test_days = dv(td + 4, 1, 20, 3).filter(function (r) { return String(r[0]).trim() && !/^example:/i.test(r.join(' ')); })
+    .map(function (r) { return { date: String(r[0]).trim(), session: String(r[1]).trim(), name: String(r[2]).trim() }; });
+  return { pattern: pattern, changes: changes, notes: notes, test_days: test_days };
+}
+
+// Writes the wizard's answers into the Teams row and the team's tab, then (publish) publishes the team.
+function wizardSave(s, publish) {
+  var ss = SpreadsheetApp.getActive(), lock = LockService.getDocumentLock();
+  lock.waitLock(20000);
+  try {
+    var name = String(s.name || '').trim();
+    var t = teamsRows_();
+    if (!t.sheet) return { ok: false, errors: ['The Teams tab is missing'] };
+    if (s.isNew) {
+      if (!name) return { ok: false, errors: ['The team needs a name'] };
+      if (t.rows.some(function (r) { return r.name.toLowerCase() === name.toLowerCase(); }) || ss.getSheetByName(name)) return { ok: false, errors: ['There is already a team or tab called ' + name] };
+      if (t.rows.some(function (r) { return r.code.toUpperCase() === String(s.code).toUpperCase(); })) return { ok: false, errors: ['Team code ' + s.code + ' is already on the Teams tab'] };
+    }
+    if (s.testing === 'live' && !headCol_(t.sheet, 'Testing')) setUpTesting_();
+    if (s.isNew) {
+      teamTab_(ss, name);
+      var nr = Math.max(t.sheet.getLastRow() + 1, t.th + 2);
+      t.sheet.getRange(nr, 1).setValue(name);
+      t.sheet.getRange(nr, 6).setFormula('=IF(D' + nr + '="","",TEXT(D' + nr + '+E' + nr + '*7-1,"yyyy-mm-dd"))');
+      t = teamsRows_();
+    }
+    var row = t.rows.filter(function (r) { return r.name.toLowerCase() === name.toLowerCase(); })[0];
+    if (!row) return { ok: false, errors: [name + ' isn’t on the Teams tab'] };
+    var put = function (h, v) { var c = headCol_(t.sheet, h); if (c) t.sheet.getRange(row.row, c).setValue(v); };
+    if (s.isNew) put('Team code', String(s.code).toUpperCase());
+    put('Programme', s.programme); put(headCol_(t.sheet, 'Start (Monday)') ? 'Start (Monday)' : 'Start', s.start);
+    put('Weeks', +s.weeks); put('Status', s.status === 'live' ? 'Live' : 'Draft'); put('Plan by', s.plan_by || '');
+    if (headCol_(t.sheet, 'Testing')) {
+      put('Testing', s.testing === 'live' ? 'Live' : s.testing === 'off' ? 'Off' : '');
+      put('Players see', { own: 'Own results', rank: 'Rank', leaderboard: 'Leaderboard' }[s.players_see] || 'Own results');
+    }
+
+    var sh = ss.getSheetByName(row.name);
+    if (!sh) sh = teamTab_(ss, row.name);
+    var pat = (s.pattern || []).slice(0, 7);
+    sh.getRange(8, 2, 7, 3).setValues([0, 1, 2, 3, 4, 5, 6].map(function (i) { var p = pat[i] || {}; return [p.time || '', p.session || '', p.note || '']; }));
+    var fill = function (rows, n, m) { var out = rows.slice(0, n); while (out.length < n) out.push(new Array(m).fill('')); return out; };
+    sh.getRange(21, 1, 20, 4).setValues(fill((s.changes || []).map(function (c) { return [c.date, c.time || '', c.session, c.note || '']; }), 20, 4));
+    sh.getRange(47, 1, 44, 7).setValues(fill((s.notes || []).map(function (n) {
+      return [n.type === 'event' ? 'Event' : 'Note', n.from, n.to || '', n.message, n.type === 'event' ? n.time || '' : '', n.type === 'event' ? n.where || '' : '', n.status === 'live' ? 'Live' : 'Draft'];
+    }), 44, 7));
+    var td = testDaysRow_(sh);
+    if (!td && (s.test_days || []).length) td = testDays_(sh);
+    if (td) sh.getRange(td + 4, 1, 20, 3).setValues(fill((s.test_days || []).map(function (d) { return [d.date, d.session, d.name || '']; }), 20, 3));
+    sessionLists_(sh);
+    SpreadsheetApp.flush();
+  } finally { lock.releaseLock(); }
+
+  if (!publish) return { ok: true, saved: true, summary: 'Saved to the sheet. Players see nothing until it is published.' };
+  var out = post_({ team: name });
+  out.saved = true;
+  if (out.ok) out.published = true;
+  return out;
 }

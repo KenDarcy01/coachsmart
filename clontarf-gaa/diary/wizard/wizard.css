@@ -1,0 +1,70 @@
+/* Team setup wizard (wizard.js). Clontarf navy and red. */
+.wz { --navy: #1B3A6B; --red: #ED1B2E; --ink: #1d2433; --mute: #6B7280; --line: #dfe3ec; --paper: #F5F6FB;
+  display: grid; grid-template-columns: 190px 1fr; gap: 20px; font: 14px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ink); }
+@media (max-width: 640px) { .wz { grid-template-columns: 1fr; } .wz-steps { display: flex; overflow-x: auto; gap: 4px; } .wz-steps li { flex: none; } .wz-steps li button { white-space: nowrap; } }
+.wz-steps { list-style: none; margin: 0; padding: 0; }
+.wz-steps li button { all: unset; box-sizing: border-box; display: flex; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border-radius: 8px; cursor: pointer; color: var(--mute); font-weight: 500; }
+.wz-steps li button:disabled { cursor: default; opacity: .5; }
+.wz-steps li button span { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid currentColor; font-size: 12px; flex: none; }
+.wz-steps li.on button { background: var(--navy); color: #fff; }
+.wz-steps li.done button { color: var(--navy); }
+.wz-steps li.done button span { background: var(--navy); color: #fff; border-color: var(--navy); }
+.wz-main { min-width: 0; }
+.wz h2 { font-size: 20px; margin: 0 0 6px; color: var(--navy); }
+.wz-team { margin: 0 0 4px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--red); font-weight: 700; }
+.wz-help { color: var(--mute); margin: 0 0 14px; }
+.wz-muted { color: var(--mute); }
+.wz-note { background: var(--paper); border-radius: 8px; padding: 8px 12px; color: var(--ink); }
+.wz-warn { color: #a15c00; display: block; }
+.wz-err { color: #b42318; }
+.wz-lab { display: block; font-weight: 600; margin: 16px 0 6px; }
+.wz label { font-weight: 600; }
+.wz label small { display: block; font-weight: 400; color: var(--mute); }
+.wz input:not([type=radio]), .wz select { box-sizing: border-box; font: inherit; padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); min-width: 0; }
+.wz input:focus, .wz select:focus { outline: 2px solid var(--navy); outline-offset: 0; border-color: var(--navy); }
+.wz-row, .wz-row3 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 8px; }
+.wz-row3 { grid-template-columns: repeat(3, 1fr); }
+.wz-row label input, .wz-row3 label input { display: block; width: 100%; margin-top: 4px; }
+.wz-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+.wz-card { all: unset; box-sizing: border-box; position: relative; display: flex; flex-direction: column; gap: 3px; padding: 14px; border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; background: #fff; }
+.wz-card:hover { border-color: var(--navy); }
+.wz-card b { color: var(--navy); font-size: 15px; padding-right: 48px; }
+.wz-card small { color: var(--mute); }
+.wz-card.add { border-style: dashed; }
+.wz-pill { position: absolute; top: 12px; right: 12px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--paper); color: var(--mute); }
+.wz-pill.live { background: #e7f6ec; color: #1f7a3d; }
+.wz-chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.wz-chip { font: inherit; padding: 6px 12px; border-radius: 99px; border: 1.5px solid var(--line); background: #fff; cursor: pointer; color: var(--ink); }
+.wz-chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.wz-other { font-weight: 400 !important; color: var(--mute); margin-left: 6px; }
+.wz-other input { width: 64px; }
+.wz-sp { flex: 1; }
+.wz-choices { display: grid; gap: 8px; }
+.wz-choice { display: grid; grid-template-columns: 20px 1fr; column-gap: 8px; padding: 10px 12px; border: 1.5px solid var(--line); border-radius: 10px; cursor: pointer; background: #fff; }
+.wz-choice input { grid-row: span 2; margin: 3px 0 0; accent-color: var(--navy); }
+.wz-choice small { font-weight: 400; color: var(--mute); }
+.wz-choice.on { border-color: var(--navy); background: #f3f6fc; }
+.wz-week { display: grid; gap: 6px; }
+.wz-day { display: grid; grid-template-columns: 96px minmax(140px, 1.3fr) 100px 1fr; gap: 8px; align-items: center; }
+.wz-item { display: grid; grid-template-columns: 150px minmax(120px, 1fr) 100px 1fr 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.wz-item .wz-tests { grid-column: 2 / -1; color: var(--mute); margin-top: -4px; }
+[data-td].wz-item, .wz-item:has([data-td]) { grid-template-columns: 150px minmax(140px, 1fr) 1.2fr 28px; }
+@media (max-width: 640px) { .wz-day, .wz-item, .wz-item:has([data-td]) { grid-template-columns: 1fr 1fr; } .wz-row, .wz-row3 { grid-template-columns: 1fr; } }
+.wz-note-item { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-bottom: 10px; display: grid; gap: 8px; background: #fff; }
+.wz-x { font: inherit; font-size: 18px; line-height: 1; width: 28px; height: 28px; border-radius: 50%; border: none; background: var(--paper); color: var(--mute); cursor: pointer; }
+.wz-x:hover { background: #fde8ea; color: var(--red); }
+.wz-btn { font: inherit; font-weight: 600; padding: 9px 18px; border-radius: 10px; border: 1.5px solid var(--navy); background: var(--navy); color: #fff; cursor: pointer; }
+.wz-btn:disabled { opacity: .45; cursor: default; }
+.wz-btn.ghost { background: #fff; color: var(--navy); }
+.wz-btn.small { padding: 6px 12px; font-size: 13px; }
+.wz-nav { display: flex; justify-content: space-between; margin-top: 22px; padding-top: 14px; border-top: 1px solid var(--line); }
+.wz-probs { margin: 14px 0 0; padding: 8px 12px 8px 28px; background: #fff7e6; border-radius: 8px; color: #8a5300; }
+.wz-sum { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; margin: 0 0 8px; padding: 12px; background: var(--paper); border-radius: 10px; }
+.wz-sum dt { font-weight: 600; color: var(--navy); }
+.wz-sum dd { margin: 0; }
+.wz-save { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+.wz-ok, .wz-bad { margin-top: 14px; padding: 10px 14px; border-radius: 10px; }
+.wz-ok { background: #e7f6ec; color: #1f5f33; }
+.wz-bad { background: #fdecec; color: #8f1d1d; }
+.wz-ok p, .wz-ok ul, .wz-bad ul { margin: 4px 0 0; }
+.wz .linkish { all: unset; color: var(--navy); text-decoration: underline; cursor: pointer; }

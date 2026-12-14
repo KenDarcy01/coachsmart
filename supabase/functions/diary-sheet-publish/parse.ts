@@ -15,8 +15,9 @@
 //     2 Changes          Date | Time | Session | Note          (one date; replaces that day's pattern)
 //     3 Notes and events Type | From | To | Message or event | Time | Where | Status
 //     4 Test days        Date | Test session | Name           (used only when the team's Testing is Live)
-// Tests and test sessions are not in the diary library or plan: they go to the
-// testing tables (testing_publish), so a team that isn't testing never sees them.
+// Tests go to the testing tables (testing_publish), never into a team's plan, so a
+// team that isn't testing never sees them. Test sessions are kept in the club
+// library (Kind "test", the tests as items) so the dashboard wizard can read them back.
 // On the styled tabs the headings are on row 4 with a grey hint row under them.
 // Rows with a cell starting "Example:" are skipped.
 type Cells = unknown[][];
@@ -92,7 +93,7 @@ export type Testing = {
   set: boolean;                // Testing column filled in (Live or Off)
   live: boolean; players_see: string;
   tests: { name: string; scored: boolean }[];             // every test in the team's test sessions, in order
-  days: { day: string; name: string; tests: string[] }[];  // tests = that day's test session
+  days: { day: string; name: string; session: string; tests: string[] }[];  // tests = that day's test session
 };
 export type Built = { errors: string[]; warnings: string[]; library?: Library; tests?: Test[]; teams?: (TeamOut & { testing: Testing })[] };
 
@@ -147,7 +148,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
 
   // ---- Sessions: one row per exercise; a blank Session carries on the one above ----
   const sessions = new Map<string, Library["sessions"][number] & { n: number }>();
-  const testSessions = new Map<string, { name: string; tests: string[] }>();
+  const testSessions = new Map<string, { name: string; minutes: number | null; note: string; tests: string[] }>();
   const sTab = tab("Sessions");
   let wkCols: string[] = [];
   if (!sTab) errors.push("The Sessions tab is missing");
@@ -159,7 +160,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
       if (!wkCols.length) errors.push("Sessions: no week columns (Wk 1, Wk 2 …)");
       const { rows, examples } = rowsAt(sTab, h); skipped += examples;
       let cur: (Library["sessions"][number] & { n: number }) | null = null;
-      let curTest: { name: string; tests: string[] } | null = null;
+      let curTest: { name: string; minutes: number | null; note: string; tests: string[] } | null = null;
       let section = "", sectionNote = "";
       rows.forEach((r) => {
         const name = r.get("Session");
@@ -168,7 +169,8 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
           if (sessions.has(slug(name)) || testSessions.has(slug(name))) return err("Sessions", r, `${name} is used twice; give each session its own name, or leave Session blank on its later rows`);
           const kind = r.get("Kind").toLowerCase();
           if (kind === "test") {
-            curTest = { name, tests: [] };
+            const m = r.get("Minutes");
+            curTest = { name, minutes: /^\d+$/.test(m) ? +m : null, note: r.get("Session note"), tests: [] };
             testSessions.set(slug(name), curTest);
           }
         }
@@ -332,7 +334,7 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
         if (!s) return err(T, r, v ? `${v} isn't a session with Kind "Test" on the Sessions tab` : "Test session is blank");
         if (!s.tests.length) return err(T, r, `${s.name} has no tests listed on the Sessions tab`);
         if (testing.days.some((x) => x.day === d)) return err(T, r, `${d} is a test day twice`);
-        testing.days.push({ day: d, name: r.get("Name") || s.name, tests: s.tests });
+        testing.days.push({ day: d, name: r.get("Name") || s.name, session: s.name, tests: s.tests });
         s.tests.forEach((n) => {
           if (!testing.tests.some((x) => x.name === n)) testing.tests.push({ name: n, scored: tests.get(slug(n))!.better !== "none" });
         });
@@ -402,7 +404,11 @@ export function build(tabs: Record<string, unknown>, only = ""): Built {
   if (errors.length) return { errors: errors.slice(0, 50), warnings };
   const library: Library = {
     exercises: [...ex.values()],
-    sessions: [...sessions.values()].map(({ n: _n, ...s }) => s),
+    sessions: [
+      ...[...sessions.values()].map(({ n: _n, ...s }) => s),
+      ...[...testSessions.values()].map((t) => ({ name: t.name, kind: "test", minutes: t.minutes, note: t.note,
+        items: t.tests.map((e) => ({ section: "", section_note: "", exercise: e, rest: "", doses: [] as string[] })) })),
+    ],
   };
   return { errors, warnings, library, tests: [...tests.values()], teams };
 }

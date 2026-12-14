@@ -55,6 +55,7 @@ CREATE TABLE IF NOT EXISTS public.testing_days (
   team_id bigint NOT NULL REFERENCES public.testing_teams (team_id) ON DELETE CASCADE,
   day date NOT NULL,
   name text NOT NULL,
+  session text,            -- the test session done that day (sheet: 4 · Test days)
   tests text[],            -- names of the tests done that day (the test session); NULL = all the team's tests
   approved_at timestamptz,
   approved_by text,
@@ -196,12 +197,12 @@ BEGIN
       FROM jsonb_array_elements(COALESCE(t -> 'tests', '[]'::jsonb)) WITH ORDINALITY s(v, ord)
       JOIN public.testing_tests x ON x.club_id = p_club AND x.name = s.v ->> 'name';
 
-    INSERT INTO public.testing_days (team_id, day, name, tests)
-    SELECT v_team, (d ->> 'day')::date, d ->> 'name',
+    INSERT INTO public.testing_days (team_id, day, name, session, tests)
+    SELECT v_team, (d ->> 'day')::date, d ->> 'name', NULLIF(d ->> 'session', ''),
            CASE WHEN jsonb_typeof(d -> 'tests') = 'array'
                 THEN ARRAY(SELECT jsonb_array_elements_text(d -> 'tests')) END
       FROM jsonb_array_elements(COALESCE(t -> 'days', '[]'::jsonb)) d
-    ON CONFLICT (team_id, day) DO UPDATE SET name = EXCLUDED.name, tests = EXCLUDED.tests;
+    ON CONFLICT (team_id, day) DO UPDATE SET name = EXCLUDED.name, session = EXCLUDED.session, tests = EXCLUDED.tests;
 
     DELETE FROM public.testing_days x
      WHERE x.team_id = v_team
@@ -265,3 +266,19 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.testing_whoami(uuid, text, bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.testing_whoami(uuid, text, bigint) TO service_role;
+
+-- ---------------------------------------------------------------------------
+-- Team setup wizard on the diary dashboard (diary admins). A team saved there is
+-- "managed on the web": the club sheet's Publish skips it until an admin hands it
+-- back (managed_on = 'sheet'). setup = the wizard's answers, including draft
+-- notes and a programme kept as a draft, which the published tables don't hold.
+-- RLS on, no policies: only the diary-sheet-publish edge function touches it.
+CREATE TABLE IF NOT EXISTS public.diary_team_setup (
+  team_id bigint PRIMARY KEY REFERENCES public.teams (team_id) ON DELETE CASCADE,
+  managed_on text NOT NULL DEFAULT 'web' CHECK (managed_on IN ('web', 'sheet')),
+  setup jsonb NOT NULL DEFAULT '{}'::jsonb,
+  saved_at timestamptz NOT NULL DEFAULT now(),
+  saved_by text
+);
+ALTER TABLE public.diary_team_setup ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.diary_team_setup FROM anon, authenticated;
