@@ -7,6 +7,7 @@
 // screen, the old app and the PDF function unchanged.
 import '../games/v3_game_models.dart';
 import 'v3_plan_draft.dart';
+import '/v3/v3_event_time.dart';
 
 int? _iN(dynamic v) =>
     v == null ? null : (v is num ? v.toInt() : int.tryParse('$v'));
@@ -86,8 +87,8 @@ class PlanEvent {
     return PlanEvent(
       eventId: _iN(j['event_id']) ?? 0,
       title: _s(j['event_title']).trim(),
-      start: DateTime.tryParse(_s(j['event_date_time']))?.toLocal(),
-      end: DateTime.tryParse(_s(j['event_date_time_2']))?.toLocal(),
+      start: v3EventClock(j['event_date_time']),
+      end: v3EventClock(j['event_date_time_2']),
       teamId: _iN(j['team_id']),
       teamName: t is Map ? _s(t['team_name']).trim() : '',
       clubId: t is Map ? _iN(t['club_id']) : null,

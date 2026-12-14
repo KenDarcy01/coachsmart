@@ -8,6 +8,7 @@ import '/v3/sport/v3_team_gender.dart';
 import '../v3_theme.dart';
 import 'sk_controller.dart';
 import 'sk_widgets.dart';
+import '/v3/v3_event_time.dart';
 
 const kSkDurations = [15, 20, 25, 30, 35];
 const kSkInjuries = [0, 2, 3, 5, 10];
@@ -89,7 +90,7 @@ class _SkSetupFormState extends State<SkSetupForm> {
   @override
   Widget build(BuildContext context) {
     final c = widget.ctl.c!;
-    final ev = DateTime.tryParse(c.eventDateTime)?.toLocal();
+    final ev = v3EventClock(c.eventDateTime);
     final when = ev == null ? '' : DateFormat('EEE d MMM').format(ev);
     final subLine = [
       when,

@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 
 import '../v3_theme.dart';
+import '/v3/v3_event_time.dart';
 
 double _d(dynamic v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
@@ -162,7 +163,7 @@ class SpendEvent {
       : id = (m['event_id'] as num).toInt(),
         title = (m['event_title'] as String?) ?? '',
         opposition = (m['opposition'] as String?) ?? '',
-        when = DateTime.tryParse('${m['event_date_time']}')?.toLocal();
+        when = v3EventClock(m['event_date_time']);
   final int id;
   final String title, opposition;
   final DateTime? when;

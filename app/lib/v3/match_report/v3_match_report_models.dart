@@ -3,6 +3,7 @@
 // edge function (actions load, draft, revise, save); this file holds the
 // parsing and the pure rules so they can be unit tested.
 import 'package:intl/intl.dart';
+import '/v3/v3_event_time.dart';
 
 int _i(dynamic v) =>
     v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
@@ -55,7 +56,7 @@ class MrReport {
 class MrLoad {
   MrLoad.fromJson(Map j)
       : eventTitle = _s((j['event'] as Map?)?['event_title']),
-        eventDate = _d((j['event'] as Map?)?['event_date_time']),
+        eventDate = v3EventClock((j['event'] as Map?)?['event_date_time']),
         teamName = _s(j['team_name']),
         squads = [
           for (final s in (j['squads'] as List? ?? []))

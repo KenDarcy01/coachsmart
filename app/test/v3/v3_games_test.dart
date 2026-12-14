@@ -230,7 +230,10 @@ void main() {
       const g = V3Game(
           gameId: 704, name: 'Diagonal Delivery', clubId: 12, alsoClubIds: [1]);
       final api = V3OfflineGamesApi(
-          games: [g], clubId: 12, club: 'Dublin GAA', coaching: {1: 'Clontarf'});
+          games: [g],
+          clubId: 12,
+          club: 'Dublin GAA',
+          coaching: {1: 'Clontarf'});
       await tester.pumpWidget(MaterialApp(
           home: V3GameDetailPage(
               game: g,

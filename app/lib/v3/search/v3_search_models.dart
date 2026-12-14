@@ -5,13 +5,11 @@ int _i(dynamic v) =>
     v is int ? v : (v is num ? v.toInt() : int.tryParse('$v') ?? 0);
 String _s(dynamic v) => v == null ? '' : '$v';
 
-/// The RPC formats event_date_time (UTC) as
-/// 'Saturday, 07 November, 2026 at 10:00'.
+/// The RPC formats event_date_time (Irish clock time) as
+/// 'Saturday, 07 November, 2026 at 10:00'; shown as is.
 DateTime? parseSearchTime(String s) {
   try {
-    return DateFormat("EEEE, dd MMMM, yyyy 'at' HH:mm", 'en_US')
-        .parseUtc(s)
-        .toLocal();
+    return DateFormat("EEEE, dd MMMM, yyyy 'at' HH:mm", 'en_US').parse(s);
   } catch (_) {
     return null;
   }

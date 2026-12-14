@@ -33,6 +33,7 @@ import 'v3_series_scope.dart';
 import '/v3/sport/v3_sport.dart';
 import '/v3/sport/v3_team_gender.dart';
 import '/v3/tracking/v3_track.dart';
+import '/v3/v3_event_time.dart';
 
 /// Number of users a reminder went to. `populate_event_notifications`
 /// returns one row `{"notifications_created": n}`, n being one notification
@@ -140,6 +141,7 @@ class _V3EventPageState extends State<V3EventPage> {
   UserEventDetailsStruct? _ev;
   // Fields the RPC returns that the exported struct doesn't carry yet.
   Map<String, dynamic> _raw = {};
+  DateTime? _clock2;
   bool _loading = true;
   String? _error;
   // member id -> the reply being saved, so only the tapped button spins.
@@ -210,6 +212,7 @@ class _V3EventPageState extends State<V3EventPage> {
         _loading = false;
         _error = null;
       });
+      _loadClock2();
       _loadTeamFlags(ev.teamId);
       _sponsorsAndTrack(ev);
       _loadPlan();
@@ -221,6 +224,19 @@ class _V3EventPageState extends State<V3EventPage> {
         _error = 'This event could not be loaded.';
       });
     }
+  }
+
+  Future<void> _loadClock2() async {
+    try {
+      final rows = await SupaFlow.client
+          .from('events')
+          .select('event_date_time_2')
+          .eq('event_id', _eventId)
+          .limit(1);
+      final t =
+          rows.isEmpty ? null : v3EventClock(rows.first['event_date_time_2']);
+      if (t != null && mounted) setState(() => _clock2 = t);
+    } catch (_) {}
   }
 
   Future<void> _loadLive() async {
@@ -316,10 +332,12 @@ class _V3EventPageState extends State<V3EventPage> {
   DateTime? get _when {
     final e = _ev;
     if (e == null) return null;
+    // event_date_time_2 holds the Irish clock time with no zone (Ken,
+    // 2026-12-14); the formatted text is the same clock time.
+    if (_clock2 != null) return _clock2;
     try {
-      return DateFormat("EEEE, dd MMMM, yyyy 'at' HH:mm", 'en_US')
-          .parseUtc(e.eventDateTimeFormatted)
-          .toLocal();
+      return v3EventClock(DateFormat("EEEE, dd MMMM, yyyy 'at' HH:mm", 'en_US')
+          .parseUtc(e.eventDateTimeFormatted));
     } catch (_) {
       return null;
     }

@@ -8,6 +8,7 @@
 // wording. Kept in one place so the page and the tests share them.
 
 import '../v3_squads.dart';
+import '/v3/v3_event_time.dart';
 
 const List<String> kMon = [
   'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
@@ -50,7 +51,7 @@ class MsEvent {
   MsEvent.fromJson(Map j)
       : eventId = _iN(j['event_id']) ?? 0,
         title = _sN(j['event_title']),
-        date = DateTime.tryParse('${j['event_date_time']}')?.toLocal(),
+        date = v3EventClock(j['event_date_time']),
         type = _sN(j['event_type']),
         code = _cleanCode(_sN(j['event_code'])),
         teamId = _iN(j['team_id']),

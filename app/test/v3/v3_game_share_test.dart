@@ -97,10 +97,12 @@ void main() {
     // In both clubs: both tags, default club first.
     expect(applyShare(dublin, shares, myClubId: 1, myClubs: {1, 12}).tagClubIds,
         [1, 12]);
-    expect(applyShare(dublin, shares, myClubId: 12, myClubs: {1, 12}).tagClubIds,
+    expect(
+        applyShare(dublin, shares, myClubId: 12, myClubs: {1, 12}).tagClubIds,
         [12, 1]);
     // Only in Clontarf: just Clontarf.
-    expect(applyShare(dublin, shares, myClubId: 1, myClubs: {1}).tagClubIds, [1]);
+    expect(
+        applyShare(dublin, shares, myClubId: 1, myClubs: {1}).tagClubIds, [1]);
     final back = V3Game.fromJson(
         applyShare(dublin, shares, myClubId: 1, myClubs: {1, 12}).toJson());
     expect(back.tagClubIds, [1, 12]);
