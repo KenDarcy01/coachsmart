@@ -446,88 +446,37 @@ window.FEILE = (function () {
     return [n % 5, (n + 2) % 5].map(i => HABITS[i]).map(h => h.id === 'juggle' ? { ...h, d: JUGGLE[blockWeek(d) - 1] + '. Tennis balls or rolled-up socks' } : h);
   }
 
-  // "Watch" links for each exercise and drill. Where the GAA's own Activate
-  // warm-up videos cover it, link those; otherwise a YouTube search worded to
-  // find a good demo (GAA coaching channels, physios), so links never go dead.
+  // "Watch" links: a specific video, only for skills where seeing the
+  // technique helps (LGFA, GAA and Camogie skills clips) and two GAA Activate
+  // pages. Never a YouTube search. Where the description is clear, no link.
   const ACTIVATE = {
     run: 'https://ulster.gaa.ie/activate/training-videos/phase1/',
     strength: 'https://ulster.gaa.ie/activate/training-videos/phase2/',
     agility: 'https://ulster.gaa.ie/activate/training-videos/phase3/'
   };
   const YT = id => ({ u: 'https://www.youtube.com/watch?v=' + id, by: 'YouTube' });
+  // Watch links only where a video really helps (a skill's technique) and
+  // shows what is asked. Where the description is clear, no video (Ken, 14 Dec).
   const WATCH = {
-    'Leg swings': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Squat': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Split squat': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Plank': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Plank hold': { u: ACTIVATE.strength, by: 'GAA Activate' },
-    'Side plank': { u: ACTIVATE.strength, by: 'GAA Activate' },
     'Hamstrings': { u: ACTIVATE.strength, by: 'GAA Activate' },
     'Jump and stick landing': { u: ACTIVATE.run, by: 'GAA Activate' },
-    'Footwork on a ladder or chalk line': { u: ACTIVATE.agility, by: 'GAA Activate' },
-    'Skip or jog on the spot': { q: 'skipping rope basics for beginners' },
-    'Walking lunge with a twist': { q: 'walking lunge with rotation exercise demo' },
-    'Inchworms': { q: 'inchworm exercise how to' },
-    'Glute bridges and clams': { q: 'glute bridge and clamshell exercise physio' },
-    'Pogo hops then 3 quick 5 m sprints': { q: 'pogo hops exercise youth athletes' },
-    'Push-up': { q: 'incline push up to full push up progression' },
-    'Glute bridge': { q: 'single leg glute bridge exercise physio' },
-    'Single-leg balance': { q: 'single leg balance exercise ACL prevention' },
-    '10 m sprints, different starts': { q: 'acceleration sprint starts drill youth' },
-    '10 m sprints': { q: 'acceleration sprint technique youth' },
-    '5-10-5 shuttle': { q: '5-10-5 pro agility shuttle how to' },
-    'Reactive sprint': { q: 'reactive agility drill youth athletes' },
-    'Standing broad jump': { q: 'standing broad jump test how to' },
-    "World's greatest stretch": { q: "world's greatest stretch how to" },
-    'Hip flexor stretch, half kneeling': { q: 'half kneeling hip flexor stretch physio' },
-    'Hamstring stretch': { q: 'hamstring stretch physio demo' },
-    'Calf stretch on a step': { q: 'calf stretch on a step' },
-    'Calf and hamstring stretch': YT('9283qtQPGwA'),
-    'Thoracic rotations on all fours': { q: 'quadruped thoracic rotation exercise' },
-    'Wrist and forearm circles': { q: 'wrist mobility warm up' },
-    'Brisk walk and leg swings': YT('pZYmiEnDFX8'),
-    'Easy run': { q: 'easy running pace talk test explained' },
-    'Long easy run': { q: 'easy running pace talk test explained' },
-    'Fartlek run': { q: 'fartlek run explained beginners' },
-    'Progression run': { q: 'progression run explained' },
-    'Match-shaped': { q: 'GAA conditioning repeated sprint drill' },
-    'Match-shaped running': { q: 'GAA conditioning repeated sprint drill' },
-    '4 strides of 60 m': { q: 'running strides drill explained' },
-    'Hand-pass wall': { q: 'gaelic football hand pass technique wall' },
-    'High catch': { q: 'gaelic football high catch technique' },
     'Kick and catch': YT('R8xrAdi96C0'),
-    'Solo run': { q: 'gaelic football solo run technique' },
-    'Toe pick-up on the run': { q: 'ladies gaelic football toe pick up technique' },
-    'Shoot at the chalk square': { q: 'gaelic football shooting technique kick pass' },
-    'Hand passes and high catches off the wall': { q: 'gaelic football wall drills' },
-    'Free-kick and point routine': { q: 'gaelic football free kick routine technique' },
-    'Ground strike to wall': { q: 'camogie ground strike drill wall' },
-    'Pull and catch': { q: 'hurling wall ball strike and catch drill' },
-    'First-time overhead pull': { q: 'hurling overhead pull technique' },
-    'Jab lift and roll lift': { q: 'camogie jab lift roll lift technique' },
-    'Solo, sliotar on the hurl': { q: 'camogie solo run technique' },
-    'Point shooting': { q: 'camogie point scoring technique from hand' },
-    'Ground strikes and pull and catch': { q: 'hurling wall ball drills' },
-    'Football wall ball': { q: 'gaelic football hand pass technique wall' },
-    'Camogie wall ball': { q: 'hurling wall ball strike and catch drill' },
-    // Christmas block: picked videos, not searches.
-    'Two-hand catches': YT('prwuRJf-Xqo'),
-    'One-hand catches': YT('6AFL54sn854'),
-    'Extra challenge': YT('7uhUjDG8Ur0'),
-    'Best streak': YT('AxeoMg093fg'),
-    'Line hops': YT('ZHg88_EYQ74'),
-    'Fast feet on the spot': YT('1E5tu5uyATY'),
-    'Drop and catch': YT('yqL0qBxJ1xI'),
+    'Hand-pass wall': YT('Rij1BaKHv38'),
+    'High catch': YT('WxqVqxyFLhM'),
+    'Solo run': YT('OAMJ6-sWZBg'),
+    'Toe pick-up on the run': YT('f0NhadkjpUM'),
+    'Shoot at the chalk square': YT('jhCo_NP8T_A'),
+    'Ground strike to wall': YT('PqGTTUEvJ4c'),
+    'Pull and catch': YT('dCjxl53uNqE'),
+    'Jab lift and roll lift': YT('OrMVkGIwLn8'),
+    'Point shooting': YT('A4qGKdeviHU'),
     'Mirror drill': YT('XPWv2pEnrpY'),
-    'Star touches': YT('V0vszC0PL6w'),
-    '5 m get-up sprints': YT('HG1f420KEg0'),
     'Hand passes': YT('Rij1BaKHv38'),
     'Points at the target': YT('jhCo_NP8T_A'),
     'First-time ground strikes': YT('PqGTTUEvJ4c'),
     'Strike and catch': YT('dCjxl53uNqE'),
     'Jab lift and strike': YT('OrMVkGIwLn8'),
     'Points': YT('A4qGKdeviHU'),
-    'parkrun': { u: 'https://www.parkrun.ie/stannes/', by: 'parkrun' },
     'Kicks at the chalk target': YT('jhCo_NP8T_A'),
     'Strikes at the chalk target': YT('A4qGKdeviHU')
   };
