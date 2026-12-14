@@ -116,7 +116,6 @@ function tabs(changes) {
     ['h', ['Type', 'From', 'To', 'Message or event', 'Time', 'Where', 'Status']],
     ['i', ['Note or Event', 'yyyy-mm-dd', 'Blank = one day', '', 'Events only', 'Events only', 'Draft or Live']],
     ['', ['Note', 'Example: 2027-01-05', '', 'Welcome back! Easy does it this week.', '', '', 'Draft']],
-    ['', ['Event', '2027-01-10', '', F.WALK.title, '', 'Bull Island and the Prom', 'Live']],
     ...Array.from({ length: 30 }, () => ['', []])
   ];
   return {
