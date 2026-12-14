@@ -464,9 +464,17 @@ serve(async (req) => {
         });
       }
 
-      // Verify the game belongs to a club and the user is a member of that club
+      // Game admins edit every game, public or shared (Ken 2026-12-14).
+      const isGameAdmin = GAME_ADMINS.includes((user.email || "").toLowerCase());
+      // Otherwise the game must belong to a club and the user be a member of that club
       const { data: gameRow } = await sb.from("games").select("club_id").eq("game_id", game_id).maybeSingle();
-      if (!gameRow?.club_id) {
+      if (!gameRow) {
+        return new Response(JSON.stringify({ error: "Game not found" }), {
+          status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
+      }
+      if (!isGameAdmin) {
+      if (!gameRow.club_id) {
         return new Response(JSON.stringify({ error: "Forbidden: only club-owned games can be edited" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
@@ -489,6 +497,7 @@ serve(async (req) => {
         return new Response(JSON.stringify({ error: "Forbidden" }), {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
+      }
       }
 
       const toArr = (v: any) => Array.isArray(v) ? v : (v ? [v] : null);
