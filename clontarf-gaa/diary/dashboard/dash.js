@@ -65,7 +65,7 @@
 
   // ---- state ----
   let sb = null, D = null, P = null;
-  let view = 'squad', week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
+  let view = location.hash === '#setup' ? 'setup' : 'squad', week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
   let teamId = new URLSearchParams(location.search).get('team') || (() => { try { return localStorage.getItem('diary-dash-team'); } catch (e) { return null; } })();
   const tickOf = {};   // user_id -> day -> ticks
   const savedAt = {};  // user_id -> latest updated_at
@@ -131,7 +131,7 @@
     teamId = String(D.team.team_id);
     try { localStorage.setItem('diary-dash-team', teamId); } catch (e) {}
     P = planner(D.plan && D.plan.plan);
-    if (!P) { if (view !== 'admins') view = 'squad'; player = null; return render(); }
+    if (!P) { if (view !== 'admins' && view !== 'setup') view = 'squad'; player = null; return render(); }
     pdfLibs().catch(() => {});   // ready before the PDF button is tapped (phones need the tap fresh to share)
     const ws = weeks();
     if (!ws.includes(week)) week = monday(todayIso()) < ws[0] ? ws[0] : ws[ws.length - 1];
@@ -148,7 +148,7 @@
         <img src="../../images/clontarf-crest.png" alt="">
         <div class="tt"><div class="club">Clontarf GAA · Diary dashboard</div>
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
-        <div class="me"><span>${esc(D.me)}</span><button class="link" id="out">Sign out</button></div>
+        <div class="me"><span>${esc(D.me)}</span><a class="link" href="../">← Diary</a> <button class="link" id="out">Sign out</button></div>
       </div>
       <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${tab('admins', 'Admins')}${tab('setup', 'Set up')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
@@ -268,9 +268,9 @@
   let wizardLoaded = null;
   function wizardFiles() {
     if (wizardLoaded) return wizardLoaded;
-    const v = '20261214a';
+    const v = '20261214c';
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
-    return (wizardLoaded = Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)]));
+    return (wizardLoaded = script('../wizard/steps.js?v=' + v).then(() => Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)])));
   }
   async function setupCall(body) {
     const { data: { session } } = await sb.auth.getSession();

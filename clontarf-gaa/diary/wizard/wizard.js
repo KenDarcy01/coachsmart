@@ -160,31 +160,69 @@
     }
 
     function changesStep() {
-      const opts = ['Off', ...data.sessions.training];
       return `<h2>One-off changes</h2>
         <p class="wz-help">For a single date, swap the normal day for a different session, or "Off" to cancel it (a match, a holiday). Leave this empty if the week never changes.</p>
-        ${S.changes.map((c, i) => `<div class="wz-item">
-          <input type="date" data-ch="${i}" data-k="date" value="${esc(c.date)}">
-          ${sel(`data-ch="${i}" data-k="session"`, opts, c.session, 'Pick…')}
-          <input type="time" data-ch="${i}" data-k="time" value="${esc(c.time)}" title="Time (optional)">
-          <input data-ch="${i}" data-k="note" value="${esc(c.note)}" placeholder="Note (optional)">
-          <button type="button" class="wz-x" data-del-ch="${i}" title="Remove">×</button></div>`).join('') || '<p class="wz-muted">No changes.</p>'}
+        <ol class="st-items">${S.changes.map((c, i) => `<li><button type="button" class="st-item" data-edit-ch="${i}"><small>${esc(nice(c.date))}${c.time ? ' · ' + esc(c.time) : ''}</small><b>${esc(c.session === 'Off' ? 'Off (no session)' : c.session)}</b>${c.note ? `<span>${esc(c.note)}</span>` : ''}</button><span class="lb-iact"><button type="button" class="wz-x" data-del-ch="${i}" title="Remove">×</button></span></li>`).join('')}</ol>
+        ${S.changes.length ? '' : '<p class="wz-muted">No changes.</p>'}
         ${S.changes.length < 20 ? '<button type="button" class="wz-btn ghost small" data-add-ch>+ Add a change</button>' : ''}`;
+    }
+
+    // ---- step-by-step popups for adding or changing one item ----
+    const chip = (key, v, label, cur) => `<button type="button" class="wz-chip ${String(cur) === String(v) ? 'on' : ''}" data-pick="${key}" data-v="${esc(v)}">${esc(label)}</button>`;
+    const card = (key, v, title, text, cur) => `<label class="wz-choice ${cur === v ? 'on' : ''}"><input type="radio" name="${key}" value="${esc(v)}" ${cur === v ? 'checked' : ''}><b>${esc(title)}</b>${text ? `<small>${esc(text)}</small>` : ''}</label>`;
+    const inRange = (d) => isMonday(S.start) && d >= S.start && d <= addDays(S.start, S.weeks * 7 - 1);
+    const dateStep = (key, title, help, extra) => ({ title, help,
+      problems: (d) => (!d[key] ? ['Pick a date'] : extra ? extra(d) : []),
+      html: (d) => `<input type="date" data-f="${key}" value="${esc(d[key])}">${d[key] ? `<p class="st-help">${esc(nice(d[key]))}${S.programme && !inRange(d[key]) ? ' · outside the programme, so players won\'t see it' : ''}</p>` : ''}` });
+    const timeStep = (key, title) => ({ title, help: 'Optional.', html: (d) => `<input type="time" data-f="${key}" value="${esc(d[key] || '')}"><p><button type="button" class="wz-btn ghost small" data-pick="${key}" data-v="">No time</button></p>` });
+
+    function changeFlow(i) {
+      const d = i === null ? { date: '', session: '', time: '', note: '' } : { ...S.changes[i] };
+      Steps.open({ title: i === null ? 'Add a one-off change' : 'Change it', draft: d, doneLabel: i === null ? 'Add it' : 'Save',
+        steps: [
+          dateStep('date', 'Which date?', 'The change is for this one day only.', (x) => (S.changes.some((c, j) => j !== i && c.date === x.date) ? ['There is already a change on that date'] : [])),
+          { title: 'What happens that day?', problems: (x) => (x.session ? [] : ['Pick a session, or Off']),
+            html: (x) => `<div class="wz-choices">${card('session', 'Off', 'Off', 'No session that day (a match, a holiday)', x.session)}${data.sessions.training.map((n) => card('session', n, n, '', x.session)).join('')}</div>` },
+          { ...timeStep('time', 'What time?'), skip: (x) => x.session === 'Off' },
+          { title: 'A note for players', help: 'Optional, e.g. "League match, no gym".', html: (x) => `<input type="text" data-f="note" value="${esc(x.note)}" placeholder="Note (optional)">` },
+        ],
+        done: (x) => { if (x.session === 'Off') x.time = ''; if (i === null) S.changes.push(x); else S.changes[i] = x; S.changes.sort((a, b) => a.date.localeCompare(b.date)); draw(); } });
+    }
+    function noteFlow(i) {
+      const d = i === null ? { type: '', from: '', to: '', message: '', time: '', where: '', status: 'live', days: 'one' } : { ...S.notes[i], days: S.notes[i].to && S.notes[i].to !== S.notes[i].from ? 'more' : 'one' };
+      Steps.open({ title: i === null ? 'Add a note or event' : 'Change it', draft: d, doneLabel: i === null ? 'Add it' : 'Save',
+        steps: [
+          { title: 'Is it a note or an event?', problems: (x) => (x.type ? [] : ['Pick one']),
+            html: (x) => `<div class="wz-choices">${card('type', 'note', 'A note', 'A message in the "From your coach" box, e.g. "Bring a skipping rope"', x.type)}${card('type', 'event', 'An event', 'Something on a date to know about, e.g. "Squad meeting"', x.type)}</div>` },
+          dateStep('from', 'Which date?', ''),
+          { title: 'Just that day, or several?', html: (x) => `<div class="wz-choices">${card('days', 'one', 'Just that day', '', x.days)}${card('days', 'more', 'Several days', 'It shows on every day up to an end date', x.days)}</div>` },
+          { ...dateStep('to', 'Until which date?', 'It shows on every day up to and including this one.', (x) => (x.to < x.from ? ['The end date is before the start'] : [])), skip: (x) => x.days !== 'more' },
+          { title: 'What should it say?', problems: (x) => (String(x.message || '').trim() ? [] : ['Write the message']),
+            html: (x) => `<input type="text" data-f="message" value="${esc(x.message)}" placeholder="${x.type === 'event' ? 'e.g. Squad meeting' : 'e.g. Bring a skipping rope'}">` },
+          { ...timeStep('time', 'What time is the event?'), skip: (x) => x.type !== 'event' },
+          { title: 'Where is it?', help: 'Optional.', skip: (x) => x.type !== 'event', html: (x) => `<input type="text" data-f="where" value="${esc(x.where)}" placeholder="e.g. Clubhouse">` },
+          { title: 'Show it to players now?', html: (x) => `<div class="wz-choices">${card('status', 'live', 'Yes, show it', 'Players see it once this is saved', x.status)}${card('status', 'draft', 'Not yet', 'Kept here, hidden from players', x.status)}</div>` },
+        ],
+        done: (x) => { if (x.days !== 'more') x.to = ''; if (x.type !== 'event') { x.time = ''; x.where = ''; } delete x.days; if (i === null) S.notes.push(x); else S.notes[i] = x; S.notes.sort((a, b) => a.from.localeCompare(b.from)); draw(); } });
+    }
+    function testDayFlow(i) {
+      const ts = data.sessions.test;
+      const d = i === null ? { date: '', session: ts.length === 1 ? ts[0].name : '', name: '' } : { ...S.test_days[i] };
+      Steps.open({ title: i === null ? 'Add a test day' : 'Change the test day', draft: d, doneLabel: i === null ? 'Add it' : 'Save',
+        steps: [
+          dateStep('date', 'Which date?', 'Coaches enter results on this day.', (x) => (S.test_days.some((t, j) => j !== i && t.date === x.date) ? ['There is already a test day on that date'] : [])),
+          { title: 'Which tests?', help: 'Pick the test session (set of tests) for the day.', problems: (x) => (x.session ? [] : ['Pick a test session']),
+            html: (x) => `<div class="wz-choices">${ts.map((t) => card('session', t.name, t.name, t.tests.join(' · '), x.session)).join('') || '<p class="wz-warn">No test sessions yet. Add one in the Library.</p>'}</div>` },
+          { title: 'Give it a name?', help: 'Optional. Players see it on the day, e.g. "Pre-season testing". Blank uses the test session\'s name.', html: (x) => `<input type="text" data-f="name" value="${esc(x.name)}" placeholder="${esc(x.session || 'Name')}">` },
+        ],
+        done: (x) => { if (i === null) S.test_days.push(x); else S.test_days[i] = x; S.test_days.sort((a, b) => a.date.localeCompare(b.date)); draw(); } });
     }
 
     function notesStep() {
       return `<h2>Notes and events</h2>
-        <p class="wz-help"><b>Note</b>: a message in the "From your coach" box on those days, e.g. "Bring a skipping rope". <b>Event</b>: something on a date players should know about, with no tick box, e.g. "Team meeting, clubhouse". Only items set to <b>Show</b> reach players.</p>
-        ${S.notes.map((n, i) => `<div class="wz-note-item">
-          <div class="wz-chips">${['note', 'event'].map((t) => `<button type="button" class="wz-chip ${n.type === t ? 'on' : ''}" data-nt="${i}" data-v="${t}">${t === 'note' ? 'Note' : 'Event'}</button>`).join('')}
-            <span class="wz-sp"></span>${['live', 'draft'].map((t) => `<button type="button" class="wz-chip ${n.status === t ? 'on' : ''}" data-ns="${i}" data-v="${t}">${t === 'live' ? 'Show' : 'Hide for now'}</button>`).join('')}
-            <button type="button" class="wz-x" data-del-n="${i}" title="Remove">×</button></div>
-          <div class="wz-row3"><label>From<input type="date" data-n="${i}" data-k="from" value="${esc(n.from)}"></label>
-            <label>To (optional)<input type="date" data-n="${i}" data-k="to" value="${esc(n.to)}"></label>
-            ${n.type === 'event' ? `<label>Time<input type="time" data-n="${i}" data-k="time" value="${esc(n.time)}"></label>` : ''}</div>
-          <input data-n="${i}" data-k="message" value="${esc(n.message)}" placeholder="${n.type === 'event' ? 'What is it?' : 'The message'}">
-          ${n.type === 'event' ? `<input data-n="${i}" data-k="where" value="${esc(n.where)}" placeholder="Where (optional)">` : ''}
-        </div>`).join('') || '<p class="wz-muted">Nothing yet.</p>'}
+        <p class="wz-help"><b>Note</b>: a message in the "From your coach" box on those days. <b>Event</b>: something on a date players should know about, with no tick box. Hidden ones are kept here but players don't see them.</p>
+        <ol class="st-items">${S.notes.map((n, i) => `<li><button type="button" class="st-item" data-edit-n="${i}"><small>${n.type === 'event' ? 'Event' : 'Note'} · ${esc(nice(n.from))}${n.to && n.to !== n.from ? ' to ' + esc(nice(n.to)) : ''}${n.time ? ' · ' + esc(n.time) : ''}${n.status !== 'live' ? ' · hidden' : ''}</small><b>${esc(n.message)}</b>${n.where ? `<span>${esc(n.where)}</span>` : ''}</button><span class="lb-iact"><button type="button" class="wz-x" data-del-n="${i}" title="Remove">×</button></span></li>`).join('')}</ol>
+        ${S.notes.length ? '' : '<p class="wz-muted">Nothing yet.</p>'}
         ${S.notes.length < 44 ? '<button type="button" class="wz-btn ghost small" data-add-n>+ Add a note or event</button>' : ''}`;
     }
 
@@ -204,13 +242,8 @@
           ${choice('see', 'rank', S.players_see === 'rank', 'Their own results and rank', 'Also "5th of 22", but not anyone else\'s results')}
           ${choice('see', 'leaderboard', S.players_see === 'leaderboard', 'A squad leaderboard', 'Everyone\'s overall score, ranked, with names')}</div>
         <label class="wz-lab">Test days</label>
-        <p class="wz-help">Pick the date and which test session (set of tests) is done that day.</p>
-        ${S.test_days.map((d, i) => `<div class="wz-item">
-          <input type="date" data-td="${i}" data-k="date" value="${esc(d.date)}">
-          ${sel(`data-td="${i}" data-k="session"`, ts.map((x) => x.name), d.session, 'Test session…')}
-          <input data-td="${i}" data-k="name" value="${esc(d.name)}" placeholder="Name (optional), e.g. Pre-season testing">
-          <button type="button" class="wz-x" data-del-td="${i}" title="Remove">×</button>
-          ${d.session ? `<small class="wz-tests">${tests(d.session).map(esc).join(' · ')}</small>` : ''}</div>`).join('') || '<p class="wz-muted">No test days yet.</p>'}
+        <ol class="st-items">${S.test_days.map((d, i) => `<li><button type="button" class="st-item" data-edit-td="${i}"><small>${esc(nice(d.date))}</small><b>${esc(d.name || d.session)}</b><span>${esc(tests(d.session).join(' · '))}</span></button><span class="lb-iact"><button type="button" class="wz-x" data-del-td="${i}" title="Remove">×</button></span></li>`).join('')}</ol>
+        ${S.test_days.length ? '' : '<p class="wz-muted">No test days yet.</p>'}
         ${S.test_days.length < 20 ? '<button type="button" class="wz-btn ghost small" data-add-td>+ Add a test day</button>' : ''}
         ${!ts.length ? `<p class="wz-warn">There are no test sessions yet. ${data.host === 'sheet' ? 'Run Diary > Set up testing, or add a session with Kind "Test" on the Sessions tab.' : 'Add a session with Kind "Test" in the club sheet.'}</p>` : ''}` : ''}`;
     }
@@ -265,14 +298,15 @@
       q('[data-ch]').forEach((el) => live(el, () => { S.changes[+el.dataset.ch][el.dataset.k] = el.value; redrawSoon(el); }));
       q('[data-n]').forEach((el) => live(el, () => { S.notes[+el.dataset.n][el.dataset.k] = el.value; redrawSoon(el); }));
       q('[data-td]').forEach((el) => live(el, () => { S.test_days[+el.dataset.td][el.dataset.k] = el.value; redrawSoon(el); }));
-      on('[data-add-ch]', 'click', () => { S.changes.push({ date: '', time: '', session: '', note: '' }); draw(); });
-      on('[data-add-n]', 'click', () => { S.notes.push({ type: 'note', from: '', to: '', message: '', time: '', where: '', status: 'live' }); draw(); });
-      on('[data-add-td]', 'click', () => { S.test_days.push({ date: '', session: (data.sessions.test[0] || {}).name || '', name: '' }); draw(); });
+      on('[data-add-ch]', 'click', () => changeFlow(null));
+      on('[data-add-n]', 'click', () => noteFlow(null));
+      on('[data-add-td]', 'click', () => testDayFlow(null));
+      on('[data-edit-ch]', 'click', (e) => changeFlow(+e.currentTarget.dataset.editCh));
+      on('[data-edit-n]', 'click', (e) => noteFlow(+e.currentTarget.dataset.editN));
+      on('[data-edit-td]', 'click', (e) => testDayFlow(+e.currentTarget.dataset.editTd));
       on('[data-del-ch]', 'click', (e) => { S.changes.splice(+e.currentTarget.dataset.delCh, 1); draw(); });
       on('[data-del-n]', 'click', (e) => { S.notes.splice(+e.currentTarget.dataset.delN, 1); draw(); });
       on('[data-del-td]', 'click', (e) => { S.test_days.splice(+e.currentTarget.dataset.delTd, 1); draw(); });
-      on('[data-nt]', 'click', (e) => { S.notes[+e.currentTarget.dataset.nt].type = e.currentTarget.dataset.v; draw(); });
-      on('[data-ns]', 'click', (e) => { S.notes[+e.currentTarget.dataset.ns].status = e.currentTarget.dataset.v; draw(); });
       on('input[name=testing]', 'change', (e) => { S.testing = e.target.value; draw(); });
       on('input[name=see]', 'change', (e) => { S.players_see = e.target.value; draw(); });
       on('input[name=status]', 'change', (e) => { S.status = e.target.value; result = null; draw(); });

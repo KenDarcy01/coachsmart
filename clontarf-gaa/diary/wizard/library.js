@@ -19,7 +19,7 @@
   const num = (v) => (v === '' || v === null || v === undefined ? null : Number(String(v).replace(',', '.')));
 
   function mount(root, api) {
-    let D = null, L = null, tab = 'exercises', edit = null, q = '', busy = false, result = null, dirty = false;
+    let D = null, L = null, tab = 'exercises', q = '', busy = false, result = null, dirty = false;
 
     async function start() {
       root.innerHTML = '<div class="lb"><p class="wz-muted">Loading…</p></div>';
@@ -85,7 +85,7 @@
       root.innerHTML = `<div class="lb">
         ${ro ? '<p class="wz-note">Only admins for every team can change the club library. You can look.</p>' : ''}
         ${D.host === 'web' && D.managed_on === 'web' ? '<p class="wz-note">The library is managed here: the Google Sheet\'s Exercises and Sessions tabs are not used when it publishes.' + (api.handBack && !ro ? ' <button type="button" class="linkish" data-handback>Hand the library back to the Google Sheet</button>' : '') + '</p>' : ''}
-        ${edit ? editor() : list()}
+        ${list()}
       </div>`;
       wire();
     }
@@ -119,158 +119,173 @@
           <button type="button" class="wz-btn" data-save="1" ${busy || probs.length ? 'disabled' : ''}>${busy ? 'Saving…' : D.host === 'sheet' ? 'Save and publish all Live teams' : 'Save and update the diary'}</button></div>` : ''}`;
     }
 
-    function editor() {
-      const ro = !D.editable;
-      if (edit.kind === 'ex' || edit.kind === 'te') {
-        const isTest = edit.kind === 'te', x = edit.draft, probs = exerciseProblems(x, isTest, edit.i);
-        const inSessions = usedInSessions(edit.orig || '');
-        return `<p class="wz-team">${isTest ? 'Fitness test' : 'Exercise'}</p><h2>${edit.i === null ? 'Add' : 'Edit'} ${isTest ? 'a test' : 'an exercise'}</h2>
-          <label class="wz-lab">Name</label><input data-x="name" value="${esc(x.name)}" ${ro ? 'disabled' : ''} placeholder="${isTest ? 'e.g. CMJ' : 'e.g. Trap bar deadlift'}">
-          ${edit.orig && x.name !== edit.orig && inSessions.length ? `<small class="wz-muted">Sessions using it are renamed too: ${esc(inSessions.join(', '))}</small>` : ''}
-          ${edit.i === null ? `<label class="wz-lab">Is this a fitness test?</label><div class="wz-choices">
-            <label class="wz-choice ${!isTest ? 'on' : ''}"><input type="radio" name="istest" value="0" ${!isTest ? 'checked' : ''}><b>No, an exercise</b><small>Used in training sessions</small></label>
-            <label class="wz-choice ${isTest ? 'on' : ''}"><input type="radio" name="istest" value="1" ${isTest ? 'checked' : ''}><b>Yes, a fitness test</b><small>Measured on test days and scored against the squad</small></label></div>` : ''}
-          ${!isTest ? `
-            <label class="wz-lab">Type</label><div class="wz-chips">${[...new Set([...TYPES, ...L.exercises.map((e) => e.type).filter(Boolean)])].map((t) => `<button type="button" class="wz-chip ${x.type === t ? 'on' : ''}" data-xtype="${esc(t)}" ${ro ? 'disabled' : ''}>${esc(t)}</button>`).join('')}</div>
-            <label class="wz-lab">Video link (optional)</label><input data-x="video" value="${esc(x.video)}" placeholder="https://youtu.be/…" ${ro ? 'disabled' : ''}>
-            <label class="wz-lab">Coaching cue (optional)</label><input data-x="cue" value="${esc(x.cue)}" placeholder="e.g. Brace before you pull" ${ro ? 'disabled' : ''}>`
-          : `
-            <label class="wz-lab">Measured in</label><div class="wz-chips">${UNITS.map(([u, l]) => `<button type="button" class="wz-chip ${x.unit === u ? 'on' : ''}" data-xunit="${u}" title="${l}" ${ro ? 'disabled' : ''}>${u}</button>`).join('')}</div>
-            ${x.unit ? `<small class="wz-muted">${esc((UNITS.find((u) => u[0] === x.unit) || [])[1] || '')}</small>` : ''}
-            <label class="wz-lab">Which is better?</label><div class="wz-choices">
-              ${[['higher', 'Higher is better', 'e.g. jump height, weight lifted'], ['lower', 'Lower is better', 'e.g. sprint or run time'], ['none', 'Not scored', 'Recorded only, e.g. bodyweight']].map(([v, t, s]) => `<label class="wz-choice ${x.better === v ? 'on' : ''}"><input type="radio" name="better" value="${v}" ${x.better === v ? 'checked' : ''} ${ro ? 'disabled' : ''}><b>${t}</b><small>${s}</small></label>`).join('')}</div>
-            <label class="wz-lab">Decimal places shown</label><div class="wz-chips">${[0, 1, 2, 3].map((d) => `<button type="button" class="wz-chip ${+x.decimals === d ? 'on' : ''}" data-xdec="${d}" ${ro ? 'disabled' : ''}>${d}</button>`).join('')}</div>
-            <label class="wz-lab">How to test (shown to players and coaches)</label><input data-x="how" value="${esc(x.how)}" placeholder="e.g. Hands on hips, best of 3" ${ro ? 'disabled' : ''}>
-            <label class="wz-lab">Target (optional)</label><input data-x="target" value="${esc(x.target)}" placeholder="e.g. Sub 3.0" ${ro ? 'disabled' : ''}>
-            <label class="wz-lab">Inter-county benchmark (optional)</label>
-            <p class="wz-help">Average and spread (SD) for inter-county players${x.unit === 'm:ss' ? ', in seconds' : ''}. Leave blank if there are no published figures. Players see a T-score against it only when both are filled.</p>
-            <div class="wz-row">${[['ic_men_avg', 'Men average'], ['ic_men_sd', 'Men SD'], ['ic_women_avg', 'Women average'], ['ic_women_sd', 'Women SD']].map(([k, l]) => `<label>${l}<input inputmode="decimal" data-x="${k}" value="${esc(x[k] ?? '')}" ${ro ? 'disabled' : ''}></label>`).join('')}</div>
-            <label class="wz-lab">Where the figures come from</label><input data-x="ic_source" value="${esc(x.ic_source)}" placeholder="e.g. Boyle et al. 2021, 162 inter-county players" ${ro ? 'disabled' : ''}>`}
-          ${probs.length && !ro ? `<ul class="wz-probs">${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
-          <div class="wz-nav"><button type="button" class="wz-btn ghost" data-cancel>${ro ? 'Back' : 'Cancel'}</button>
-            <span>${!ro && edit.i !== null ? `<button type="button" class="wz-btn ghost danger" data-remove ${(!isTest && inSessions.length) || (isTest && (inSessions.length || usedWhere('tests', edit.orig).length)) ? 'disabled title="In use"' : ''}>Remove</button> ` : ''}
-            ${!ro ? `<button type="button" class="wz-btn" data-done ${probs.length ? 'disabled' : ''}>Done</button>` : ''}</span></div>
-          ${!ro && edit.i !== null && inSessions.length ? `<p class="wz-muted">Used in ${esc(inSessions.join(', '))}, so it can't be removed.</p>` : ''}`;
-      }
-      // session
-      const s = edit.draft, probs = sessionProblems(s, edit.i), isTest = s.kind === 'test';
-      const usedBy = usedWhere('sessions', edit.orig || '');
-      const weeks = Math.max(L.weeks, ...s.items.map((i) => (i.doses || []).length));
-      const exNames = L.exercises.map((e) => e.name);
-      const sections = [...new Set(s.items.map((i) => i.section).filter(Boolean))];
-      return `<p class="wz-team">Session</p><h2>${edit.i === null ? 'Add' : 'Edit'} a session</h2>
-        <label class="wz-lab">Name</label><input data-s="name" value="${esc(s.name)}" placeholder="e.g. Gym 1 · Block 2" ${ro || usedBy.length ? 'disabled' : ''}>
-        ${usedBy.length ? `<small class="wz-muted">Used by ${esc(usedBy.join(', '))}, so its name can't change here.</small>` : ''}
-        <label class="wz-lab">Kind</label><div class="wz-choices lb-kinds">${KINDS.map(([k, l, t]) => `<label class="wz-choice ${s.kind === k ? 'on' : ''}"><input type="radio" name="kind" value="${k}" ${s.kind === k ? 'checked' : ''} ${ro || (usedBy.length && (k === 'test') !== isTest) ? 'disabled' : ''}><b>${l}</b><small>${t}</small></label>`).join('')}</div>
-        <label class="wz-lab">About how long?</label><div class="wz-chips">${[20, 30, 45, 60, 75, 90].map((m) => `<button type="button" class="wz-chip ${+s.minutes === m ? 'on' : ''}" data-smin="${m}" ${ro ? 'disabled' : ''}>${m} min</button>`).join('')}
-          <label class="wz-other">Other <input type="number" min="0" max="600" data-s="minutes" value="${esc(s.minutes ?? '')}" ${ro ? 'disabled' : ''}></label></div>
-        <label class="wz-lab">Note before they start (optional)</label><input data-s="note" value="${esc(s.note)}" placeholder="e.g. 10 min warm-up first" ${ro ? 'disabled' : ''}>
-        ${isTest ? `
-          <label class="wz-lab">Tests in this session</label><p class="wz-help">Tick the tests, in the order they're done.</p>
-          <div class="lb-ticks">${L.tests.map((t) => { const at = s.items.findIndex((i) => i.exercise === t.name); return `<label class="wz-choice ${at >= 0 ? 'on' : ''}"><input type="checkbox" data-tick="${esc(t.name)}" ${at >= 0 ? 'checked' : ''} ${ro ? 'disabled' : ''}><b>${at >= 0 ? `${at + 1}. ` : ''}${esc(t.name)}</b><small>${esc(t.unit)}${t.how ? ' · ' + esc(t.how) : ''}</small></label>`; }).join('') || '<p class="wz-warn">No tests yet. Add them under Exercises and tests.</p>'}</div>`
-        : `
-          <label class="wz-lab">Exercises</label>
-          <p class="wz-help">Group them in sections (e.g. Warm-up, Main, Finisher). Give each a dose for week 1; a blank later week means the same as the week before.</p>
-          <datalist id="lb-sections">${sections.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>
-          <div class="lb-items" style="--weeks:${weeks}">
-            <div class="lb-ihead"><span>Section</span><span>Exercise</span><span>Rest</span>${Array.from({ length: weeks }, (_, w) => `<span>Wk ${w + 1}</span>`).join('')}<span></span></div>
-            ${s.items.map((it, n) => `<div class="lb-irow">
-              <input list="lb-sections" data-it="${n}" data-k="section" value="${esc(it.section)}" placeholder="${n && s.items[n - 1].section ? esc(s.items[n - 1].section) : 'Main'}" ${ro ? 'disabled' : ''}>
-              <select data-it="${n}" data-k="exercise" ${ro ? 'disabled' : ''}><option value="">Pick…</option>${exNames.map((e) => `<option ${e === it.exercise ? 'selected' : ''}>${esc(e)}</option>`).join('')}</select>
-              <input data-it="${n}" data-k="rest" value="${esc(it.rest)}" placeholder="e.g. 90s" ${ro ? 'disabled' : ''}>
-              ${Array.from({ length: weeks }, (_, w) => `<input data-it="${n}" data-wk="${w}" value="${esc((it.doses || [])[w] || '')}" placeholder="${w ? 'same' : 'e.g. 3x5'}" ${ro ? 'disabled' : ''}>`).join('')}
-              <span class="lb-iact">${ro ? '' : `<button type="button" class="wz-x" data-up="${n}" title="Move up" ${n ? '' : 'disabled'}>↑</button><button type="button" class="wz-x" data-del-it="${n}" title="Remove">×</button>`}</span>
-            </div>`).join('')}
-          </div>
-          ${ro ? '' : `<div class="wz-chips"><button type="button" class="wz-btn ghost small" data-add-it>+ Add an exercise</button><button type="button" class="wz-btn ghost small" data-add-wk>+ Add a week</button></div>`}
-          ${!exNames.length ? '<p class="wz-warn">No exercises yet. Add them under Exercises and tests.</p>' : ''}`}
-        ${probs.length && !ro ? `<ul class="wz-probs">${probs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
-        <div class="wz-nav"><button type="button" class="wz-btn ghost" data-cancel>${ro ? 'Back' : 'Cancel'}</button>
-          <span>${!ro && edit.i !== null ? `<button type="button" class="wz-btn ghost danger" data-remove ${usedBy.length ? 'disabled' : ''}>Remove</button> ` : ''}
-          ${!ro ? `<button type="button" class="wz-btn" data-done ${probs.length ? 'disabled' : ''}>Done</button>` : ''}</span></div>
-        ${!ro && usedBy.length ? `<p class="wz-muted">Used by ${esc(usedBy.join(', '))}, so it can't be removed.</p>` : ''}`;
+    // ---------------------------------------------------------------- step-by-step add / edit
+    const chip = (key, v, label, cur, extra = '') => `<button type="button" class="wz-chip ${String(cur) === String(v) ? 'on' : ''}" data-pick="${key}" data-v="${esc(v)}" ${extra}>${esc(label)}</button>`;
+    const card = (key, v, title, text, cur) => `<label class="wz-choice ${cur === v ? 'on' : ''}"><input type="radio" name="${key}" value="${esc(v)}" ${cur === v ? 'checked' : ''}><b>${esc(title)}</b>${text ? `<small>${esc(text)}</small>` : ''}</label>`;
+    const field = (key, val, ph, extra = '') => `<input type="text" data-f="${key}" value="${esc(val ?? '')}" placeholder="${esc(ph || '')}" ${extra}>`;
+    const blankTest = (name = '') => ({ name, unit: '', better: '', decimals: 1, how: '', target: '', ic_men_avg: '', ic_men_sd: '', ic_women_avg: '', ic_women_sd: '', ic_source: '' });
+
+    function exerciseFlow(kind, i) {
+      const adding = i === null, orig = adding ? null : (kind === 'te' ? L.tests : L.exercises)[i];
+      const d = adding ? { istest: '', name: '', type: '', video: '', cue: '', ...blankTest() } : { istest: kind === 'te' ? '1' : '0', ...JSON.parse(JSON.stringify(orig)) };
+      const isTest = () => d.istest === '1';
+      const asItem = () => isTest()
+        ? { name: d.name.trim(), unit: d.unit, better: d.better, decimals: +d.decimals || 0, how: d.how || '', target: d.target || '', ic_men_avg: num(d.ic_men_avg), ic_men_sd: num(d.ic_men_sd), ic_women_avg: num(d.ic_women_avg), ic_women_sd: num(d.ic_women_sd), ic_source: d.ic_source || '' }
+        : { name: d.name.trim(), type: d.type || '', video: (d.video || '').trim(), cue: d.cue || '' };
+      const idx = () => (adding ? null : i);
+      const pr = (keys) => () => exerciseProblems(asItem(), isTest(), (isTest() === (kind === 'te')) ? idx() : null).filter((p) => keys.some((k) => p.toLowerCase().includes(k)));
+      const inSessions = adding ? [] : usedInSessions(orig.name);
+      const types = [...new Set([...TYPES, ...L.exercises.map((e) => e.type).filter(Boolean)])];
+      Steps.open({
+        title: adding ? 'Add to the library' : `Edit ${orig.name}`, draft: d,
+        steps: [
+          { title: 'Is it a fitness test?', skip: () => !adding, problems: () => (d.istest ? [] : ['Pick one']),
+            html: () => `<div class="wz-choices">${card('istest', '0', 'No, an exercise', 'Something players do in training sessions', d.istest)}${card('istest', '1', 'Yes, a fitness test', 'Measured on test days and scored against the squad', d.istest)}</div>` },
+          { title: 'What is it called?', help: isTest() ? 'Short and clear, as players will see it, e.g. "CMJ" or "1 km time trial".' : 'As players will see it in their session, e.g. "Trap bar deadlift".',
+            problems: pr(['name', 'already']),
+            html: () => field('name', d.name, isTest() ? 'e.g. CMJ' : 'e.g. Trap bar deadlift') + (inSessions.length ? `<p class="st-help">Used in ${esc(inSessions.join(', '))}. Renaming it renames it there too.</p>` : '') },
+          // exercise
+          { title: 'What type of exercise?', help: 'Helps keep the list tidy. Pick the closest.', skip: () => isTest(), problems: () => (d.type ? [] : ['Pick a type']),
+            html: () => `<div class="wz-chips">${types.map((t) => chip('type', t, t, d.type)).join('')}</div>` },
+          { title: 'Video and coaching cue', help: 'Both optional. The cue shows under the exercise in the diary; the video opens from it.', skip: () => isTest(), problems: pr(['video']),
+            html: () => `<label class="wz-lab">Video link</label>${field('video', d.video, 'https://youtu.be/…', 'inputmode="url"')}<label class="wz-lab">Coaching cue</label>${field('cue', d.cue, 'e.g. Brace before you pull')}` },
+          // test
+          { title: 'How is it measured?', skip: () => !isTest(), problems: pr(['unit']),
+            html: () => `<div class="wz-choices">${UNITS.map(([u, l]) => card('unit', u, u, l, d.unit)).join('')}</div>` },
+          { title: 'Which result is better?', skip: () => !isTest(), problems: pr(['better']),
+            html: () => `<div class="wz-choices">${[['higher', 'Higher is better', 'e.g. jump height, weight lifted'], ['lower', 'Lower is better', 'e.g. sprint or run time'], ['none', 'Not scored', 'Recorded only, e.g. bodyweight']].map(([v, t, x]) => card('better', v, t, x, d.better)).join('')}</div>` },
+          { title: 'How many decimal places?', help: d.unit === 'm:ss' ? 'Times are shown as minutes:seconds; 0 is usual.' : 'How precise results are shown, e.g. 1 for 41.5 cm, 2 for 3.07 s.', skip: () => !isTest(),
+            html: () => `<div class="wz-chips">${[0, 1, 2, 3].map((n) => chip('decimals', n, String(n), d.decimals, 'data-num')).join('')}</div>` },
+          { title: 'How to do the test', help: 'Players and coaches see this. Keep it to one line. A target is optional.', skip: () => !isTest(),
+            html: () => `<label class="wz-lab">How to test</label>${field('how', d.how, 'e.g. Hands on hips, best of 3')}<label class="wz-lab">Target (optional)</label>${field('target', d.target, 'e.g. Sub 3.0')}` },
+          { title: 'Inter-county benchmark (optional)', skip: () => !isTest() || d.better === 'none' && false, problems: pr(['average', 'sd']),
+            help: `Published average and spread (SD) for inter-county players${d.unit === 'm:ss' ? ', in seconds' : ''}. Leave blank if there are none. Players see a score against it only when both are filled.`,
+            html: () => `<div class="wz-row">${[['ic_men_avg', 'Men average'], ['ic_men_sd', 'Men SD'], ['ic_women_avg', 'Women average'], ['ic_women_sd', 'Women SD']].map(([k, l]) => `<label>${l}<input type="text" inputmode="decimal" data-f="${k}" value="${esc(d[k] ?? '')}"></label>`).join('')}</div>
+              <label class="wz-lab">Where the figures come from</label>${field('ic_source', d.ic_source, 'e.g. Boyle et al. 2021, 162 inter-county players')}` },
+          { title: 'Check it', problems: () => exerciseProblems(asItem(), isTest(), (isTest() === (kind === 'te')) ? idx() : null),
+            html: () => { const x = asItem(); return `<dl class="wz-sum">${(isTest() ? [['Test', x.name], ['Measured in', x.unit], ['Better', { higher: 'Higher', lower: 'Lower', none: 'Not scored' }[x.better]], ['Decimals', x.decimals], ['How to', x.how || '–'], ['Target', x.target || '–'],
+              ['Men', x.ic_men_avg === null ? '–' : `${x.ic_men_avg}${x.ic_men_sd !== null ? ' ± ' + x.ic_men_sd : ''}`], ['Women', x.ic_women_avg === null ? '–' : `${x.ic_women_avg}${x.ic_women_sd !== null ? ' ± ' + x.ic_women_sd : ''}`]]
+              : [['Exercise', x.name], ['Type', x.type], ['Video', x.video || '–'], ['Cue', x.cue || '–']]).map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`; } },
+        ],
+        doneLabel: adding ? 'Add it' : 'Save changes',
+        extra: adding ? null : { label: 'Remove', danger: true, disabled: inSessions.length > 0 || (kind === 'te' && usedWhere('tests', orig.name).length > 0),
+          run: () => { if (!confirm(`Remove ${orig.name}?`)) return false; (kind === 'te' ? L.tests : L.exercises).splice(i, 1); changed(); return true; } },
+        done: () => {
+          const x = asItem();
+          if (!adding) (kind === 'te' ? L.tests : L.exercises).splice(i, 1);
+          (isTest() ? L.tests : L.exercises).splice(adding || (isTest() !== (kind === 'te')) ? (isTest() ? L.tests : L.exercises).length : i, 0, x);
+          if (!adding && orig.name !== x.name) L.sessions.forEach((s) => s.items.forEach((it) => { if (it.exercise === orig.name) it.exercise = x.name; }));
+          changed();
+        },
+      });
     }
+
+    function itemFlow(sess, n, after) {
+      const adding = n === null, it = adding ? null : sess.items[n];
+      const sections = [...new Set(sess.items.map((i) => i.section).filter(Boolean))];
+      const d = adding ? { exercise: '', section: sections[sections.length - 1] || '', newsec: '', rest: '', same: '', doses: [] }
+        : { exercise: it.exercise, section: it.section || '', newsec: '', rest: it.rest || '', same: (it.doses || []).slice(1).some(Boolean) ? 'no' : 'yes', doses: [...(it.doses || [])] };
+      let find = '';
+      const sec = () => (d.section === '__new' ? String(d.newsec || '').trim() : d.section);
+      Steps.open({
+        title: adding ? `Add an exercise to ${sess.name || 'the session'}` : `Edit ${it.exercise}`, draft: d,
+        steps: [
+          { title: 'Which exercise?', help: 'Not in the list? Add it to the library first (Exercises and tests).', problems: () => (d.exercise ? [] : ['Pick an exercise']),
+            html: () => `<input type="search" data-find placeholder="Search" value="${esc(find)}"><div class="st-list">${L.exercises.filter((e) => !find || low(e.name).includes(low(find))).map((e) => card('exercise', e.name, e.name, e.type, d.exercise)).join('') || '<p class="wz-muted">No match.</p>'}</div>`,
+            wire: (el, _d, api) => { const f = el.querySelector('[data-find]'); f.addEventListener('input', () => { find = f.value; api.redraw(); const g = document.querySelector('.st-wrap:last-child [data-find]'); g.focus(); g.setSelectionRange(find.length, find.length); }); } },
+          { title: 'Which section?', help: 'Sections group a session, e.g. Warm-up, Main, Finisher.', problems: () => (sec() ? [] : ['Pick or name a section']),
+            html: () => `<div class="wz-chips">${[...new Set([...sections, 'Warm-up', 'Main', 'Finisher'])].map((x) => chip('section', x, x, d.section)).join('')}${chip('section', '__new', '+ New section', d.section)}</div>${d.section === '__new' ? `<label class="wz-lab">Section name</label>${field('newsec', d.newsec, 'e.g. Power')}` : ''}` },
+          { title: 'Rest between sets', help: 'Optional.',
+            html: () => `<div class="wz-chips">${['', '30s', '60s', '90s', '2 min', '3 min'].map((x) => chip('rest', x, x || 'None', d.rest)).join('')}</div><label class="wz-lab">Or type it</label>${field('rest', d.rest, 'e.g. 75s')}` },
+          { title: 'Is the dose the same every week?', problems: () => (d.same ? [] : ['Pick one']),
+            html: () => `<div class="wz-choices">${card('same', 'yes', 'Yes, the same every week', 'e.g. 3 x 5 for the whole block', d.same)}${card('same', 'no', 'No, it changes', 'Set it week by week', d.same)}</div>` },
+          { title: d.same === 'no' ? 'Dose each week' : 'The dose', help: d.same === 'no' ? 'Week 1 is needed. A blank week means the same as the week before.' : 'Sets and reps, a time or a distance, e.g. 3 x 5, 20 min, 6 x 30 m.',
+            problems: () => (String(d.doses[0] || '').trim() ? [] : ['Give the dose for week 1']),
+            html: () => d.same === 'no'
+              ? `<div class="st-weeks">${Array.from({ length: L.weeks }, (_, w) => `<label>Week ${w + 1}<input type="text" data-wk="${w}" value="${esc(d.doses[w] || '')}" placeholder="${w ? 'same' : 'e.g. 3 x 5'}"></label>`).join('')}</div><button type="button" class="wz-btn ghost small" data-addwk>+ Add a week</button>`
+              : `<input type="text" data-wk="0" value="${esc(d.doses[0] || '')}" placeholder="e.g. 3 x 5">`,
+            wire: (el, _d, api) => {
+              el.querySelectorAll('[data-wk]').forEach((x) => x.addEventListener('input', () => { d.doses[+x.dataset.wk] = x.value; api.recheck(); }));
+              const a = el.querySelector('[data-addwk]'); if (a) a.addEventListener('click', () => { L.weeks = Math.min(52, L.weeks + 1); api.redraw(); });
+            } },
+        ],
+        doneLabel: adding ? 'Add it' : 'Save changes',
+        done: () => {
+          const doses = d.same === 'no' ? d.doses.map((x) => String(x || '').trim()) : [String(d.doses[0] || '').trim()];
+          while (doses.length > 1 && !doses[doses.length - 1]) doses.pop();
+          const x = { section: sec(), section_note: adding ? '' : it.section_note || '', exercise: d.exercise, rest: String(d.rest || '').trim(), doses };
+          if (adding) sess.items.push(x); else sess.items[n] = x;
+          after();
+        },
+      });
+    }
+
+    function sessionFlow(i) {
+      const adding = i === null, orig = adding ? null : L.sessions[i];
+      const d = adding ? { name: '', kind: '', minutes: '', note: '', items: [] } : JSON.parse(JSON.stringify(orig));
+      const usedBy = adding ? [] : usedWhere('sessions', orig.name);
+      const pr = (keys) => () => sessionProblems(d, i).filter((p) => keys.some((k) => p.toLowerCase().includes(k)));
+      Steps.open({
+        title: adding ? 'Add a session' : `Edit ${orig.name}`, draft: d,
+        steps: [
+          { title: 'What kind of session?', problems: pr(['kind']),
+            help: usedBy.length ? `Used by ${esc(usedBy.join(', '))}, so it can't change between a test session and a training one.` : '',
+            html: () => `<div class="wz-choices">${KINDS.map(([k, l, t]) => usedBy.length && (k === 'test') !== (orig.kind === 'test') ? '' : card('kind', k, l, t, d.kind)).join('')}</div>`,
+            wire: () => {} },
+          { title: 'What is it called?', help: usedBy.length ? `Used by ${esc(usedBy.join(', '))}, so the name can't change.` : 'Players see this name in the diary, e.g. "Gym 1 · Block 2".', problems: pr(['name', 'already']),
+            html: () => field('name', d.name, 'e.g. Gym 1 · Block 2', usedBy.length ? 'disabled' : '') },
+          { title: 'About how long?', help: 'Optional. Shown to players.', problems: pr(['minutes']),
+            html: () => `<div class="wz-chips">${[20, 30, 45, 60, 75, 90].map((m) => chip('minutes', m, m + ' min', d.minutes, 'data-num')).join('')}</div><label class="wz-lab">Or type the minutes</label><input type="text" inputmode="numeric" data-f="minutes" data-num value="${esc(d.minutes ?? '')}">
+              <label class="wz-lab">A note before they start (optional)</label>${field('note', d.note, 'e.g. 10 min warm-up first')}` },
+          { title: d.kind === 'test' ? 'Which tests?' : 'The exercises', problems: () => sessionProblems(d, i).filter((p) => /row|tick|add at least/i.test(p)),
+            help: d.kind === 'test' ? 'Tick them in the order they are done.' : 'Add them one at a time. Tap one to change it.',
+            html: () => { d.items = d.items.filter((x) => (d.kind === 'test' ? L.tests : L.exercises).some((t) => t.name === x.exercise) || (!x.exercise && d.kind !== 'test')); return d.kind === 'test'
+              ? `<div class="st-list">${L.tests.map((t) => { const at = d.items.findIndex((x) => x.exercise === t.name); return `<label class="wz-choice ${at >= 0 ? 'on' : ''}"><input type="checkbox" data-tick="${esc(t.name)}" ${at >= 0 ? 'checked' : ''}><b>${at >= 0 ? `${at + 1}. ` : ''}${esc(t.name)}</b><small>${esc(t.unit)}${t.how ? ' · ' + esc(t.how) : ''}</small></label>`; }).join('') || '<p class="wz-warn">No tests in the library yet.</p>'}</div>`
+              : `<ol class="st-items">${d.items.map((x, n) => `<li><button type="button" class="st-item" data-item="${n}"><small>${esc(x.section || '')}</small><b>${esc(x.exercise || 'Pick an exercise')}</b><span>${esc((x.doses || []).filter(Boolean).join(' → ') || 'no dose')}${x.rest ? ' · rest ' + esc(x.rest) : ''}</span></button>
+                  <span class="lb-iact"><button type="button" class="wz-x" data-up="${n}" ${n ? '' : 'disabled'} title="Move up">↑</button><button type="button" class="wz-x" data-del="${n}" title="Remove">×</button></span></li>`).join('')}</ol>
+                <button type="button" class="wz-btn ghost small" data-additem>+ Add an exercise</button>`; },
+            wire: (el, _d, api) => {
+              el.querySelectorAll('[data-tick]').forEach((x) => x.addEventListener('change', () => {
+                if (x.checked) d.items.push({ section: '', section_note: '', exercise: x.dataset.tick, rest: '', doses: [] });
+                else d.items = d.items.filter((y) => y.exercise !== x.dataset.tick);
+                api.redraw();
+              }));
+              const add = el.querySelector('[data-additem]'); if (add) add.addEventListener('click', () => itemFlow(d, null, api.redraw));
+              el.querySelectorAll('[data-item]').forEach((x) => x.addEventListener('click', () => itemFlow(d, +x.dataset.item, api.redraw)));
+              el.querySelectorAll('[data-del]').forEach((x) => x.addEventListener('click', () => { d.items.splice(+x.dataset.del, 1); api.redraw(); }));
+              el.querySelectorAll('[data-up]').forEach((x) => x.addEventListener('click', () => { const k = +x.dataset.up; [d.items[k - 1], d.items[k]] = [d.items[k], d.items[k - 1]]; api.redraw(); }));
+            } },
+          { title: 'Check it', problems: () => sessionProblems(d, i),
+            html: () => `<dl class="wz-sum"><dt>Session</dt><dd>${esc(d.name)}</dd><dt>Kind</dt><dd>${esc((KINDS.find((k) => k[0] === d.kind) || ['', ''])[1])}</dd><dt>Length</dt><dd>${d.minutes ? esc(d.minutes) + ' min' : '–'}</dd>
+              <dt>${d.kind === 'test' ? 'Tests' : 'Exercises'}</dt><dd>${d.items.map((x) => esc(x.exercise) + (x.doses && x.doses[0] ? ' (' + esc(x.doses.filter(Boolean).join(' → ')) + ')' : '')).join('<br>')}</dd></dl>` },
+        ],
+        doneLabel: adding ? 'Add it' : 'Save changes',
+        extra: adding ? null : { label: 'Remove', danger: true, disabled: usedBy.length > 0, run: () => { if (!confirm(`Remove ${orig.name}?`)) return false; L.sessions.splice(i, 1); changed(); return true; } },
+        done: () => {
+          d.name = String(d.name).trim();
+          d.minutes = d.minutes === '' || d.minutes === null ? '' : +d.minutes;
+          let sec = ''; d.items.forEach((x) => { x.section = String(x.section || '').trim() || sec; sec = x.section; });
+          if (adding) L.sessions.push(d); else L.sessions[i] = d;
+          L.weeks = Math.max(L.weeks, ...L.sessions.flatMap((s) => s.items.map((x) => (x.doses || []).length)));
+          changed();
+        },
+      });
+    }
+    function changed() { dirty = true; result = null; draw(); }
 
     // ---------------------------------------------------------------- events
     function wire() {
       const all = (s) => root.querySelectorAll(s);
       const on = (s, ev, f) => all(s).forEach((el) => el.addEventListener(ev, f));
-      const quiet = () => { // refresh only the problems and Done button while typing
-        const d = root.querySelector('[data-done]');
-        const probs = edit ? (edit.kind === 'se' ? sessionProblems(edit.draft, edit.i) : exerciseProblems(edit.draft, edit.kind === 'te', edit.i)) : [];
-        if (d) d.disabled = !!probs.length;
-        const ul = root.querySelector('.wz-probs');
-        if (!probs.length) { if (ul) ul.remove(); return; }
-        const html = probs.map((p) => `<li>${esc(p)}</li>`).join('');
-        if (ul) ul.innerHTML = html; else root.querySelector('.wz-nav').insertAdjacentHTML('beforebegin', `<ul class="wz-probs">${html}</ul>`);
-      };
       on('[data-tab]', 'click', (e) => { tab = e.currentTarget.dataset.tab; draw(); });
       on('[data-q]', 'input', (e) => { q = e.target.value; const pos = e.target.selectionStart; draw(); const el = root.querySelector('[data-q]'); el.focus(); el.setSelectionRange(pos, pos); });
-      const open = (kind, i, draft) => { edit = { kind, i, orig: i === null ? null : draft.name, draft: JSON.parse(JSON.stringify(draft)) }; draw(); root.scrollIntoView && root.scrollIntoView({ block: 'start' }); };
-      on('[data-edit-ex]', 'click', (e) => { const i = +e.currentTarget.dataset.editEx; open('ex', i, L.exercises[i]); });
-      on('[data-edit-te]', 'click', (e) => { const i = +e.currentTarget.dataset.editTe; open('te', i, L.tests[i]); });
-      on('[data-edit-se]', 'click', (e) => { const i = +e.currentTarget.dataset.editSe; open('se', i, L.sessions[i]); });
-      on('[data-new-ex]', 'click', () => open('ex', null, { name: '', type: '', video: '', cue: '' }));
-      on('[data-new-te]', 'click', () => open('te', null, { name: '', unit: '', better: '', decimals: 1, how: '', target: '', ic_men_avg: '', ic_men_sd: '', ic_women_avg: '', ic_women_sd: '', ic_source: '' }));
-      on('[data-new-se]', 'click', () => open('se', null, { name: '', kind: 'gym', minutes: '', note: '', items: [{ section: 'Main', section_note: '', exercise: '', rest: '', doses: [] }] }));
-      on('input[name=istest]', 'change', (e) => {
-        const name = edit.draft.name;
-        edit.kind = e.target.value === '1' ? 'te' : 'ex';
-        edit.draft = edit.kind === 'te' ? { name, unit: '', better: '', decimals: 1, how: '', target: '', ic_men_avg: '', ic_men_sd: '', ic_women_avg: '', ic_women_sd: '', ic_source: '' } : { name, type: '', video: '', cue: '' };
-        draw();
-      });
-      all('[data-x]').forEach((el) => el.addEventListener('input', () => { edit.draft[el.dataset.x] = el.value; quiet(); }));
-      on('[data-xtype]', 'click', (e) => { edit.draft.type = e.currentTarget.dataset.xtype; draw(); });
-      on('[data-xunit]', 'click', (e) => { edit.draft.unit = e.currentTarget.dataset.xunit; if (edit.draft.unit === 'm:ss') edit.draft.decimals = 0; draw(); });
-      on('[data-xdec]', 'click', (e) => { edit.draft.decimals = +e.currentTarget.dataset.xdec; draw(); });
-      on('input[name=better]', 'change', (e) => { edit.draft.better = e.target.value; draw(); });
-      all('[data-s]').forEach((el) => el.addEventListener(el.type === 'number' ? 'change' : 'input', () => { edit.draft[el.dataset.s] = el.value; el.type === 'number' ? draw() : quiet(); }));
-      on('[data-smin]', 'click', (e) => { edit.draft.minutes = +e.currentTarget.dataset.smin; draw(); });
-      on('input[name=kind]', 'change', (e) => {
-        const was = edit.draft.kind === 'test'; edit.draft.kind = e.target.value;
-        if (was !== (e.target.value === 'test')) edit.draft.items = e.target.value === 'test' ? [] : [{ section: 'Main', section_note: '', exercise: '', rest: '', doses: [] }];
-        draw();
-      });
-      on('[data-tick]', 'change', (e) => {
-        const name = e.target.dataset.tick, items = edit.draft.items;
-        if (e.target.checked) items.push({ section: '', section_note: '', exercise: name, rest: '', doses: [] });
-        else edit.draft.items = items.filter((i) => i.exercise !== name);
-        draw();
-      });
-      all('[data-it]').forEach((el) => el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', () => {
-        const it = edit.draft.items[+el.dataset.it];
-        if (el.dataset.wk !== undefined) { it.doses = it.doses || []; it.doses[+el.dataset.wk] = el.value; }
-        else it[el.dataset.k] = el.value;
-        el.tagName === 'SELECT' ? draw() : quiet();
-      }));
-      on('[data-add-it]', 'click', () => { const its = edit.draft.items, last = its[its.length - 1]; its.push({ section: last ? last.section : 'Main', section_note: '', exercise: '', rest: '', doses: [] }); draw(); });
-      on('[data-add-wk]', 'click', () => { L.weeks = Math.min(52, L.weeks + 1); draw(); });
-      on('[data-del-it]', 'click', (e) => { edit.draft.items.splice(+e.currentTarget.dataset.delIt, 1); draw(); });
-      on('[data-up]', 'click', (e) => { const n = +e.currentTarget.dataset.up, its = edit.draft.items; [its[n - 1], its[n]] = [its[n], its[n - 1]]; draw(); });
-      on('[data-cancel]', 'click', () => { edit = null; draw(); });
-      on('[data-done]', 'click', () => {
-        const d = edit.draft;
-        d.name = String(d.name).trim();
-        if (edit.kind === 'se') {
-          // A blank section carries on the one above, as on the sheet.
-          let sec = '';
-          d.items.forEach((i) => { i.section = String(i.section || '').trim() || sec; sec = i.section; i.doses = (i.doses || []).map((x) => String(x || '').trim()); });
-          d.minutes = d.minutes === '' || d.minutes === null ? '' : +d.minutes;
-          if (edit.i === null) L.sessions.push(d); else L.sessions[edit.i] = d;
-        } else {
-          const list = edit.kind === 'te' ? L.tests : L.exercises;
-          if (edit.kind === 'te') for (const k of ['ic_men_avg', 'ic_men_sd', 'ic_women_avg', 'ic_women_sd']) d[k] = num(d[k]);
-          if (edit.i === null) list.push(d); else list[edit.i] = d;
-          if (edit.orig && edit.orig !== d.name) L.sessions.forEach((s) => s.items.forEach((i) => { if (i.exercise === edit.orig) i.exercise = d.name; }));
-        }
-        L.weeks = Math.max(L.weeks, ...L.sessions.flatMap((s) => s.items.map((i) => (i.doses || []).length)));
-        edit = null; dirty = true; result = null; draw();
-      });
-      on('[data-remove]', 'click', () => {
-        if (!confirm(`Remove ${edit.orig}?`)) return;
-        const list = edit.kind === 'se' ? L.sessions : edit.kind === 'te' ? L.tests : L.exercises;
-        list.splice(edit.i, 1); edit = null; dirty = true; result = null; draw();
-      });
+      if (!D.editable) return;
+      on('[data-edit-ex]', 'click', (e) => exerciseFlow('ex', +e.currentTarget.dataset.editEx));
+      on('[data-edit-te]', 'click', (e) => exerciseFlow('te', +e.currentTarget.dataset.editTe));
+      on('[data-edit-se]', 'click', (e) => sessionFlow(+e.currentTarget.dataset.editSe));
+      on('[data-new-ex]', 'click', () => exerciseFlow('ex', null));
+      on('[data-new-te]', 'click', () => exerciseFlow('te', null));
+      on('[data-new-se]', 'click', () => sessionFlow(null));
       on('[data-save]', 'click', (e) => save(e.currentTarget.dataset.save === '1'));
       on('[data-handback]', 'click', async () => {
         if (!confirm('Hand the library back to the Google Sheet? Its Exercises and Sessions tabs will then replace what is set up here the next time it publishes.')) return;

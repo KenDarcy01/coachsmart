@@ -400,6 +400,7 @@ function dialog_(which, title) {
     '<div id="wz"><p style="font:14px system-ui;color:#6B7280">Loading…</p></div>' +
     '<script>function run(fn){var args=[].slice.call(arguments,1);return new Promise(function(ok,no){google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){no(new Error(e&&e.message||e))})[fn].apply(null,args)})}' +
  'function go(){' + go + '}</script>' +
+    '<script src="' + WIZARD_ + 'steps.js?v=' + v + '"></script>' +
     '<script src="' + WIZARD_ + which + '.js?v=' + v + '" onload="go()" onerror="document.getElementById(\'wz\').textContent=\'The wizard could not load. Check your internet connection and try again.\'"></script>' +
     '</body></html>';
   SpreadsheetApp.getUi().showModalDialog(HtmlService.createHtmlOutput(html).setWidth(960).setHeight(680), title);

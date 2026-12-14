@@ -137,11 +137,17 @@ RETURNS text[]
 LANGUAGE sql STABLE SECURITY DEFINER
 SET search_path = 'public'
 AS $$
+  -- 'tests': the team is testing. 'admin': the caller is a diary admin for the team
+  -- (or every team), so the diary shows them the Admin button (set-up wizards).
   SELECT CASE WHEN public.diary_on_team(p_team)
                AND EXISTS (SELECT 1 FROM public.testing_teams tt
                              JOIN public.teams t ON t.team_id = tt.team_id
                             WHERE tt.team_id = p_team AND tt.live AND t.team_juvenile IS NOT TRUE)
-              THEN ARRAY['tests'] ELSE ARRAY[]::text[] END;
+              THEN ARRAY['tests'] ELSE ARRAY[]::text[] END
+      || CASE WHEN EXISTS (SELECT 1 FROM public.diary_admins a
+                            WHERE lower(a.email) = lower(auth.jwt() ->> 'email')
+                              AND (a.team_id IS NULL OR a.team_id = p_team))
+              THEN ARRAY['admin'] ELSE ARRAY[]::text[] END;
 $$;
 REVOKE ALL ON FUNCTION public.diary_extras(bigint) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.diary_extras(bigint) TO authenticated;
