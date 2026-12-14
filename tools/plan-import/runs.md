@@ -4,4 +4,4 @@ One line per upload: date (UTC), upload id, club, plan title, games reused / new
 
 - 2026-12-13 10:06 · upload 1 · Dublin GAA (club 12) · plan 136 · games reused 5 / new 0 · ~2 min (test upload by Ken; same doc as plan 132)
 - 2026-12-13 15:10 (by hand, Ken waiting): upload 2, club 1, Clontarf team 75, plan 137 "Kicking, shooting and 1 v 1s": 2 games reused (646, 627), 3 new (714, 715, 716), 1 text block; ~45 min. No push (no FCM token).
-| 2026-12-14 13:13 | 3 (games) | Clontarf GAA | 4 senior football games | new 717-720, reused 0 | - |
+- 2026-12-14 13:13 (Ken asked to run it now): upload 3 (games document), club 1, Clontarf team 110, "4 senior football games": 4 new (717-720), 0 reused; warm-up and Last Dance Game left out (no detail); ~30 min.
