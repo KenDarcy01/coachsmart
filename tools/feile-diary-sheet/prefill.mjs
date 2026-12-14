@@ -55,12 +55,12 @@ const SESSIONS = [
   ['Mobility', 'Home', '10 minutes, easy', '', 10, [fixed(S('M').blocks[0])]],
   ['Match prep', 'Home', 'Light touches', '', 15, [fixed(S('P').blocks[0])]],
   ['Taper sharpener', 'Home', 'Short, fast, fresh', '', 30, [fixed(S('T').blocks[0]), fixed(S('T').blocks[1]), fixed(S('T').blocks[2])]],
-  ['Benchmark test', 'Home', 'See how far you have come', '', 32, [fixed(S('test').blocks[0]), fixed(S('test').blocks[1])]],
+  ['Benchmark test', 'Home', 'Write down your scores, then beat them next time', '', 32, [fixed(S('test').blocks[0]), fixed(S('test').blocks[1])]],
   ['Hand-eye ladder', 'Home', 'A sliotar and a wall', 'Football', 15, [{ ...fixed(F.handEye(1)), items: w => F.handEye(w - 3).items }]],
   ['Quick feet', 'Home', 'Reaction and agility in a small space', 'Camogie', 12, [fixed(F.QUICKFEET)]],
-  ['Club wall with friends', 'Home', 'Suggested day, or any day that suits your group', '', 30, [fixed(F.WALL_FOOTBALL), fixed(F.WALL_CAMOGIE), fixed(F.WALL21)]],
+  ['Club astro hurling wall', 'Home', 'With friends. Suggested day, or any day that suits your group', '', 30, [fixed(F.WALL_FOOTBALL), fixed(F.WALL_CAMOGIE)]],
   ['Jog at talking pace', 'Run', '20 minutes', '', 26, [fixed(F.jog(20))]],
-  ['Family jog', 'Run', '30 minutes at talking pace', '', 36, [fixed(F.jog(30, true))]],
+  ['Jog with friends', 'Run', '30 minutes at talking pace', '', 36, [fixed(F.jog(30, true))]],
   ['Team parkrun', 'Run', "St Anne's Park, 5 km", '', 45, [fixed(F.PARKRUN)]],
   ['Midweek run', 'Run', 'At chat pace', '', '', [runSection('thu')]],
   ['Long run', 'Run', 'At chat pace', '', '', [runSection('sat')]]
@@ -190,13 +190,13 @@ const planned = d => {
 };
 const nextWeekend = d => F.WEEKENDS.find(w => d <= w.to) || F.WEEKENDS[F.WEEKENDS.length - 1];
 const NAME = { A: 'Home session A', B: 'Home session B', C: 'Home session C', F: 'Skills night', M: 'Mobility', T: 'Taper sharpener', P: 'Match prep', test: 'Benchmark test',
-  HE: 'Hand-eye ladder', QF: 'Quick feet', WALL: 'Club wall with friends', J20: 'Jog at talking pace', J30: 'Family jog', PR: 'Team parkrun' };
+  HE: 'Hand-eye ladder', QF: 'Quick feet', WALL: 'Club astro hurling wall', J20: 'Jog at talking pace', J30: 'Jog with friends', PR: 'Team parkrun' };
 // The Christmas block as change rows, with its times. The walk day is a rest
 // day with the walk as an event.
 const blockDays = d => (F.blockDay(d) || []).filter(x => x.code !== 'WALK');
 const blockChanges = Object.keys(F.BLOCK).filter(d => !planned(d).length).flatMap(d => blockDays(d).map(({ code, t }) =>
   code === 'off' ? { date: d, session: 'Off', note: 'No training at all. Enjoy Christmas with your family.' }
-  : code === 'rest' ? { date: d, session: 'Off' } : { date: d, time: /^\d/.test(t) ? t : '', session: NAME[code] }));
+  : code === 'rest' ? { date: d, session: 'Off' } : { date: d, time: code === 'PR' ? t : '', session: NAME[code] }));
 function oldDay(d) {
   const p = phaseOf(d).key, team = planned(d);
   const toF = Math.round((parse(nextWeekend(d).from) - parse(d)) / DAY);
