@@ -269,3 +269,4 @@ html, body, #gate, .ih-in, .days { scrollbar-width: none; -ms-overflow-style: no
 .card.coach p { margin: 6px 0 0; }
 .row.k-event .ic { background: #E8ECF5; color: var(--navy); font-style: italic; font-family: Georgia, serif; }
 .wl .k-event { color: var(--muted); }
+.card > .watch { display: inline-block; margin: 0 0 8px 30px; }

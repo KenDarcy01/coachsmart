@@ -14,12 +14,12 @@ window.FEILE = (function () {
       { dow: 2, start: '19:00', end: '20:00', kind: 'snc', title: 'Group S&C', detail: 'Strength and conditioning with the group' },
       { dow: 3, start: '20:10', end: '21:10', kind: 'team', title: 'Camogie training', detail: 'Formal training with the coaches' }
     ],
-    // No team sessions on these dates (Christmas break; training resumes Tue 5 Jan).
-    off: [['2026-12-21', '2027-01-04']],
+    // No team sessions on these dates: the only one in the week of 14 Dec is
+    // Wed 16 Dec, then the Christmas break (training resumes Tue 5 Jan).
+    off: [['2026-12-14', '2026-12-15'], ['2026-12-17', '2027-01-04']],
     // Sunday fixtures (times to confirm) and other one-off team days.
     matches: [
       { date: '2026-11-29', start: '11:00', title: 'Match' },
-      { date: '2026-12-20', start: '11:00', title: 'Match' },
       { date: '2027-02-07', start: '11:00', title: 'Match' },
       { date: '2027-02-21', start: '11:00', title: 'Match' },
       { date: '2027-02-28', start: '11:00', title: 'Match' },
@@ -49,7 +49,11 @@ window.FEILE = (function () {
 
   const PHASES = [
     { key: 'foundation', name: 'Foundation', from: '2026-11-25', to: '2026-12-13', aim: 'Learn every exercise properly and make wall ball a habit.' },
-    { key: 'christmas', name: 'Christmas block', from: '2026-12-14', to: '2027-01-10', aim: 'Keep it ticking over: short sessions, family time, 24 to 27 Dec fully off.' },
+    // The Christmas block, one theme a week (all key 'christmas').
+    { key: 'christmas', name: 'Finish the term strong', from: '2026-12-14', to: '2026-12-20', aim: 'Last team session on Wednesday. Hand-eye, quick feet, the club wall and the first team parkrun.' },
+    { key: 'christmas', name: 'Christmas week', from: '2026-12-21', to: '2026-12-27', aim: 'A light week: the club wall twice, a jog and some hand-eye. 24 to 27 Dec fully off.' },
+    { key: 'christmas', name: 'Keep it ticking over', from: '2026-12-28', to: '2027-01-03', aim: 'Short and fun: a family jog, the wall twice and a benchmark check on Saturday.' },
+    { key: 'christmas', name: 'Back in', from: '2027-01-04', to: '2027-01-10', aim: 'Team training is back on Tuesday. Team parkrun Saturday, New Year walk Sunday.' },
     { key: 'build', name: 'Build', from: '2027-01-11', to: '2027-02-28', aim: 'More rounds, harder intervals, skills from longer range.' },
     { key: 'sharp', name: 'Competition prep', from: '2027-03-01', to: '2027-03-28', aim: 'Match-shaped running and skills when tired.' },
     { key: 'taper', name: 'Football peak', from: '2027-03-29', to: '2027-04-09', aim: 'Less work, same speed. Arrive fresh for Féile football.' },
@@ -68,32 +72,131 @@ window.FEILE = (function () {
 
   const BENCHMARKS = ['2027-01-02', '2027-02-27', '2027-04-03'];
 
-  // While team sessions are off over Christmas, a fixed day-by-day plan
-  // replaces the weekly pattern.
-  const CHRISTMAS = {
-    '2026-12-21': 'B', '2026-12-22': 'M', '2026-12-23': 'A',
-    '2026-12-24': 'off', '2026-12-25': 'off', '2026-12-26': 'off', '2026-12-27': 'off',
-    '2026-12-28': 'C', '2026-12-29': 'M', '2026-12-30': 'A',
-    '2026-12-31': 'B', '2027-01-01': 'rest', '2027-01-02': 'test', '2027-01-03': 'C'
+  // ---- Christmas block, 15 Dec to 10 Jan ----
+  // A fixed day-by-day plan on days with no team session. Nothing is done
+  // every day: each day is a different mix, and about 2 club wall sessions a
+  // week that the girls arrange themselves in small groups (no coach there).
+  // Codes: HE hand-eye ladder, QF quick feet, WALL club wall, J20 jog,
+  // J30 family jog, PR team parkrun, WALK New Year walk, test, off, rest.
+  const BLOCK_START = '2026-12-14';
+  const BLOCK = {
+    '2026-12-15': ['HE', 'QF'], '2026-12-17': ['J20', 'HE'], '2026-12-18': ['WALL'], '2026-12-19': ['PR'], '2026-12-20': ['WALL'],
+    '2026-12-21': ['WALL'], '2026-12-22': ['J20', 'HE'], '2026-12-23': ['WALL'],
+    '2026-12-24': ['off'], '2026-12-25': ['off'], '2026-12-26': ['off'], '2026-12-27': ['off'],
+    '2026-12-28': ['J30'], '2026-12-29': ['WALL'], '2026-12-30': ['HE', 'QF'], '2026-12-31': ['WALL'],
+    '2027-01-01': ['rest'], '2027-01-02': ['test'], '2027-01-03': ['J20', 'HE'],
+    '2027-01-04': ['WALL'], '2027-01-07': ['WALL'], '2027-01-08': ['HE', 'QF'], '2027-01-09': ['PR'], '2027-01-10': ['WALK']
   };
+  const _p = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
+  const _dow = d => (new Date(_p(d)).getUTCDay() + 6) % 7 + 1;
+  const _hm = m => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
+  // Week of the block, 1 to 4 (clamped), for the hand-eye and juggling levels.
+  const blockWeek = d => Math.max(1, Math.min(4, Math.floor((_p(d) - _p(BLOCK_START)) / 864e5 / 7) + 1));
 
-  const TOUCHES_12 = {
-    start: '2026-12-23',
+  // The block's day: [{ code, t }]. Holidays and weekends start mid-morning,
+  // school days in the evening; the club wall on a school day goes straight
+  // after school while it is still bright. Parkrun is 09:30.
+  function blockDay(d) {
+    const list = BLOCK[d];
+    if (!list) return null;
+    const free = _dow(d) >= 6 || HOLIDAYS.some(h => d >= h.from && d <= h.to);
+    let at = free ? 630 : 1110;
+    return list.map(code => {
+      const t = code === 'PR' ? '09:30' : code === 'WALL' && !free ? '16:00' : ['off', 'rest', 'WALK'].includes(code) ? 'Any time' : _hm(at);
+      const s = session(code, 'christmas', d);
+      if (s && /^\d/.test(t)) { const [h, m] = t.split(':'); at = Math.max(at, Math.ceil((+h * 60 + +m + s.mins + (s.kind === 'run' ? 10 : 5)) / 5) * 5); }
+      return { code, t };
+    });
+  }
+
+  // Hand-eye ladder: a sliotar for the feel of it; a tennis ball only for the
+  // eyes-closed step. One level a week.
+  const HE_LEVELS = {
+    one: ['Level 1: throw and catch with your right hand 20 times, then your left 20',
+      'Level 2: throw with one hand, catch with the other. 20 each way',
+      'Level 3: the same, standing on one foot. Switch feet every 10',
+      'Level 4: from 4 m out, alternate hands every throw. 30 throws'],
+    extra: ['Level 1: weaker hand only. Longest streak?',
+      'Level 2: alternate hands as fast as you can for 30 s',
+      'Level 3: clap once before every catch. 20 throws',
+      'Level 4: spin around before the catch, one bounce allowed. Then 10 throws with a tennis ball, eyes closed as you throw, open to catch']
+  };
+  function handEye(level) {
+    const i = Math.max(1, Math.min(4, level)) - 1;
+    return { title: 'Hand-eye ladder', mins: 15, note: 'A sliotar against a wall, 2 to 3 m out. Soft hands, watch it all the way in.', items: [
+      { n: 'Two-hand catches', d: '20 throws and catches, step back 1 m, 20 more' },
+      { n: 'One-hand catches', d: HE_LEVELS.one[i] },
+      { n: 'Extra challenge', d: HE_LEVELS.extra[i] },
+      { n: 'Best streak', d: 'Count your best run of clean catches and write it down. Beat it next time' }
+    ] };
+  }
+  const QUICKFEET = { title: 'Quick feet', mins: 12, note: 'A small space is fine. Soft, quiet landings and full rest between sets.', items: [
+    { n: 'Line hops', d: '3 x 20 s forward and back, then side to side' },
+    { n: 'Fast feet on the spot', d: '3 x 10 s as fast as you can, 30 s rest' },
+    { n: 'Drop and catch', d: 'Someone holds a tennis ball at shoulder height and lets go. Catch it before the second bounce. 10 tries' },
+    { n: 'Mirror drill', d: 'Someone moves side to side, you copy them. 4 x 15 s' },
+    { n: 'Star touches', d: '4 markers 2 m from the middle: touch each and back. 3 rounds, time the best' },
+    { n: '5 m get-up sprints', d: 'Lie face down, get up and sprint 5 m. 5 reps, walk back' }
+  ] };
+  const WALL_FOOTBALL = { title: 'Football', mins: 10, note: 'Go with one or two teammates and tell a parent where you are. Daylight only.', items: [
+    { n: 'Hand passes, both fists', d: '30 in a row with each fist' },
+    { n: 'Kick and catch, both feet', d: '10 each foot from 10 m' },
+    { n: 'Points at the target', d: 'Hits out of 10, each foot' }
+  ] };
+  const WALL_CAMOGIE = { title: 'Camogie', mins: 10, note: 'Helmets on.', items: [
+    { n: 'First-time ground strikes', d: '30 in a row, both sides' },
+    { n: 'Strike and catch', d: 'Target 30 in a row' },
+    { n: 'Points, both sides', d: 'Hits out of 10 on each side' }
+  ] };
+  function jog(m, family) {
+    return { title: 'Jog', mins: m + 6, note: 'Talking pace: you can chat the whole way. Walk breaks are fine.', items: [
+      { n: 'Brisk walk and leg swings', d: '3 minutes to loosen up' },
+      { n: `${family ? 'Family jog' : 'Jog'}, ${m} minutes`, d: family ? 'Bring someone from home and chat the whole way' : 'Talking pace. A park loop is perfect' },
+      { n: 'Calf and hamstring stretch', d: '45 s each side' }
+    ] };
+  }
+  const PARKRUN = { title: 'parkrun', mins: 45, note: "St Anne's Park, Saturdays at 9:30. Free: register once on parkrun.ie and bring your barcode.", items: [
+    { n: 'Get there by 9:15', d: 'Meet the team at the start' },
+    { n: 'parkrun, 5 km', d: 'Run, jog or walk it together. Talking pace is perfect' },
+    { n: 'Calf and hamstring stretch', d: '45 s each side' }
+  ] };
+  const WALK = { title: 'Sponsored New Year walk', detail: 'Bull Island and the Prom, with the team and families. Bring your sponsorship card.' };
+
+  // Challenge of the day: a different one every day of the block, each with a
+  // score to beat. None on the days off.
+  const CHALLENGES = {
+    start: '2026-12-15',
     days: [
-      '50 hand passes off the wall, 25 each fist',
-      '30 ground strikes off the wall in a row',
-      '20 high catches, landing on two feet',
-      '100 sliotar taps on the hurl, both faces of the bas',
-      '10 solo runs of 10 m, 5 each foot',
-      '50 pull and catch off the wall',
-      '10 toe pick-ups on the run each foot',
-      '20 first-time overhead pulls',
-      '10 kicks at the chalk square from 12 m, each foot',
-      '10 jab lifts and 10 roll lifts on the move',
-      '10 points from the hand at the chalk target',
-      'Wall 21 against a family member'
+      'Keepy-uppy with a football, feet only. What is your best streak?',
+      'Sliotar taps on the hurl for 60 s, swapping faces of the bas each tap. How many?',
+      'Hand passes off a wall in 30 s, weaker fist only. Count them.',
+      'Stand on one leg with your eyes closed. Longest hold on each leg?',
+      'Parkrun day: write down your time. It is the one to beat on 9 Jan.',
+      'Toe taps on a ball for 30 s. Count every touch.',
+      'Walk 20 m bouncing the sliotar on the hurl. Fewest drops wins.',
+      'Plank with shoulder taps: how many taps in 30 s?',
+      'Ten kicks at a target from 10 m, five each foot. Hits out of 10?',
+      null, null, null, null,
+      'Teach someone at home the hand pass. Then see who gets more catches in a row.',
+      'First-time ground strikes off a wall for 60 s. Count the clean ones.',
+      'Ruler drop: someone lets go of a ruler, you catch it. Best of 5, in cm.',
+      'Last one of 2026: solo 20 m and back with a football. Fastest clean time?',
+      'Write one skill you want to own by Féile and stick it on the fridge.',
+      'Benchmark day: beat one of your scores from November.',
+      'Throw a sliotar at the wall, catch with your weaker hand. Clean catches out of 20?',
+      'Jab lifts on the move: fewest tries to get 10 in a row, each side.',
+      'Wall sit: longest hold.',
+      'Kick-pass to a wall or a friend from 15 m. Hits out of 10 on each foot.',
+      'Skipping, with a rope or without: most skips in 60 s.',
+      'Scatter 5 balls or rolled-up socks around you. Bring them back one at a time. Fastest time?',
+      'Parkrun: beat your 19 Dec time, or run all the way without stopping.',
+      'Count your steps on the New Year walk.'
     ]
   };
+  function challengeOf(d) {
+    const i = Math.round((_p(d) - _p(CHALLENGES.start)) / 864e5);
+    return i >= 0 && i < CHALLENGES.days.length ? CHALLENGES.days[i] : null;
+  }
 
   const WARMUP = {
     title: 'Warm-up', mins: 7, items: [
@@ -235,8 +338,14 @@ window.FEILE = (function () {
     { n: 'Free-kick and point routine', d: '5 each, full routine every time' }
   ] };
 
-  function session(code, p) {
+  function session(code, p, d) {
     const s = {
+      HE: { name: 'Hand-eye ladder', sub: 'A sliotar and a wall', blocks: [handEye(d ? blockWeek(d) : 1)] },
+      QF: { name: 'Quick feet', sub: 'Reaction and agility in a small space', blocks: [QUICKFEET] },
+      WALL: { name: 'Club wall with friends', sub: 'Suggested day, or any day that suits your group', blocks: [WALL_FOOTBALL, WALL_CAMOGIE, WALL21] },
+      J20: { name: 'Jog at talking pace', sub: '20 minutes', kind: 'run', blocks: [jog(20)] },
+      J30: { name: 'Family jog', sub: '30 minutes at talking pace', kind: 'run', blocks: [jog(30, true)] },
+      PR: { name: 'Team parkrun', sub: "St Anne's Park, 5 km", kind: 'run', blocks: [PARKRUN] },
       A: { name: 'Home session A', sub: 'Strength + football', blocks: [WARMUP, strength(p), football(p), COOLDOWN] },
       B: { name: 'Home session B', sub: 'Speed + camogie', blocks: [WARMUP, speed(p), camogie(p), COOLDOWN] },
       C: { name: 'Home session C', sub: 'Dual skills after the run', blocks: [WALL21, COOLDOWN] },
@@ -247,6 +356,7 @@ window.FEILE = (function () {
     }[code];
     if (!s) return null;
     s.code = code;
+    s.kind = s.kind || 'home';
     s.mins = s.blocks.reduce((t, b) => t + b.mins, 0);
     return s;
   }
@@ -316,12 +426,23 @@ window.FEILE = (function () {
     return list ? list[((week % list.length) + list.length) % list.length] : null;
   }
 
+  // Habits take turns: two a day, and none two days in a row, so nothing is
+  // the same every day. Juggling moves up a level each week of the block.
+  const JUGGLE = ['One ball: throw it in an arc from hand to hand at eye height. 30 clean throws',
+    'Two balls: first in one hand, then swapping hand to hand. 20 clean swaps',
+    'Three balls: throw, throw, throw, catch. Count your clean catches',
+    'Three-ball juggle: how many catches in a row? Beat your best'];
   const HABITS = [
-    { id: 'touch', n: '100 touches', d: 'Sliotar taps, bounces and roll-lifts, both hands' },
-    { id: 'water', n: 'Water bottle, 1.5 to 2 L', d: 'Bring it to school and refill' },
-    { id: 'stretch', n: '5-minute stretch before bed', d: 'Hips, hamstrings, calves' },
-    { id: 'sleep', n: '9 hours sleep', d: 'Sleep is when you grow and recover. Phone out of the bedroom helps' }
+    { id: 'water', n: 'Water bottle with you all day', d: 'Sip through the day and refill' },
+    { id: 'juggle', n: 'Juggling', d: JUGGLE[0], v: 'https://www.youtube.com/results?search_query=' + encodeURIComponent('learn to juggle 3 balls for beginners') },
+    { id: 'sleep', n: '9 hours sleep', d: 'Sleep is when you grow and recover. Phone out of the bedroom helps' },
+    { id: 'breakfast', n: 'Breakfast to fuel the day', d: 'Something to eat before you head out, even on a day off' },
+    { id: 'stretch', n: '5-minute stretch before bed', d: 'Hips, hamstrings, calves' }
   ];
+  function habitsFor(d) {
+    const n = Math.round(_p(d) / 864e5);
+    return [n % 5, (n + 2) % 5].map(i => HABITS[i]).map(h => h.id === 'juggle' ? { ...h, d: JUGGLE[blockWeek(d) - 1] + '. Tennis balls or rolled-up socks' } : h);
+  }
 
   // "Watch" links for each exercise and drill. Where the GAA's own Activate
   // warm-up videos cover it, link those; otherwise a YouTube search worded to
@@ -386,7 +507,23 @@ window.FEILE = (function () {
     'Ground strikes and pull and catch': { q: 'hurling wall ball drills' },
     'Football wall ball': { q: 'gaelic football hand pass technique wall' },
     'Camogie wall ball': { q: 'hurling wall ball strike and catch drill' },
-    '100 touches': { q: 'hurling ball touches drill at home' },
+    'Two-hand catches': { q: 'wall ball catching drill hand eye coordination' },
+    'One-hand catches': { q: 'one hand wall ball catching drill hand eye coordination' },
+    'Extra challenge': { q: 'hand eye coordination wall ball drills progression' },
+    'Line hops': { q: 'line hops agility drill' },
+    'Fast feet on the spot': { q: 'fast feet drill on the spot' },
+    'Drop and catch': { q: 'ball drop reaction drill' },
+    'Mirror drill': { q: 'mirror drill agility partner' },
+    'Star touches': { q: 'star agility drill cones' },
+    '5 m get-up sprints': { q: 'get up and sprint drill' },
+    'Hand passes': { q: 'gaelic football hand pass technique wall' },
+    'Points at the target': { q: 'gaelic football point kicking technique' },
+    'First-time ground strikes': { q: 'camogie ground strike drill wall' },
+    'Strike and catch': { q: 'hurling wall ball strike and catch drill' },
+    'Points': { q: 'camogie point scoring technique from hand' },
+    'Jog': { q: 'easy running pace talk test explained' },
+    'Family jog': { q: 'easy running pace talk test explained' },
+    'parkrun': { q: 'parkrun first time what to expect' },
     'Alternate a football kick and a camogie strike at the chalk target': { q: 'GAA wall ball skills at home' }
   };
   function watch(name) {
@@ -417,5 +554,5 @@ window.FEILE = (function () {
     'Fruit is the easiest snack there is. Grab one on the way out.'
   ];
 
-  return { TEAM_CODE, TEAM, GROUPS, groupDrill, WEEKENDS, FEILE_START, FEILE_END, PLAN_START, VIEW_START, PHASES, HOLIDAYS, BENCHMARKS, CHRISTMAS, TOUCHES_12, HABITS, EATING, FOOD_TIPS, session, run, watch };
+  return { TEAM_CODE, TEAM, GROUPS, groupDrill, WEEKENDS, FEILE_START, FEILE_END, PLAN_START, VIEW_START, PHASES, HOLIDAYS, BENCHMARKS, BLOCK, blockDay, blockWeek, handEye, QUICKFEET, WALL_FOOTBALL, WALL_CAMOGIE, WALL21, jog, PARKRUN, WALK, CHALLENGES, challengeOf, HABITS, habitsFor, EATING, FOOD_TIPS, session, run, watch };
 })();

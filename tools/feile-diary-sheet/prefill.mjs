@@ -56,6 +56,12 @@ const SESSIONS = [
   ['Match prep', 'Home', 'Light touches', '', 15, [fixed(S('P').blocks[0])]],
   ['Taper sharpener', 'Home', 'Short, fast, fresh', '', 30, [fixed(S('T').blocks[0]), fixed(S('T').blocks[1]), fixed(S('T').blocks[2])]],
   ['Benchmark test', 'Home', 'See how far you have come', '', 32, [fixed(S('test').blocks[0]), fixed(S('test').blocks[1])]],
+  ['Hand-eye ladder', 'Home', 'A sliotar and a wall', 'Football', 15, [{ ...fixed(F.handEye(1)), items: w => F.handEye(w - 3).items }]],
+  ['Quick feet', 'Home', 'Reaction and agility in a small space', 'Camogie', 12, [fixed(F.QUICKFEET)]],
+  ['Club wall with friends', 'Home', 'Suggested day, or any day that suits your group', '', 30, [fixed(F.WALL_FOOTBALL), fixed(F.WALL_CAMOGIE), fixed(F.WALL21)]],
+  ['Jog at talking pace', 'Run', '20 minutes', '', 26, [fixed(F.jog(20))]],
+  ['Family jog', 'Run', '30 minutes at talking pace', '', 36, [fixed(F.jog(30, true))]],
+  ['Team parkrun', 'Run', "St Anne's Park, 5 km", '', 45, [fixed(F.PARKRUN)]],
   ['Midweek run', 'Run', 'At chat pace', '', '', [runSection('thu')]],
   ['Long run', 'Run', 'At chat pace', '', '', [runSection('sat')]]
 ];
@@ -103,13 +109,14 @@ function tabs(changes) {
     ['h', ['Date', 'Time', 'Session', 'Note']],
     ['i', ['yyyy-mm-dd', 'Optional', 'Pick, or Off', 'Shown with it']],
     ['', ['Example: 2027-02-20', '', 'Benchmark test', 'Example rows are never published']],
-    ...changes.map(c => ['', [c.date, '', c.session, c.note || '']]),
+    ...changes.map(c => ['', [c.date, c.time || '', c.session, c.note || '']]),
     ...Array.from({ length: 30 }, () => ['', []]),
     ['sec', ['3 · Notes and events']],
     ['n', ['Note = a message in "From your coaches" on those days. Event = something to know about on a date (no tick box). Only Live rows are published. No girls’ names.']],
     ['h', ['Type', 'From', 'To', 'Message or event', 'Time', 'Where', 'Status']],
     ['i', ['Note or Event', 'yyyy-mm-dd', 'Blank = one day', '', 'Events only', 'Events only', 'Draft or Live']],
     ['', ['Note', 'Example: 2027-01-05', '', 'Welcome back! Easy does it this week.', '', '', 'Draft']],
+    ['', ['Event', '2027-01-10', '', F.WALK.title, '', 'Bull Island and the Prom', 'Live']],
     ...Array.from({ length: 30 }, () => ['', []])
   ];
   return {
@@ -129,7 +136,7 @@ function tabs(changes) {
       ['', ['Team training, S&C and matches from CoachSmart. No home session on a team day.']],
       ['', ['The day before a match gets "Match prep" and the day after gets "Mobility" (keep sessions with those names).']],
       ['', ['If Sunday has a match or Saturday a team session, Friday takes Saturday’s sessions.']],
-      ['', ['Both Féile weekends, with rest the two days before and after. Development group drills, the 12 Days of Touches, habits and food tips.']],
+      ['', ['Both Féile weekends, with rest the two days before and after. Development group drills, the Challenge of the day, habits (they take turns, nothing every day) and food tips.']],
       ['', []],
       ['sec', ['Rules']],
       ['', ['The girls are juveniles: nothing they tick is stored anywhere but their own phone. Never put a girl’s name in this sheet.']],
@@ -182,15 +189,22 @@ const planned = d => {
   return out;
 };
 const nextWeekend = d => F.WEEKENDS.find(w => d <= w.to) || F.WEEKENDS[F.WEEKENDS.length - 1];
-const NAME = { A: 'Home session A', B: 'Home session B', C: 'Home session C', F: 'Skills night', M: 'Mobility', T: 'Taper sharpener', P: 'Match prep', test: 'Benchmark test' };
+const NAME = { A: 'Home session A', B: 'Home session B', C: 'Home session C', F: 'Skills night', M: 'Mobility', T: 'Taper sharpener', P: 'Match prep', test: 'Benchmark test',
+  HE: 'Hand-eye ladder', QF: 'Quick feet', WALL: 'Club wall with friends', J20: 'Jog at talking pace', J30: 'Family jog', PR: 'Team parkrun' };
+// The Christmas block as change rows, with its times. The walk day is a rest
+// day with the walk as an event.
+const blockDays = d => (F.blockDay(d) || []).filter(x => x.code !== 'WALK');
+const blockChanges = Object.keys(F.BLOCK).filter(d => !planned(d).length).flatMap(d => blockDays(d).map(({ code, t }) =>
+  code === 'off' ? { date: d, session: 'Off', note: 'No training at all. Enjoy Christmas with your family.' }
+  : code === 'rest' ? { date: d, session: 'Off' } : { date: d, time: /^\d/.test(t) ? t : '', session: NAME[code] }));
 function oldDay(d) {
   const p = phaseOf(d).key, team = planned(d);
   const toF = Math.round((parse(nextWeekend(d).from) - parse(d)) / DAY);
   let code;
   if (p === 'feile') return 'feile';
   if (toF <= 2 || F.WEEKENDS.some(w => d > w.to && d <= add(w.to, 2))) return 'fixed-rest';
-  if (F.CHRISTMAS[d] && !team.length) code = F.CHRISTMAS[d];
-  else if (team.length) code = null;
+  if (team.length) code = null;
+  else if (F.BLOCK[d]) { const b = blockDays(d).map(x => x.code); return b.length ? b[0] === 'off' ? 'off' : b[0] === 'rest' ? 'rest' : b.map(c => NAME[c]).join(' + ') : 'rest'; }
   else {
     const m = n => planned(add(d, n)).some(e => e.kind === 'match');
     if (m(1)) code = 'P'; else if (m(-1)) code = 'M'; else if (F.BENCHMARKS.includes(d)) code = 'test';
@@ -200,8 +214,7 @@ function oldDay(d) {
   if (code === 'rest') return 'rest';
   if (!code) return '';
   let run = null;
-  if (F.CHRISTMAS[d]) run = code === 'C' ? 'Long run' : code === 'M' ? 'Midweek run' : null;
-  else if (code === 'F') run = 'Midweek run';
+  if (code === 'F') run = 'Midweek run';
   else if (code === 'C') run = 'Long run';
   else if (code === 'T' && dow(d) === 6) run = 'Long run';
   return [run, NAME[code]].filter(Boolean).join(' + ');
@@ -214,7 +227,7 @@ function newDay(plan, d) {
   return r.slots.map(s => plan.sessions[s.code].name).join(' + ');
 }
 
-let changes = [];
+let changes = blockChanges.slice();
 for (let pass = 0; pass < 2; pass++) {
   const res = build(cells(tabs(changes)));
   if (res.errors.length) { console.error(res.errors); process.exit(1); }

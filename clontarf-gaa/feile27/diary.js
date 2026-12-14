@@ -112,8 +112,8 @@
     if (toFeile <= 2) return 'rest';
     // The two days after a Féile weekend are for recovery.
     if (F.WEEKENDS.some(w => d > w.to && d <= add(w.to, 2))) return 'rest';
-    if (F.CHRISTMAS[d] && !team.length) return F.CHRISTMAS[d];
     if (team.length) return null;
+    if (F.BLOCK[d]) return 'block';
     const ev = n => loadTeamEvents(add(d, n));
     const matchIn = n => ev(n).some(e => e.kind === 'match');
     if (matchIn(1)) return 'P';
@@ -143,8 +143,7 @@
   function runFor(d, code, team, phase) {
     if (team.length || !code) return null;
     let day = null;
-    if (F.CHRISTMAS[d] && !team.length) day = code === 'C' ? 'sat' : code === 'M' ? 'thu' : null;
-    else if (code === 'F') day = 'thu';
+    if (code === 'F') day = 'thu';
     else if (code === 'C') day = 'sat';
     else if (code === 'T' && dow(d) === 6) day = 'sat';
     if (!day) return null;
@@ -157,7 +156,8 @@
   // Stored as 'football:ball', 'camogie:score' ... Nothing about them leaves the phone.
   const GKEY = 'feile27:groups';
   let myGroups = (() => { try { return JSON.parse(localStorage.getItem(GKEY)) || []; } catch (e) { return []; } })();
-  const CODES = [{ code: 'football', name: 'Football', days: ['A', 'F'] }, { code: 'camogie', name: 'Camogie', days: ['B', 'C'] }];
+  // Christmas block: hand-eye days carry the football groups, quick-feet days the camogie ones.
+  const CODES = [{ code: 'football', name: 'Football', days: ['A', 'F', 'HE'] }, { code: 'camogie', name: 'Camogie', days: ['B', 'C', 'QF'] }];
   function toggleGroup(key) {
     myGroups = myGroups.includes(key) ? myGroups.filter(k => k !== key) : myGroups.concat(key);
     try { localStorage.setItem(GKEY, JSON.stringify(myGroups)); } catch (e) {}
@@ -210,7 +210,8 @@
     const groups = groupWorkFor(d, codes);
     groups.forEach(g => { items.push({ t: hhmm(at), end: hhmm(at + g.mins), kind: 'group', title: g.name, detail: g.sub, session: g }); at += g.mins; });
     if (groups.length) tags.push({ k: 'group', t: groups.length === 1 ? 'Group work' : `Group work x${groups.length}` });
-    if (r.fixedRest || r.rest) {
+    // A plain rest day with an event on it (like the New Year walk) shows just the event.
+    if (r.fixedRest || (r.rest && (r.rest.detail || !((P.extras || {})[d] || []).length))) {
       const off = r.rest && r.rest.detail;
       items.push({ t: 'Any time', kind: 'rest', title: off ? 'Day off' : 'Rest day', detail: off || 'Recovery is training too. A walk or a cycle is fine.' });
       tags.push({ k: 'rest', t: off ? 'Day off' : 'Rest' });
@@ -222,11 +223,41 @@
     return { d, phase, hol, team, items, tags, notes: (P.notes || {})[d] || [] };
   }
 
+  // ---- a day of the Christmas block (plan.js BLOCK) ----
+  function blockPlan(d, phase, hol, team) {
+    const items = [], tags = [], codes = [];
+    let at = 0;
+    F.blockDay(d).forEach(({ code, t }) => {
+      if (code === 'off' || code === 'rest') {
+        items.push({ t, kind: 'rest', title: code === 'off' ? 'Day off' : 'Rest day', detail: code === 'off' ? 'No training at all. Enjoy Christmas with your family.' : 'Recovery is training too. A walk or a cycle is fine.' });
+        tags.push({ k: 'rest', t: code === 'off' ? 'Day off' : 'Rest' });
+        return;
+      }
+      if (code === 'WALK') {
+        items.push({ t, kind: 'event', title: F.WALK.title, detail: F.WALK.detail });
+        tags.push({ k: 'event', t: F.WALK.title });
+        return;
+      }
+      const s = F.session(code, phase.key, d);
+      items.push({ t, end: hhmm(mins(t) + s.mins), kind: s.kind, title: s.name, detail: s.sub, session: s });
+      tags.push({ k: s.kind, t: s.name });
+      at = Math.max(at, mins(t) + s.mins + 5);
+      CODES.forEach(c => { if (c.days.includes(code) && !codes.includes(c.code)) codes.push(c.code); });
+    });
+    const groups = groupWorkFor(d, codes);
+    groups.forEach(g => { items.push({ t: hhmm(at), end: hhmm(at + g.mins), kind: 'group', title: g.name, detail: g.sub, session: g }); at += g.mins; });
+    if (groups.length) tags.push({ k: 'group', t: groups.length === 1 ? 'Group work' : `Group work x${groups.length}` });
+    const order = t => /^\d\d:\d\d$/.test(t) ? mins(t) : t === 'Any time' ? -1 : 9999;
+    items.sort((a, b) => order(a.t) - order(b.t));
+    return { d, phase, hol, team, code: 'block', items, tags };
+  }
+
   // ---- the day's timeline ----
   function planDay(d) {
     if (P) return planDayPublished(d);
     const phase = phaseOf(d), hol = holidayOf(d), team = loadTeamEvents(d);
     const code = homeFor(d, team);
+    if (code === 'block') return blockPlan(d, phase, hol, team);
     const sess = code && code !== 'rest' && code !== 'off' ? sessionFor(code, phase.key) : null;
     const items = [];
 
@@ -274,7 +305,7 @@
     save();
   }
   const dayTicks = plan => {
-    const ids = F.HABITS.map(h => 'h:' + h.id);
+    const ids = F.habitsFor(plan.d).map(h => 'h:' + h.id);
     plan.items.filter(i => i.session || i.kind === 'team' || i.kind === 'snc' || i.kind === 'match').forEach((i, n) => ids.push('i:' + n));
     return { total: ids.length, done: ids.filter(id => ticked(plan.d, id)).length };
   };
@@ -336,8 +367,7 @@
     const d = current;
     const tip = F.FOOD_TIPS[Math.round(parse(d) / DAY) % F.FOOD_TIPS.length];
     const nw = nextWeekend(d), toFeile = daysTo(nw, d);
-    const chIdx = Math.round((parse(d) - parse(F.TOUCHES_12.start)) / DAY);
-    const challenge = chIdx >= 0 && chIdx < 12 ? F.TOUCHES_12.days[chIdx] : null;
+    const challenge = F.challengeOf(d);
     let tickIdx = 0;
 
     const rows = plan.items.map(it => {
@@ -370,10 +400,10 @@
         <ol class="timeline">${rows}</ol>
       </div>
       ${plan.notes && plan.notes.length ? `<section class="card coach"><h2>From your coaches</h2>${plan.notes.map(n => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
-      ${challenge ? `<section class="card ch"><h2>12 Days of Touches · Day ${chIdx + 1}</h2><p>${esc(challenge)}</p><label class="hab"><input type="checkbox" data-tick="ch" ${ticked(d, 'ch') ? 'checked' : ''}><span>Done it</span></label></section>` : ''}
+      ${challenge ? `<section class="card ch"><h2>Challenge of the day</h2><p>${esc(challenge)}</p><label class="hab"><input type="checkbox" data-tick="ch" ${ticked(d, 'ch') ? 'checked' : ''}><span>Done it</span></label></section>` : ''}
       ${groupsCard()}
-      <section class="card"><h2>Every day</h2>
-        ${F.HABITS.map(h => `<label class="hab"><input type="checkbox" data-tick="h:${h.id}" ${ticked(d, 'h:' + h.id) ? 'checked' : ''}><span><b>${esc(h.n)}</b><small>${esc(h.d)}</small></span></label>`).join('')}
+      <section class="card"><h2>Today's habits</h2>
+        ${F.habitsFor(d).map(h => `<label class="hab"><input type="checkbox" data-tick="h:${h.id}" ${ticked(d, 'h:' + h.id) ? 'checked' : ''}><span><b>${esc(h.n)}</b><small>${esc(h.d)}</small></span></label>${h.v ? watchLink(h.n, h.v) : ''}`).join('')}
       </section>
       <section class="card food"><h2>Eating well</h2><p class="tip">${esc(tip)}</p>
         <p><a href="fuel/">Open the full Fuel for Féile guide ›</a></p><details><summary>What good eating looks like</summary><ul>${F.EATING.map(x => `<li><b>${esc(x.t)}.</b> ${esc(x.d)}</li>`).join('')}</ul></details>
