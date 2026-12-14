@@ -291,7 +291,7 @@
   let wizardLoaded = null;
   function wizardFiles() {
     if (wizardLoaded) return wizardLoaded;
-    const v = '20261214c';
+    const v = '20261214e';
     const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
     return (wizardLoaded = script('../wizard/steps.js?v=' + v).then(() => Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)])));
   }

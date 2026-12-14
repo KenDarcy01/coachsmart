@@ -57,7 +57,7 @@
       if (s.kind === 'test') {
         if (!s.items.length) p.push('Tick at least one test');
       } else {
-        if (!s.items.length) p.push('Add at least one exercise');
+        // A session with no exercises yet is allowed (players see its note), as in the sheet.
         s.items.forEach((it, n) => {
           if (!it.exercise) p.push(`Row ${n + 1}: pick an exercise`);
           else if (!L.exercises.some((e) => e.name === it.exercise)) p.push(`Row ${n + 1}: ${it.exercise} isn't in the exercise list`);
@@ -109,7 +109,7 @@
           ${D.editable ? '<button type="button" class="wz-btn ghost small" data-new-te>+ Add a test</button>' : ''}`
         : `
           <h2>Sessions</h2><p class="wz-help">A session is what players do on a day: its exercises in sections, with a dose for each week. Test sessions are the set of tests done on a test day.</p>
-          <ul class="lb-list">${seRows.map(({ s, i }) => `<li><button type="button" data-edit-se="${i}"><b>${esc(s.name)}</b><small>${esc((KINDS.find((k) => k[0] === s.kind) || ['', s.kind])[1])}${s.minutes ? ` · ${s.minutes} min` : ''} · ${s.items.length} ${s.kind === 'test' ? 'test(s)' : 'exercise(s)'}${usedWhere('sessions', s.name).length ? ' · used by ' + esc(usedWhere('sessions', s.name).join(', ')) : ''}</small></button></li>`).join('') || '<li class="wz-muted">None</li>'}</ul>
+          <ul class="lb-list">${seRows.map(({ s, i }) => `<li><button type="button" data-edit-se="${i}"><b>${esc(s.name)}</b><small>${esc((KINDS.find((k) => k[0] === s.kind) || ['', s.kind])[1])}${s.minutes ? ` · ${s.minutes} min` : ''} · ${s.items.length ? `${s.items.length} ${s.kind === 'test' ? 'test(s)' : 'exercise(s)'}` : 'no exercises yet'}${usedWhere('sessions', s.name).length ? ' · used by ' + esc(usedWhere('sessions', s.name).join(', ')) : ''}</small></button></li>`).join('') || '<li class="wz-muted">None</li>'}</ul>
           ${D.editable ? '<button type="button" class="wz-btn ghost small" data-new-se>+ Add a session</button>' : ''}`}
         ${probs.length ? `<ul class="wz-probs">${probs.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}
         ${result ? (result.ok ? `<div class="wz-ok"><b>${result.published ? 'Saved and published' : 'Saved'}</b><p>${esc(result.summary || '')}</p>${(result.warnings || []).length ? `<ul>${result.warnings.map((w) => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}</div>`
