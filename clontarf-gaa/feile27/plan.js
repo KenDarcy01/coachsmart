@@ -15,8 +15,8 @@ window.FEILE = (function () {
       { dow: 3, start: '20:10', end: '21:10', kind: 'team', title: 'Camogie training', detail: 'Formal training with the coaches' }
     ],
     // No team sessions on these dates: the only one in the week of 14 Dec is
-    // Wed 16 Dec, then the Christmas break (training resumes Tue 5 Jan).
-    off: [['2026-12-14', '2026-12-15'], ['2026-12-17', '2027-01-04']],
+    // Wed 16 Dec, then the Christmas break (no team training until the week of 11 Jan).
+    off: [['2026-12-14', '2026-12-15'], ['2026-12-17', '2027-01-10']],
     // Sunday fixtures (times to confirm) and other one-off team days.
     matches: [
       { date: '2026-11-29', start: '11:00', title: 'Match' },
@@ -52,8 +52,8 @@ window.FEILE = (function () {
     // The Christmas block, one theme a week (all key 'christmas').
     { key: 'christmas', name: 'Finish the season strong', from: '2026-12-14', to: '2026-12-20', aim: 'Last team session on Wednesday. The block starts Thursday: hand-eye, the astro wall and our first team run.' },
     { key: 'christmas', name: 'Christmas week', from: '2026-12-21', to: '2026-12-27', aim: 'A light week: the astro wall twice, a jog and some hand-eye. 24 to 27 Dec fully off.' },
-    { key: 'christmas', name: 'Keep it ticking over', from: '2026-12-28', to: '2027-01-03', aim: 'Short and fun: a jog with friends, the wall twice and your first benchmark check on Saturday.' },
-    { key: 'christmas', name: 'Back in', from: '2027-01-04', to: '2027-01-10', aim: 'Team training is back on Tuesday. Team parkrun Saturday, New Year walk Sunday.' },
+    { key: 'christmas', name: 'Keep it ticking over', from: '2026-12-28', to: '2027-01-03', aim: 'Short and fun: a jog with friends, the wall twice, quick feet and hand-eye.' },
+    { key: 'christmas', name: 'Into the new year', from: '2027-01-04', to: '2027-01-10', aim: 'One more week on your own: the astro wall twice, a jog, hand-eye and quick feet, and team parkrun on Saturday.' },
     { key: 'build', name: 'Build', from: '2027-01-11', to: '2027-02-28', aim: 'More rounds, harder intervals, skills from longer range.' },
     { key: 'sharp', name: 'Competition prep', from: '2027-03-01', to: '2027-03-28', aim: 'Match-shaped running and skills when tired.' },
     { key: 'taper', name: 'Football peak', from: '2027-03-29', to: '2027-04-09', aim: 'Less work, same speed. Arrive fresh for Féile football.' },
@@ -70,22 +70,22 @@ window.FEILE = (function () {
     { from: '2027-03-22', to: '2027-04-02', name: 'Easter holidays' }
   ];
 
-  const BENCHMARKS = ['2027-01-02', '2027-02-27', '2027-04-03'];
+  const BENCHMARKS = ['2027-02-27', '2027-04-03'];
 
   // ---- Christmas block, 15 Dec to 10 Jan ----
   // A fixed day-by-day plan on days with no team session. Nothing is done
   // every day: each day is a different mix, and about 2 astro wall sessions a
   // week that the girls arrange themselves in small groups (no coach there).
   // Codes: HE hand-eye ladder, QF quick feet, WALL club wall, J20 jog,
-  // J30 jog with friends, PR team parkrun, WALK New Year walk, test, off, rest.
+  // J30 jog with friends, PR team parkrun, WALK New Year walk (not used), test, off, rest.
   const BLOCK_START = '2026-12-14';
   const BLOCK = {
     '2026-12-17': ['J20', 'HE'], '2026-12-18': ['WALL'], '2026-12-19': ['PR'], '2026-12-20': ['WALL'],
     '2026-12-21': ['WALL'], '2026-12-22': ['J20', 'HE'], '2026-12-23': ['WALL'],
     '2026-12-24': ['off'], '2026-12-25': ['off'], '2026-12-26': ['off'], '2026-12-27': ['off'],
     '2026-12-28': ['J30'], '2026-12-29': ['WALL'], '2026-12-30': ['HE', 'QF'], '2026-12-31': ['WALL'],
-    '2027-01-01': ['rest'], '2027-01-02': ['test'], '2027-01-03': ['J20', 'HE'],
-    '2027-01-04': ['WALL'], '2027-01-07': ['WALL'], '2027-01-08': ['HE', 'QF'], '2027-01-09': ['PR'], '2027-01-10': ['WALK']
+    '2027-01-01': ['rest'], '2027-01-02': ['QF'], '2027-01-03': ['J20', 'HE'],
+    '2027-01-04': ['WALL'], '2027-01-05': ['J20'], '2027-01-06': ['rest'], '2027-01-07': ['WALL'], '2027-01-08': ['HE', 'QF'], '2027-01-09': ['PR'], '2027-01-10': ['rest']
   };
   const _p = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
   const _dow = d => (new Date(_p(d)).getUTCDay() + 6) % 7 + 1;
@@ -182,7 +182,7 @@ window.FEILE = (function () {
       'Ruler drop: someone lets go of a ruler, you catch it. Best of 5, in cm.',
       'Last one of 2026: solo 20 m and back with a football. Fastest clean time?',
       'Write one skill you want to own by Féile and stick it on the fridge.',
-      'Benchmark day: your first scores. They are the ones to beat in February.',
+      'Skipping, with a rope or without: most skips in 60 s.',
       'Throw a sliotar at the wall, catch with your weaker hand. Clean catches out of 20?',
       'Jab lifts on the move: fewest tries to get 10 in a row, each side.',
       'Wall sit: longest hold.',
@@ -190,7 +190,7 @@ window.FEILE = (function () {
       'Sliotar taps on the hurl for 60 s, swapping faces of the bas each tap. How many?',
       'Scatter 5 balls or rolled-up socks around you. Bring them back one at a time. Fastest time?',
       'Parkrun: beat your 19 Dec time, or run all the way without stopping.',
-      'Count your steps on the New Year walk.'
+      'Pick your favourite challenge from the last few weeks and beat your score.'
     ]
   };
   function challengeOf(d) {
