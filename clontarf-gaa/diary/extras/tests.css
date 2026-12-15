@@ -63,3 +63,7 @@ body.xt-tests .strip, body.xt-tests main.wrap:not(#tests) { display: none; }
 .xt-board li.me { background: #FFF6F7; }
 .xt-board li span { font-family: var(--heading-font); color: var(--muted); }
 .xt-board li i { font-style: normal; color: var(--muted); font-size: 13px; }
+.xt-views { display: flex; gap: 6px; margin: 12px 0 4px; }
+.xt-views button { flex: 1; min-height: 44px; border-radius: 999px; border: 1px solid var(--rule); background: #fff; color: var(--navy); font-weight: 600; }
+.xt-views button[aria-selected=true] { background: var(--red); border-color: var(--red); color: #fff; }
+#xt-ft .ft-grid { grid-template-columns: 1fr; }

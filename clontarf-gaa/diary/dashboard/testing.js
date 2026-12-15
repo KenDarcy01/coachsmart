@@ -1,9 +1,12 @@
 // Diary dashboard · Testing tab (coaches and diary admins of a testing team).
 // Loaded only after the diary-tests function has answered for the team, so a team
 // that isn't testing never gets this file. Reads { action: 'history' }.
-//   Squad:   one test day: rank, average T, TSA, change since the last test day, each result.
-//   Trends:  attendance per test day, and the squad average of each test over time.
-//   Players: everyone's record over time; tap one for their results day by day.
+//   Squad:      charts for the whole squad on one test day (charts/ft.js): SWOT, heat map,
+//               strengths and gaps, strength for size, progress.
+//   One player: pick a player: card, SWOT, profile, where they sit, strength for size.
+//   Results:    one test day as a table: rank, average T, TSA, change, each result.
+//   Trends:     attendance per test day, and the squad average of each test over time.
+//   Players:    everyone's record over time; tap one for their results day by day.
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -11,7 +14,7 @@
   const longd = d => { const [y, m, x] = d.split('-').map(Number); return `${x} ${MON[m - 1]} ${y}`; };
   const one = x => Math.round(x * 10) / 10;
 
-  let H = null, part = 'squad', dayId = null, member = null, sortBy = 'rank', root = null, opts = {};
+  let H = null, part = 'charts', onePlayer = null, dayId = null, member = null, sortBy = 'rank', root = null, opts = {};
 
   const fmt = (t, v) => {
     if (typeof v !== 'number') return '';
@@ -30,7 +33,16 @@
     return { tested, absent, injured, none: Math.max(0, H.roster.length - tested - absent - injured) };
   };
 
+  // Chart code, shared with the players' My tests; fetched the first time the tab opens.
+  let ftLoading = null;
+  function loadCharts() {
+    if (window.FTCharts || ftLoading) return;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../charts/ft.css?v=20261215a'; document.head.appendChild(css);
+    ftLoading = document.createElement('script'); ftLoading.src = '../charts/ft.js?v=20261215a'; ftLoading.onload = () => draw(); document.head.appendChild(ftLoading);
+  }
+
   function mount(el, data, o) {
+    loadCharts();
     root = el; H = data; opts = o || {};
     const d = done();
     if (!dayId || !H.days.some(x => x.id === dayId && x.done)) dayId = d.length ? d[d.length - 1].id : null;
@@ -39,15 +51,16 @@
 
   function draw() {
     if (!root) return;
-    const parts = [['squad', 'Squad'], ['trends', 'Trends'], ['players', 'Players']];
+    const parts = [['charts', 'Squad'], ['one', 'One player'], ['squad', 'Results'], ['trends', 'Trends'], ['players', 'Players']];
     root.innerHTML = `
       <section class="card ts-head">
-        <div class="ts-title"><h2>Testing</h2>${H.demo ? '<span class="ts-demo" title="Made-up players. Remove on Set up, Demo data.">Demo data</span>' : ''}</div>
+        <div class="ts-title"><h2>Testing</h2>${H.demo ? '<span class="ts-demo" title="Made-up players. Remove them on the admin page, Testing.">Demo data</span>' : ''}</div>
         <p class="muted">${H.roster.length} players · ${done().length} test day(s) done · ${H.days.length - done().length} planned. T-scores compare each player with the squad on the day: 50 is the squad average, every 10 is one standard deviation. Average T ranks players fairly when someone missed a test.</p>
         <div class="ts-days">${H.days.map(dayChip).join('')}</div>
         <div class="wz-tabs ts-parts">${parts.map(([k, l]) => `<button type="button" class="tab-mini${part === k ? ' on' : ''}" data-tspart="${k}">${l}</button>`).join('')}</div>
       </section>
-      ${!done().length ? '<section class="card"><p class="muted">No test days done yet.</p></section>' : part === 'squad' ? squad() : part === 'trends' ? trends() : member ? playerCard() : players()}`;
+      ${!done().length ? '<section class="card"><p class="muted">No test days done yet.</p></section>' : part === 'charts' || part === 'one' ? oneOrSquad() : part === 'squad' ? squad() : part === 'trends' ? trends() : member ? playerCard() : players()}`;
+    drawCharts();
   }
 
   function dayChip(d) {
@@ -58,6 +71,25 @@
   }
 
   // ---- Squad: one test day ----
+  // The new charts (charts/ft.js) draw into #ts-ft after the tab's own HTML is in place.
+  function oneOrSquad() {
+    if (!window.FTCharts) return '<section class="card"><p class="muted">Loading charts…</p></section>';
+    if (part === 'one') {
+      const d = H.days.find(x => x.id === dayId) || {};
+      const tested = H.roster.filter(r => d.players && d.players[r.member_id]);
+      if (!onePlayer || !H.roster.some(r => String(r.member_id) === String(onePlayer))) onePlayer = (tested[0] || H.roster[0] || {}).member_id;
+      return `<section class="card ts-pick"><label>Player <select id="ts-one">${H.roster.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => `<option value="${r.member_id}" ${String(r.member_id) === String(onePlayer) ? 'selected' : ''}>${esc(r.name)}${d.players && d.players[r.member_id] ? '' : ' (not tested)'}</option>`).join('')}</select></label></section><div id="ts-ft" class="ft"></div>`;
+    }
+    return '<div id="ts-ft" class="ft"></div>';
+  }
+  function drawCharts() {
+    const box = document.getElementById('ts-ft');
+    if (!box || !window.FTCharts) return;
+    const pick = m => { onePlayer = m; part = 'one'; draw(); window.scrollTo(0, 0); };
+    if (part === 'one') window.FTCharts.player(box, window.FTCharts.fromHistory(H, dayId, onePlayer), { pick });
+    else window.FTCharts.squad(box, H, dayId, { pick });
+  }
+
   function prevOf(d) {
     const ds = done(), i = ds.findIndex(x => x.id === d.id);
     return i > 0 ? ds[i - 1] : null;
@@ -183,11 +215,11 @@
     if (!root || !root.isConnected) return;
     const t = e.target;
     const p = t.closest('[data-tspart]'); if (p) { part = p.dataset.tspart; member = null; draw(); return; }
-    const d = t.closest('[data-tsday]'); if (d) { dayId = +d.dataset.tsday; if (part !== 'squad') part = 'squad'; draw(); return; }
+    const d = t.closest('[data-tsday]'); if (d) { dayId = +d.dataset.tsday; if (part === 'trends' || part === 'players') part = 'charts'; draw(); return; }
     if (t.closest('[data-tsback]')) { member = null; draw(); return; }
     const r = t.closest('[data-tsplayer]'); if (r && root.contains(r)) { member = r.dataset.tsplayer; part = 'players'; draw(); window.scrollTo(0, 0); }
   });
-  document.addEventListener('change', e => { if (e.target.id === 'ts-sort') { sortBy = e.target.value; draw(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'ts-sort') { sortBy = e.target.value; draw(); } if (e.target.id === 'ts-one') { onePlayer = e.target.value; draw(); } });
 
   window.DashTesting = { mount };
 })();
