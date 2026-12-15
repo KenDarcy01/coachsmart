@@ -133,7 +133,7 @@ details .a p{margin:0 0 10px}
 footer{padding:30px 0 50px;color:var(--muted);font-size:12.5px}
 footer .in{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 footer img{width:30px;height:30px}
-footer nav{display:flex;gap:14px;flex-wrap:wrap}
+footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin:8px 0 0}footer nav.fnav a{font-family:Oswald,var(--head,sans-serif);font-size:13px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#1B3A6B;border:1px solid #E3E7F0;background:#fff;border-radius:999px;padding:6px 14px;line-height:1.3}footer nav.fnav a:hover{border-color:#ED1B2E;color:#C6101F}footer nav.fnav a.home{background:#ED1B2E;border-color:#ED1B2E;color:#fff}
 
 /* Girls' page: bigger, simpler */
 .kids .lede{font-size:19px}
