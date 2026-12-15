@@ -56,3 +56,58 @@ export function scoreDay(tests: ScoreTest[], values: Values, away: Set<string>) 
   order.forEach((m, i) => { rank[m] = i > 0 && players[order[i - 1]].avg === players[m].avg ? rank[order[i - 1]] : i + 1; });
   return { squad, players, rank, ranked: order.length };
 }
+
+// ---------------------------------------------------------------- shape of the squad
+// Spread of each test (quartiles) and "strength for size": each lift tested in kg,
+// higher is better, set against bodyweight (the team's kg test that isn't scored).
+//   ratio = lift ÷ bodyweight, with the squad's spread
+//   fit   = straight line lift = m × bodyweight + c across the squad, so a player can
+//           be compared with what the squad trend predicts for their weight
+// "tot" does the same for all those lifts added together.
+// Only from 5 players up, so a small group can't be worked back to one person.
+export type ShapeTest = { id: number; unit: string; better: string; scored: boolean };
+export type Spread = { n: number; lo: number; q1: number; q3: number; hi: number };
+export type Fit = { m: number; c: number; r: number };
+export type Size = { ratio: Stat & Spread; fit: Fit | null };
+
+const MIN_SQUAD = 5;
+const quant = (xs: number[], f: number) => { const i = (xs.length - 1) * f, a = Math.floor(i); return xs[a] + (xs[Math.min(a + 1, xs.length - 1)] - xs[a]) * (i - a); };
+export function spread(values: number[]): Spread | null {
+  if (values.length < MIN_SQUAD) return null;
+  const xs = [...values].sort((a, b) => a - b);
+  return { n: xs.length, lo: xs[0], q1: quant(xs, 0.25), q3: quant(xs, 0.75), hi: xs[xs.length - 1] };
+}
+export function fit(pts: [number, number][]): Fit | null {
+  if (pts.length < MIN_SQUAD) return null;
+  const mx = pts.reduce((a, p) => a + p[0], 0) / pts.length, my = pts.reduce((a, p) => a + p[1], 0) / pts.length;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (const [x, y] of pts) { sxy += (x - mx) * (y - my); sxx += (x - mx) ** 2; syy += (y - my) ** 2; }
+  if (!(sxx > 0)) return null;
+  const m = sxy / sxx;
+  return { m, c: my - m * mx, r: syy > 0 ? sxy / Math.sqrt(sxx * syy) : 0 };
+}
+export const bodyweightTest = (tests: ShapeTest[]) => tests.find((t) => t.unit === "kg" && t.better === "none") || null;
+export const sizeTests = (tests: ShapeTest[]) => tests.filter((t) => t.unit === "kg" && t.better === "higher" && t.scored);
+
+export function shape(tests: ShapeTest[], values: Values, away: Set<string>) {
+  const members = Object.keys(values).filter((m) => !away.has(m));
+  const col = (id: number) => members.map((m) => values[m][id]).filter((v) => typeof v === "number");
+  const out: { spread: Record<string, Spread>; size: Record<string, Size>; bw: number | null; tot: (Size & { ids: number[] }) | null } = { spread: {}, size: {}, bw: null, tot: null };
+  for (const t of tests) { const s = spread(col(t.id)); if (s) out.spread[t.id] = s; }
+  const bw = bodyweightTest(tests), lifts = sizeTests(tests);
+  if (!bw || !lifts.length) return out;
+  out.bw = bw.id;
+  const one = (get: (m: string) => number | null): Size | null => {
+    const pts: [number, number][] = [];
+    for (const m of members) { const w = values[m][bw.id], y = get(m); if (typeof w === "number" && w > 0 && typeof y === "number") pts.push([w, y]); }
+    const r = pts.map(([w, y]) => y / w), st = stats(r), sp = spread(r);
+    return st && sp ? { ratio: { ...st, ...sp }, fit: fit(pts) } : null;
+  };
+  for (const t of lifts) { const s = one((m) => values[m][t.id] ?? null); if (s) out.size[t.id] = s; }
+  if (lifts.length > 1) {
+    const ids = lifts.map((t) => t.id);
+    const s = one((m) => ids.every((id) => typeof values[m][id] === "number") ? ids.reduce((a, id) => a + values[m][id], 0) : null);
+    if (s) out.tot = { ...s, ids };
+  }
+  return out;
+}

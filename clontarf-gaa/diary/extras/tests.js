@@ -2,7 +2,9 @@
 // is Live on the club testing sheet. account.js loads this file only when the
 // server says the team has testing; other teams never see any of it.
 //   * a Test day card on each test day (coaches also get a link to enter results)
-//   * a "My tests" tab: approved results, T-scores v the squad, TSA, trend, ranks
+//   * a "My tests" tab: an Overview (charts/ft.js: card, SWOT, profile, where you sit,
+//     strength for size) and By test day (approved results, T-scores, TSA, trend, ranks).
+//     Players only ever get their own results plus squad averages and spreads.
 // Scores come from the diary-tests edge function (see supabase/functions/diary-tests).
 (function () {
   const FN = 'https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/diary-tests';
@@ -14,7 +16,7 @@
   const today = () => { const n = new Date(); return new Date(Date.UTC(n.getFullYear(), n.getMonth(), n.getDate())).toISOString().slice(0, 10); };
 
   const ord = n => { const s = ['th', 'st', 'nd', 'rd'], v = n % 100; return n + (s[(v - 20) % 10] || s[v] || s[0]); };
-  let T = null, tab = 'diary', dayId = null, memberId = null;
+  let T = null, tab = 'diary', dayId = null, memberId = null, xview = 'overview', ftLoading = null;
 
   // A result as it was typed: 3:12 for timed runs, else the test's decimals.
   function fmt(v, t) {
@@ -45,9 +47,18 @@
     return out;
   }
 
+  // The overview charts are shared with the coach dashboard; fetched when first needed.
+  function loadCharts() {
+    if (ftLoading) return;
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'charts/ft.css?v=20261215a'; document.head.appendChild(css);
+    ftLoading = document.createElement('script'); ftLoading.src = 'charts/ft.js?v=20261215a';
+    ftLoading.onload = () => { if (tab === 'tests') drawTests(); };
+    document.head.appendChild(ftLoading);
+  }
+
   function addStyles() {
     const l = document.createElement('link');
-    l.rel = 'stylesheet'; l.href = 'extras/tests.css?v=20261214a';
+    l.rel = 'stylesheet'; l.href = 'extras/tests.css?v=20261215a';
     document.head.appendChild(l);
   }
 
@@ -106,6 +117,13 @@
         <p class="pm">${next ? `Next test day: ${esc(next.name)}, ${esc(short(next.day))}. Results show here once a coach approves them.` : 'Results show here once a coach approves them.'}</p></div>${coachLink}`;
       return;
     }
+    const views = `<div class="xt-views" role="tablist">${[['overview', 'Overview'], ['days', 'By test day']].map(([k, l]) => `<button type="button" role="tab" aria-selected="${xview === k}" data-xview="${k}">${l}</button>`).join('')}</div>`;
+    if (xview === 'overview') {
+      el.innerHTML = `${pickMember}${views}<div id="xt-ft" class="ft"></div>${coachLink}`;
+      if (window.FTCharts) window.FTCharts.player(document.getElementById('xt-ft'), window.FTCharts.fromMe(T, memberId), {});
+      else loadCharts();
+      return;
+    }
     if (!mine.some(r => r.day_id === dayId)) dayId = mine[mine.length - 1].day_id;
     const i = mine.findIndex(r => r.day_id === dayId), r = mine[i], me = resultFor(r, memberId), prev = mine[i - 1] ? resultFor(mine[i - 1], memberId) : null;
     const tsaChange = prev && me.tsa !== null && prev.tsa !== null && prev.count === me.count ? me.tsa - prev.tsa : null;
@@ -143,7 +161,7 @@
     const board = r.board ? `<section class="card"><h2>Leaderboard · ${esc(r.name)}</h2><ol class="xt-board">${r.board.map(b =>
       `<li class="${b.me ? 'me' : ''}"><span>${b.rank}</span><b>${esc(b.name)}</b><i>avg T ${b.avg}</i><i>TSA ${b.tsa}</i></li>`).join('')}</ol></section>` : '';
 
-    el.innerHTML = `${pickMember}
+    el.innerHTML = `${pickMember}${views}
       <label class="xt-pick">Test day<select data-xday>${mine.slice().reverse().map(x => `<option value="${x.day_id}" ${x.day_id === dayId ? 'selected' : ''}>${esc(short(x.day))} · ${esc(x.name)}</option>`).join('')}</select></label>
       <section class="xt-hero">
         <div class="xt-hl"><small>Total athletic score</small><b>${me.tsa ?? '–'}</b><span>${me.count} of ${scored.length} tests · squad average ${50 * me.count}</span></div>
@@ -162,6 +180,8 @@
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-xtab]');
     if (b) show(b.dataset.xtab);
+    const v = e.target.closest('[data-xview]');
+    if (v) { xview = v.dataset.xview; drawTests(); }
   });
   document.addEventListener('change', e => {
     if (e.target.matches('[data-xday]')) { dayId = +e.target.value; drawTests(); }

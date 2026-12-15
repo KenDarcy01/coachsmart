@@ -49,3 +49,6 @@
 .ts-now span { margin-left: 6px; font-weight: 600; }
 .ts-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 18px; }
 .spark { width: 90px; height: 26px; } .spark polyline { fill: none; stroke: var(--navy); stroke-width: 2; } .spark circle { fill: var(--red); }
+.ts-pick label { display: flex; align-items: center; gap: 10px; font-weight: 600; color: var(--navy); }
+.ts-pick select { min-height: 44px; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--rule); background: #fff; font-size: 16px; max-width: 100%; }
+#ts-ft { --ft-top: 0px; margin-top: 6px; }

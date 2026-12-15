@@ -16,7 +16,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
 import { readValue, tidy } from "./parse.ts";
-import { scoreDay, type ScoreTest, type Values } from "./score.ts";
+import { scoreDay, shape, type ScoreTest, type Values } from "./score.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -149,7 +149,15 @@ async function me(sb: any, ctx: Ctx) {
     const board = ctx.setup.players_see === "leaderboard"
       ? Object.entries(s.rank).sort((a, b) => a[1] - b[1]).map(([m, r]) => ({ rank: r, name: names[m] || "Player", avg: s.players[m].avg, tsa: s.players[m].tsa, me: players.includes(Number(m)) }))
       : null;
-    return { day_id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), squad, ranked: ctx.setup.players_see !== "own" ? s.ranked : null, mine, board };
+    // The squad's shape without its ends (lo/hi would be one team-mate's own result).
+    const sh = shape(testsOn(ctx, d), v, aw);
+    const mid = (x: any) => { const { lo: _l, hi: _h, ...rest } = x; return rest; };
+    const spread: Record<string, any> = {}, size: Record<string, any> = {};
+    for (const [k, x] of Object.entries(sh.spread)) spread[k] = mid(x);
+    for (const [k, x] of Object.entries(sh.size)) size[k] = { ratio: mid(x.ratio), fit: x.fit };
+    const tot = sh.tot ? { ids: sh.tot.ids, ratio: mid(sh.tot.ratio), fit: sh.tot.fit } : null;
+    return { day_id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), squad, ranked: ctx.setup.players_see !== "own" ? s.ranked : null, mine, board,
+      shape: { spread, size, bw: sh.bw, tot } };
   });
 
   return {
@@ -217,7 +225,7 @@ async function history(sb: any, ctx: Ctx) {
     for (const [k, st] of Object.entries(s.squad)) if (st) squad[k] = { n: st.n, mean: st.mean, sd: st.sd };
     const players: Record<string, any> = {};
     for (const m of Object.keys(v)) if (!aw[m]) players[m] = { values: v[m], ...s.players[m], rank: s.rank[m] ?? null };
-    return { ...base, squad, players, away: aw, ranked: s.ranked };
+    return { ...base, squad, players, away: aw, ranked: s.ranked, shape: shape(testsOn(ctx, d), v, new Set(Object.keys(aw))) };
   });
   return {
     team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name, female: !!ctx.team.team_female },
