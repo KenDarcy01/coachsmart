@@ -288,18 +288,108 @@
       <section class="card" id="blockform">${b ? blockForm() : `<div class="empty"><h2>${esc(teamShort(team().name))}</h2><p>No blocks yet. Start with <b>+ New block</b>, or import the Google Sheet.</p></div>`}</section>
     </div>`);
   }
+  // Weekly pattern board: the block's sessions on the left, a column per day on the right.
+  // Drag a session onto a day (or tap it, then tap a day), drag a card to another day to move it,
+  // hold Alt (Option) while dropping to copy it. Cards keep pattern items {day, time, session_id, note}.
+  let picked = null, dragFrom = null, lastNew = null;
+  const KINDS = { gym: 'Gym', run: 'Run', speed: 'Speed', test: 'Testing' };
+  const byTime = (a, b) => (a.p.time || '99').localeCompare(b.p.time || '99') || a.i - b.i;
+  function patternBoard(ss) {
+    const S = id => ss.find(s => String(s.id) === String(id));
+    const uses = id => F.pattern.filter(p => String(p.session_id) === String(id)).length;
+    const pk = picked && S(picked);
+    if (picked && !pk) picked = null;
+    const lib = `<aside class="plib"><h3>Sessions <small class="muted">in this block</small></h3>
+      <p class="help hide-s">Drag one onto a day, or tap it and then tap a day.</p>
+      <div class="plist">${ss.map(s => `<div class="lchip kind-${esc(s.kind)}${String(picked) === String(s.id) ? ' picked' : ''}" draggable="true" data-lib="${s.id}" role="button" tabindex="0" aria-pressed="${String(picked) === String(s.id)}">
+        <span class="grip" aria-hidden="true">⋮⋮</span><span class="nm"><b>${esc(s.name)}${s.ready ? '' : '<span class="tag nr">not ready</span>'}</b>
+        <small>${esc(KINDS[s.kind] || cap(s.kind || 'gym'))}${+s.minutes ? ` · ${+s.minutes} min` : ''}</small></span>
+        <span class="n">${uses(s.id) ? `${uses(s.id)}× a week` : 'not used'}</span></div>`).join('') || '<p class="muted small">No sessions yet.</p>'}</div>
+      <button type="button" class="newbtn" data-libnew>+ New session</button></aside>`;
+    let total = 0; const kinds = {};
+    const days = [1, 2, 3, 4, 5, 6, 7].map(d => {
+      const rows = F.pattern.map((p, i) => ({ p, i })).filter(x => +x.p.day === d).sort(byTime);
+      const mins = rows.reduce((a, { p }) => a + (+((S(p.session_id) || {}).minutes) || 0), 0);
+      rows.forEach(({ p }) => { const s = S(p.session_id); if (s) { total++; kinds[s.kind] = (kinds[s.kind] || 0) + 1; } });
+      const cards = rows.map(({ p, i }) => {
+        const s = S(p.session_id), note = (p.note || '').trim();
+        if (!s && p.session_id) return `<div class="sc gone" data-pi="${i}"><button type="button" class="x" data-delslot="${i}" title="Remove" aria-label="Remove">×</button><b>Session no longer in this block</b></div>`;
+        const nm = s ? s.name : 'Note';
+        return `<div class="sc ${s ? 'kind-' + esc(s.kind) : 'noteonly'}${i === lastNew ? ' new' : ''}" draggable="true" data-pi="${i}">
+          <button type="button" class="x" data-delslot="${i}" title="Remove" aria-label="Remove ${esc(nm)}">×</button>
+          <b>${s ? esc(s.name) : esc(note || 'Note')}</b>
+          <div class="meta"><button type="button" class="${p.time ? 'set' : ''}" data-pedit="${i}">${p.time ? '⏱ ' + esc(p.time) : '+ time'}</button>
+          ${s ? `<button type="button" class="${note ? 'set' : ''}" data-pedit="${i}" title="${esc(note)}">${note ? '✎ ' + esc(note.length > 16 ? note.slice(0, 15) + '…' : note) : '+ note'}</button>` : '<button type="button" data-pedit="' + i + '">Edit</button>'}</div></div>`;
+      }).join('');
+      return `<section class="dz${pk ? ' target' : ''}" data-day="${d}" aria-label="${DOWL[d - 1]}">
+        <h4>${DOWL[d - 1].slice(0, 3)}<em>${mins ? mins + ' min' : ''}</em></h4><div class="load"><b style="width:${Math.min(100, mins / 120 * 100)}%"></b></div>
+        ${cards || '<div class="off">Rest day</div>'}
+        <div class="drop">${pk ? 'Tap to add ' + esc(pk.name) : 'Drop here'}</div>
+        <button type="button" class="link small addnote" data-addpnote="${d}">+ note</button></section>`;
+    }).join('');
+    lastNew = null;
+    const rest = [1, 2, 3, 4, 5, 6, 7].filter(d => !F.pattern.some(p => +p.day === d && S(p.session_id))).length;
+    const sum = `<div class="psum"><span><b>${total}</b> session${total === 1 ? '' : 's'} a week</span>${Object.entries(kinds).map(([k, n]) => `<span><i class="kind-${esc(k)}"></i>${n} ${esc((KINDS[k] || k).toLowerCase())}</span>`).join('')}<span>${rest} rest day${rest === 1 ? '' : 's'}</span></div>`;
+    return `<div class="pboard">${lib}<div class="pmain">${sum}<div class="pdays">${days}</div></div></div>`;
+  }
+  function placeSession(day, sid) {
+    F.pattern.push({ day, time: '', session_id: sid, note: '' });
+    lastNew = F.pattern.length - 1;
+    setDirty(true); redrawBlockForm();
+    const s = D.sessions.find(x => String(x.id) === String(sid));
+    toast(`${s ? s.name : 'Session'} added to ${DOWL[day - 1]}`, 1800);
+  }
+  function slotPop(i, day) {
+    const isNew = i == null, p = isNew ? { day, time: '', session_id: '', note: '' } : F.pattern[i];
+    const s = p.session_id && D.sessions.find(x => String(x.id) === String(p.session_id));
+    pop({
+      title: s ? `${s.name} · ${DOWL[p.day - 1]}` : `Note · ${DOWL[p.day - 1]}`,
+      steps: [{ title: 'Time and note', html: `<label class="f">Time <small>(blank = any time)</small><input type="time" name="time" value="${esc(p.time || '')}"></label>
+        <label class="f">Note <small>${s ? '(optional, players see it on the day)' : '(players see it on the day)'}</small><input type="text" name="note" maxlength="300" value="${esc(p.note || '')}" ${s ? '' : 'required'} placeholder="${s ? 'e.g. Before pitch session' : 'e.g. Rest, or a walk'}"></label>` }],
+      saveLabel: isNew ? 'Add' : 'Done',
+      onSave: async f => {
+        const note = fv(f, 'note');
+        if (!s && !note) throw new Error('Write the note, or Cancel.');
+        const x = { ...p, time: fv(f, 'time'), note };
+        if (isNew) { F.pattern.push(x); lastNew = F.pattern.length - 1; } else F.pattern[i] = x;
+        setDirty(true); redrawBlockForm();
+      }
+    });
+  }
+  // Drag and drop (mouse and trackpad). Touch screens use tap to place.
+  document.addEventListener('dragstart', e => {
+    const ch = e.target.closest && e.target.closest('#blockform [data-lib]'), sc = e.target.closest && e.target.closest('#blockform .sc[draggable]');
+    if (!ch && !sc) return;
+    dragFrom = ch ? { sid: ch.dataset.lib } : { i: +sc.dataset.pi };
+    if (sc) sc.classList.add('dragging');
+    e.dataTransfer.effectAllowed = ch ? 'copy' : 'copyMove';
+    e.dataTransfer.setData('text/plain', ch ? ch.textContent.trim() : 'move');
+  });
+  document.addEventListener('dragend', () => { dragFrom = null; $$('#blockform .over, #blockform .dragging').forEach(x => x.classList.remove('over', 'dragging')); });
+  document.addEventListener('dragover', e => {
+    const d = dragFrom && e.target.closest && e.target.closest('#blockform .dz');
+    if (!d) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = dragFrom.sid || e.altKey ? 'copy' : 'move';
+    $$('#blockform .dz.over').forEach(x => x !== d && x.classList.remove('over'));
+    d.classList.add('over');
+  });
+  document.addEventListener('drop', e => {
+    const d = dragFrom && e.target.closest && e.target.closest('#blockform .dz');
+    if (!d) return;
+    e.preventDefault();
+    const day = +d.dataset.day, from = dragFrom; dragFrom = null;
+    if (from.sid) { picked = null; placeSession(day, from.sid); return; }
+    const p = F.pattern[from.i]; if (!p) return;
+    const s = D.sessions.find(x => String(x.id) === String(p.session_id)), nm = s ? s.name : 'Note';
+    if (e.altKey) { F.pattern.push({ ...p, day }); lastNew = F.pattern.length - 1; toast(`${nm} copied to ${DOWL[day - 1]}`, 1800); }
+    else if (+p.day !== day) { p.day = day; lastNew = from.i; toast(`${nm} moved to ${DOWL[day - 1]}`, 1800); }
+    else { redrawBlockForm(); return; }
+    setDirty(true); redrawBlockForm();
+  });
+
   function blockForm() {
     const ss = sessionsOf(F.id);
-    const opts = sel => `<option value="">Pick a session…</option>${ss.map(s => `<option value="${s.id}"${String(s.id) === String(sel) ? ' selected' : ''}>${esc(s.name)}${s.ready ? '' : ' (not ready)'}</option>`).join('')}`;
-    const days = [1, 2, 3, 4, 5, 6, 7].map(d => {
-      const rows = F.pattern.map((p, i) => ({ p, i })).filter(x => +x.p.day === d);
-      return `<div class="dayc"><h4>${DOWL[d - 1]}</h4>
-        ${rows.map(({ p, i }) => `<div class="slot"><button type="button" class="link danger x" data-delslot="${i}" title="Remove">✕</button>
-          <select data-bind="pattern.${i}.session_id">${opts(p.session_id)}</select>
-          <input type="text" data-bind="pattern.${i}.time" value="${esc(p.time || '')}" placeholder="Time (any)" inputmode="numeric" maxlength="5">
-          <input type="text" data-bind="pattern.${i}.note" value="${esc(p.note || '')}" placeholder="Note (optional)"></div>`).join('') || '<p class="off">Off</p>'}
-        <button type="button" class="link" data-addslot="${d}">+ Add${rows.length ? ' another' : ' a session'}</button></div>`;
-    }).join('');
     return `<div class="ch"><h2>${esc(F.name || 'Block')}</h2><span class="muted small">${short(F.start_on)} to ${shortY(endOf({ start_on: F.start_on, weeks: +F.weeks || 1 }))}</span></div>
       <div class="grid3">
         <label class="f">Block name<input type="text" data-bind="name" value="${esc(F.name)}" maxlength="80"></label>
@@ -312,7 +402,7 @@
       </div>
       <h3>Weekly pattern</h3>
       <p class="help">The same every week of the block. For one-off swaps (a match, a holiday) use Changes and notes. ${ss.length ? '' : '<b>This block has no sessions yet: add them on the Sessions page first.</b>'}</p>
-      <div class="week">${days}</div>
+      ${patternBoard(ss)}
       <label class="check"><input type="checkbox" data-bind="ready" ${F.ready ? 'checked' : ''}><span>Ready to publish<small>Players get this block the next time you publish ${esc(teamShort(team().name))}. Leave it unticked while you are still building it.</small></span></label>
       ${savebar('Save block', `<button class="link" data-gosessions>Edit this block's sessions</button><button class="link danger" data-delblock>Delete block</button>`)}`;
   }
@@ -474,7 +564,7 @@
       toast('Session saved. Players see it once you publish.');
     } catch (e) { saveError(e); }
   }
-  function newSessionPop() {
+  function newSessionPop(stay) {
     const b = block();
     pop({
       title: 'New session', steps: [{ title: 'Session', html: `<p class="help">For ${esc(b.name)}. You add its exercises next.</p>
@@ -484,6 +574,7 @@
       saveLabel: 'Create',
       onSave: async f => {
         const j = await call({ action: 'session_save', session: { block_id: b.id, name: fv(f, 'name'), kind: fv(f, 'kind'), minutes: fv(f, 'minutes'), ready: false, items: [] } });
+        if (stay) { await load(true); toast(`${j.session.name || 'Session'} created. Drag it onto a day, and add its exercises on the Sessions page.`, 6000); return; }
         sessionId = j.session.id; F = null; dirty = false;
         await load(true); toast('Session created. Add its exercises, then Save.');
       }
@@ -772,10 +863,17 @@
     if (bl) { if (+bl.dataset.block === blockId || !leave()) return; blockId = +bl.dataset.block; F = null; draw(); return; }
     if (q('[data-newblock]')) { if (leave()) newBlock(); return; }
     if (q('[data-copyblock]')) { if (leave()) newBlock(block()); return; }
-    const as = q('[data-addslot]');
-    if (as) { F.pattern.push({ day: +as.dataset.addslot, time: '', session_id: '', note: '' }); setDirty(true); redrawBlockForm(); return; }
+    const lb = q('#blockform [data-lib]');
+    if (lb) { picked = String(picked) === lb.dataset.lib ? null : lb.dataset.lib; redrawBlockForm(); return; }
+    if (q('[data-libnew]')) { newSessionPop(true); return; }
+    const pe = q('[data-pedit]'); if (pe) { slotPop(+pe.dataset.pedit); return; }
+    const apn = q('[data-addpnote]'); if (apn) { picked = null; slotPop(null, +apn.dataset.addpnote); return; }
     const ds = q('[data-delslot]');
     if (ds) { F.pattern.splice(+ds.dataset.delslot, 1); setDirty(true); redrawBlockForm(); return; }
+    const dz = picked && q('#blockform .dz');
+    if (dz) { const sid = picked; picked = null; placeSession(+dz.dataset.day, sid); return; }
+    const as = q('[data-addslot]');
+    if (as) { F.pattern.push({ day: +as.dataset.addslot, time: '', session_id: '', note: '' }); setDirty(true); redrawBlockForm(); return; }
     if (q('[data-delblock]')) {
       const b = block();
       if (!confirm(`Delete ${b.name} and its ${sessionsOf(b.id).length} session(s)? This can't be undone.`)) return;
@@ -886,6 +984,11 @@
   });
   document.addEventListener('input', e => {
     if (e.target.id === 'exsearch') { exSearch = e.target.value; const pos = e.target.selectionStart; exercises(); const s = $('#exsearch'); s.focus(); s.setSelectionRange(pos, pos); }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && picked != null && !$('.pop')) { picked = null; redrawBlockForm(); }
+    const ch = e.target.closest && e.target.closest('#blockform [data-lib]');
+    if (ch && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); ch.click(); }
   });
   // Ctrl/Cmd+S saves the form in front of you.
   document.addEventListener('keydown', e => {
