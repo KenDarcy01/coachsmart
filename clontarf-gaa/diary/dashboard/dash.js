@@ -3,11 +3,12 @@
 // player's planned sessions the same way the diary does (the team's published plan),
 // then shows what they ticked and the numbers they logged. One team at a time.
 (function () {
+  // The old Set up tab is the diary admin webpage now.
+  if (location.hash === '#setup') { location.replace('../admin/'); return; }
   const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.min.js';
   const FN = SUPABASE_URL + '/functions/v1/diary-dashboard';
-  const SETUP_FN = SUPABASE_URL + '/functions/v1/diary-sheet-publish';   // the Set up tab's wizard
   const TESTS_FN = SUPABASE_URL + '/functions/v1/diary-tests';            // the Testing tab, for testing teams only
 
   const $ = s => document.querySelector(s);
@@ -173,9 +174,9 @@
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
         <div class="me"><span>${esc(D.me)}</span><a class="link" href="../">← Diary</a> <button class="link" id="out">Sign out</button></div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}${tab('setup', 'Set up')}<button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a><button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
-      <p class="foot">${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
+      <p class="foot">${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
   }
 
@@ -287,71 +288,14 @@
     <section class="card"><h2>Admins for every team</h2><ul class="admins">${D.admins.filter(a => a.all).map(row).join('')}</ul></section>`);
   }
 
-  // ---- Set up: the team setup wizard (../wizard/), saved straight to the diary ----
-  let wizardLoaded = null;
-  function wizardFiles() {
-    if (wizardLoaded) return wizardLoaded;
-    const v = '20261214e';
-    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = '../wizard/wizard.css?v=' + v; document.head.appendChild(css);
-    return (wizardLoaded = script('../wizard/steps.js?v=' + v).then(() => Promise.all([script('../wizard/wizard.js?v=' + v), script('../wizard/library.js?v=' + v)])));
-  }
-  async function setupCall(body) {
-    const { data: { session } } = await sb.auth.getSession();
-    if (!session) throw new Error('Please sign in');
-    const r = await fetch(SETUP_FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: SUPABASE_ANON_KEY, Authorization: 'Bearer ' + session.access_token }, body: JSON.stringify(body) });
-    const j = await r.json().catch(() => ({}));
-    if (r.status === 422 || (r.ok && j)) return j;
-    throw new Error(j.error || 'Something went wrong');
-  }
-  let setupPart = 'teams', demoOK = null;
-  function setupView() {
-    const parts = [['teams', 'Teams'], ['library', 'Library: exercises, tests, sessions']].concat(demoOK ? [['demo', 'Demo data']] : []);
-    shell(`<section class="card wizard-card"><div class="wz-tabs">${parts.map(([k, l]) => `<button type="button" class="tab-mini${setupPart === k ? ' on' : ''}" data-setup="${k}">${l}</button>`).join('')}</div><div id="wzroot"><p class="muted">Loading…</p></div></section>`);
-    // Demo data is for admins of every team; the tab appears only once the server says so.
-    if (demoOK === null) setupCall({ action: 'demo_load' }).then(j => { demoOK = j; if (view === 'setup') setupView(); }).catch(() => { demoOK = false; });
-    if (setupPart === 'demo' && demoOK) return demoView();
-    wizardFiles().then(() => {
-      const el = document.getElementById('wzroot');
-      if (!el || !window.DiaryWizard || !window.DiaryLibrary) return;
-      if (setupPart === 'library') window.DiaryLibrary.mount(el, {
-        load: () => setupCall({ action: 'library_load' }),
-        save: lib => setupCall({ action: 'library_save', lib }),
-        handBack: () => setupCall({ action: 'library_hand_back' }),
-      });
-      else window.DiaryWizard.mount(el, {
-        load: () => setupCall({ action: 'wizard_load' }),
-        loadTeam: t => setupCall({ action: 'wizard_team', team: t.team_id }),
-        save: (setup, publish) => setupCall({ action: 'wizard_save', team: setup.team_id, setup }),
-        handBack: t => setupCall({ action: 'wizard_hand_back', team: t.team_id }),
-      });
-    }).catch(() => { const el = document.getElementById('wzroot'); if (el) el.innerHTML = '<p class="err">Could not load the wizard. Check your signal and try again.</p>'; });
-  }
-
-  // Demo testing data: made-up players for a team, removable in one go.
-  function demoView() {
-    const el = document.getElementById('wzroot');
-    const ts = demoOK.teams || [], any = ts.some(t => t.demo);
-    el.innerHTML = `<h2>Demo testing data</h2>
-      <p class="muted">Made-up players with three months of finished test days and three months planned, so you can see testing working. The made-up players are never added to any CoachSmart team, so no team list, attendance or count shows them. Only coaches and diary admins see a demo team's testing, and the sheet's Publish leaves it alone until you remove the demo data.</p>
-      <table class="demo-t"><thead><tr><th>Team</th><th>Demo data</th><th></th></tr></thead><tbody>${ts.map(t => `<tr><td>${esc(t.team_name)}</td><td>${t.demo ? `${t.demo.players} made-up players (${esc(t.demo.level)})` : t.juvenile ? '<span class="muted">Juvenile: not allowed</span>' : t.testing ? '<span class="muted">Has real testing</span>' : '<span class="muted">None</span>'}</td><td>${!t.demo && !t.juvenile && !t.testing ? `<select data-demolevel="${t.team_id}"><option value="senior">Senior numbers</option><option value="junior">Junior numbers</option></select> <button type="button" class="small" data-demoadd="${t.team_id}">Add demo data</button>` : ''}</td></tr>`).join('')}</tbody></table>
-      ${any ? '<p><button type="button" class="btn danger" data-democlear="1">Remove all demo data</button></p><p class="muted">Removes every made-up player, their results and the demo test days and tests, for every team. Real data is not touched.</p>' : ''}`;
-  }
-  async function demoAction(body, busyEl) {
-    if (busyEl) { busyEl.disabled = true; busyEl.textContent = 'Working…'; }
-    try {
-      const j = await setupCall(body);
-      if (j && j.ok === false) msg = j.error || 'That did not work';
-      else msg = body.action === 'demo_clear' ? `Demo data removed: ${j.players} made-up players from ${j.teams} team(s).` : `Demo data added: ${j.players} made-up players, ${j.results} results.`;
-      demoOK = await setupCall({ action: 'demo_load' });
-    } catch (e) { msg = e.message; }
-    setupView();
-  }
+  // ---- Set up: moved to the diary admin webpage (../admin/) ----
+  function setupView() { location.replace('../admin/'); }
 
   function render() {
     if (view === 'setup') return setupView();
     if (view === 'testing' && TH) return testingView();
-    if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published from the club sheet ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
-    if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} from the club sheet yet. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
+    if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
+    if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} yet: build and publish it on the <a href="../admin/">diary admin page</a>. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();
     else if (view === 'admins') adminsView();
     else { view = 'squad'; squad(); }
@@ -562,10 +506,6 @@
       pb.disabled = false; pb.textContent = '⤓ PDF';
       return;
     }
-    const sp = t.closest('[data-setup]'); if (sp) { setupPart = sp.dataset.setup; render(); return; }
-    const da = t.closest('[data-demoadd]');
-    if (da) { const lv = document.querySelector(`[data-demolevel="${da.dataset.demoadd}"]`); demoAction({ action: 'demo_seed', team: +da.dataset.demoadd, level: lv ? lv.value : 'senior' }, da); return; }
-    if (t.closest('[data-democlear]')) { if (confirm('Remove all demo testing data? Real data is not touched.')) demoAction({ action: 'demo_clear' }, t.closest('[data-democlear]')); return; }
     const v = t.closest('[data-view]'); if (v) { view = v.dataset.view; render(); return; }
     const w = t.closest('[data-week]'); if (w && w.dataset.week) { week = w.dataset.week; render(); return; }
     const pr = t.closest('[data-player]');

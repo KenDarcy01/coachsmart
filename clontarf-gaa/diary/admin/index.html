@@ -1,12 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Diary admin · Clontarf GAA</title>
+<meta charset="UTF-8">
+<!-- Club diary admin webpage: the one place to build and publish each team's plan
+     (blocks, sessions, exercises, testing, changes and notes), with a preview of the
+     player's diary before Publish. Diary admins only (diary-admin edge function). See admin.js. -->
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diary admin</title>
 <meta name="robots" content="noindex">
-<script>location.replace('../dashboard/#setup');</script>
-<meta http-equiv="refresh" content="0; url=../dashboard/#setup">
+<meta name="theme-color" content="#1B3A6B">
+<link rel="icon" href="../../images/clontarf-crest.png">
+<link rel="apple-touch-icon" href="../icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="admin.css?v=20261215a">
 </head>
-<body><p><a href="../dashboard/#setup">Open the diary admin</a></p></body>
+<body>
+<div id="app"><div class="centre"><div class="box"><p class="muted">Loading…</p></div></div></div>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<script src="admin.js?v=20261215a"></script>
+</body>
 </html>

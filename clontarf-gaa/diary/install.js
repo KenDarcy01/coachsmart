@@ -5,6 +5,8 @@
 // browser offers its own install prompt (Android Chrome, Edge, Samsung,
 // desktop Chrome) the bar's button uses that instead.
 (function () {
+  // The admin page's preview shows the diary in a frame: no install bar there.
+  if (new URLSearchParams(location.search).has('preview') && window.parent !== window) return;
   if ('serviceWorker' in navigator) {
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }

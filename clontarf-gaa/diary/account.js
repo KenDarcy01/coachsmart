@@ -29,6 +29,10 @@ window.ACCOUNT = (function () {
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const cacheKey = () => `diary:${user.id}:${team.team_id}`;
+  // Preview: the admin page (admin/) shows this page in a frame and sends it the plan
+  // to draw. Nothing is loaded from or saved to anyone's account.
+  const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
+  let previewDay = null;
   const pickKey = () => 'diary-team:' + user.id;
   const CREST = '../images/clontarf-crest.png';
 
@@ -203,18 +207,18 @@ window.ACCOUNT = (function () {
     try { const { data } = await sb.rpc('diary_extras', { p_team: team.team_id }); list = data || []; } catch (e) {}
     list.filter(x => /^[a-z]+$/.test(x)).forEach(x => {
       const s = document.createElement('script');
-      s.src = `extras/${x}.js?v=20261214a`;
+      s.src = `extras/${x}.js?v=20261215a`;
       document.head.appendChild(s);
     });
   }
-  ready.then(() => { if (team) extras(); });
+  ready.then(() => { if (team && !PREVIEW) extras(); });
   function setFoot() {
     const f = $('#saved-where');
     if (f && local()) f.textContent = 'Ticks and numbers stay on this phone only. Nothing is sent to the club.';
   }
 
   // ---- ticks: kept on the phone for speed, saved to the account a moment later ----
-  const keep = () => { try { localStorage.setItem(cacheKey(), JSON.stringify(store)); } catch (e) {} };
+  const keep = () => { if (PREVIEW) return; try { localStorage.setItem(cacheKey(), JSON.stringify(store)); } catch (e) {} };
   // A day is "unsaved" from the moment it changes until the account confirms it;
   // days loaded from the account start out saved. Waiters hear how each save went.
   const pending = new Map(), unsaved = new Set(), waiters = new Map();
@@ -285,16 +289,38 @@ window.ACCOUNT = (function () {
   }
 
   document.addEventListener('click', async e => {
+    if (PREVIEW) return;
     if (e.target.closest('#who')) showProfile(false);
     if (e.target.closest('#switch')) showPicker(false);
     const pick = e.target.closest('[data-team]');
     if (pick) choose(pick.dataset.team);
     if (e.target.closest('[data-signout]')) { await sb.auth.signOut(); location.reload(); }
   });
-  boot();
+  function bootPreview() {
+    gate('<p class="gm">Loading the preview…</p>');
+    let started = false;
+    window.addEventListener('message', e => {
+      if (e.origin !== location.origin || e.source !== window.parent || !e.data || e.data.type !== 'diary-preview') return;
+      if (started) { location.reload(); return; }   // a new preview: start again
+      started = true;
+      const x = e.data;
+      user = { id: 'preview' };
+      team = { team_id: x.team.team_id, team_name: x.team.team_name, juvenile: true };
+      teams = [team];
+      profile = { first_name: 'Preview' };
+      published = { ...x.plan, own: {} };
+      events = x.events || [];
+      previewDay = x.day || null;
+      synced = true;
+      const f = $('#saved-where'); if (f) f.textContent = 'Preview: ticks and numbers here are not saved.';
+      who(); ungate(); done();
+    });
+    window.parent.postMessage({ type: 'diary-preview-ready' }, location.origin);
+  }
+  if (PREVIEW) bootPreview(); else boot();
   return {
     ready, ticked, toggle, setTicks, value, setValue, saved,
     published: () => published, team: () => team, events: () => events, local,
-    client: () => sb, user: () => user
+    client: () => sb, user: () => user, preview: () => PREVIEW, previewDay: () => previewDay
   };
 })();
