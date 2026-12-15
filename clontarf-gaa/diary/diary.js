@@ -38,6 +38,7 @@
     const cs = {};
     (events || []).filter(e => e.day >= first && e.day <= last).forEach(e => (cs[e.day] = cs[e.day] || []).push(csEvent(e)));
     return {
+      BY_BLOCK: !!pub.by_block,
       PROGRAMME: pub.programme || 'Training Diary',
       PLAN_BY: pub.plan_by || '',
       BODYWEIGHT: !!pub.bodyweight,
@@ -106,15 +107,19 @@
 
   function hero() {
     const team = window.ACCOUNT.team();
-    $('#club').textContent = 'Clontarf GAA · ' + teamName(team);
-    $('#prog').textContent = P.PROGRAMME;
-    document.title = `${P.PROGRAMME} · ${teamName(team)}`;
-    $('#by').textContent = P.PLAN_BY ? `Plan by ${P.PLAN_BY}. ` : '';
     const today = todayIso(), b = blockOf(today);
+    // Plans from the admin webpage: the heading is the block running now (or the next one).
+    const head = P.BY_BLOCK ? (b || P.BLOCKS.find(x => x.from > today) || P.BLOCKS[P.BLOCKS.length - 1]) : null;
+    const title = head ? head.name : P.PROGRAMME;
+    const by = (head && head.plan_by) || P.PLAN_BY;
+    $('#club').textContent = 'Clontarf GAA · ' + teamName(team);
+    $('#prog').textContent = title;
+    document.title = `${title} · ${teamName(team)}`;
+    $('#by').textContent = by ? `Plan by ${by}. ` : '';
     if (b) {
       $('#count').textContent = weekOf(today, b);
       $('#count-label').textContent = `week of ${weeksIn(b)}`;
-      $('#phase').textContent = b.name;
+      $('#phase').textContent = P.BY_BLOCK ? `${short(b.from)} to ${short(b.to)}` : b.name;
     } else {
       $('#count').textContent = '–';
       const firstBlock = P.BLOCKS[0].from, ahead = P.BLOCKS.find(x => x.from > today);
@@ -329,7 +334,7 @@
     const pub = window.ACCOUNT.published();
     if (pub) { try { P = fromSheet(pub, window.ACCOUNT.events()); } catch (e) { console.warn('Published plan unreadable', e); } }
     if (!P) { noPlan(); return; }
-    current = clamp(todayIso());
+    current = clamp(window.ACCOUNT.previewDay && window.ACCOUNT.previewDay() || todayIso());
     render();
   });
 })();

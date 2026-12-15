@@ -1,14 +1,18 @@
 /**
- * Club training diary: publish this sheet to coachsmart.app/clontarf-gaa/diary/
+ * Club training diary: import this sheet into the diary admin webpage
+ * (coachsmart.app/clontarf-gaa/diary/admin/).
+ *
+ * Since 15 Dec 2026 the admin webpage is the one place to edit and publish the plan.
+ * This sheet is import only: Import puts each Live team's block on the webpage as a
+ * draft. Players see nothing new until it is previewed and published there.
  *
  * Paste into the club sheet: Extensions > Apps Script, replace Code.gs with this
  * file, save. Then Project Settings (cog) > Script properties > add DIARY_SECRET
  * (the same value as the DIARY_SHEET_SECRET secret in Supabase). Reload the sheet:
  * a "Diary" menu appears.
  *
- * Who edits: the Director of Sport and the S&C director. Anyone who can edit the
- * sheet can publish. Nothing changes for players until someone publishes, and
- * nothing is saved if the sheet has a mistake: problems are listed by tab and row.
+ * Anyone who can edit the sheet can import. Nothing is imported if the sheet has a
+ * mistake: problems are listed by tab and row.
  *
  * Tabs: Read me, Teams, Exercises, Sessions, then one tab per team named as in the
  * Teams tab's Team column. Only teams with Status Live on the Teams tab publish,
@@ -32,9 +36,9 @@ function onOpen() {
     .addItem('Team setup wizard', 'openWizard')
     .addItem('Library wizard (exercises, tests, sessions)', 'openLibrary')
     .addSeparator()
-    .addItem('Publish this team', 'publishThisTeam')
-    .addItem('Publish all Live teams', 'publishAll')
-    .addItem('Check for problems (publishes nothing)', 'checkAll')
+    .addItem('Import this team into the admin webpage', 'publishThisTeam')
+    .addItem('Import all Live teams into the admin webpage', 'publishAll')
+    .addItem('Check for problems (imports nothing)', 'checkAll')
     .addSeparator()
     .addItem('Add a team', 'addTeam')
     .addItem('Repair dropdowns', 'repairDropdowns')
@@ -45,12 +49,12 @@ function onOpen() {
 function publishThisTeam() {
   var name = SpreadsheetApp.getActiveSheet().getName();
   if (SHARED_.indexOf(name) >= 0 || name === 'Read me') {
-    SpreadsheetApp.getUi().alert('Open a team tab first', 'Go to the team’s own tab (e.g. Senior Football), then choose Diary > Publish this team.', SpreadsheetApp.getUi().ButtonSet.OK);
+    SpreadsheetApp.getUi().alert('Open a team tab first', 'Go to the team’s own tab (e.g. Senior Football), then choose Diary > Import this team.', SpreadsheetApp.getUi().ButtonSet.OK);
     return;
   }
-  send_({ team: name }, 'Published ' + name);
+  send_({ team: name }, 'Imported ' + name);
 }
-function publishAll() { send_({}, 'Published'); }
+function publishAll() { send_({}, 'Imported'); }
 function checkAll() { send_({ dryRun: true }, 'No problems found'); }
 
 // Every tab's cells, dates as yyyy-mm-dd and times as shown (19:30).
@@ -91,10 +95,10 @@ function send_(extra, okTitle) {
   var out = post_(extra);
   var warn = (out.warnings || []).length ? '\n\nWorth a look:\n• ' + out.warnings.join('\n• ') : '';
   if (out.ok) {
-    ui.alert(okTitle, (out.dryRun ? 'Nothing was published. ' : 'Players see this the next time they open the diary.\n\n') + out.summary + warn, ui.ButtonSet.OK);
+    ui.alert(okTitle, (out.imported ? '' : 'Nothing was imported. ') + out.summary + warn, ui.ButtonSet.OK);
   } else {
     var why = '• ' + out.errors.join('\n• ');
-    ui.alert(extra.dryRun ? 'Problems found' : 'Not published', (extra.dryRun ? '' : 'Nothing has changed for players. ') + 'Fix these and try again:\n\n' + why + warn, ui.ButtonSet.OK);
+    ui.alert(extra.dryRun ? 'Problems found' : 'Not imported', 'Nothing was imported. Fix these and try again:\n\n' + why + warn, ui.ButtonSet.OK);
   }
 }
 

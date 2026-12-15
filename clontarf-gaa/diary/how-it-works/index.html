@@ -324,46 +324,29 @@ footer .in{display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-betwe
 <section id="sheet">
   <div class="in">
     <div class="kick">FOR THE PLAN WRITERS</div>
-    <h2>Where the plan comes from: one club Google Sheet</h2>
-    <p class="intro">The Director of Sport and the S&amp;C director write every team's plan in one shared Google Sheet, "Clontarf training diary plan". Team coaches don't edit it. Nothing reaches players until someone presses Publish.</p>
+    <h2>Where the plan comes from: the diary admin page</h2>
+    <p class="intro">Diary admins build each team's plan on one webpage, <b>coachsmart.app/clontarf-gaa/diary/admin/</b> (or the <b>Admin</b> button in the diary app). Everything saves as you go, and nothing reaches players until you preview the team and press Publish.</p>
 
     <div class="flow">
-      <div><b>Exercises</b>One library of exercises, with coaching cues and video links.</div>
-      <div><b>Sessions</b>Gym 1, Easy run, Intervals… built from the library, with a dose for each week (Wk 1 to Wk 8; blank means same as last week).</div>
-      <div><b>Team tab</b>One tab per team: the weekly pattern, one-off changes, and notes or events for players.</div>
-      <div><b>Teams</b>Each team's CoachSmart team code, programme, start Monday, number of weeks, and Draft or Live.</div>
+      <div><b>Programmes</b>Each team's blocks: name, start Monday, weeks, and the weekly pattern. “Copy to next block” starts the next one.</div>
+      <div><b>Sessions</b>Each block's own sessions, as a grid: exercises down the side, weeks across (blank means same as last week).</div>
+      <div><b>Exercises</b>One club list, with coaching cues and video links. Renaming one renames it everywhere.</div>
+      <div><b>Changes and notes</b>A calendar of the block for one-off swaps (match days, holidays), plus notes and events for players.</div>
     </div>
 
     <div class="step" style="padding-top:28px">
       <div class="txt">
         <h3>Publishing</h3>
         <ol>
-          <li>Make your changes on the sheet.</li>
-          <li>Open the <b>Diary</b> menu and choose <b>Check for problems</b>. It lists anything wrong, by tab and row, and publishes nothing.</li>
-          <li>On the team's tab, choose <b>Diary › Publish this team</b> (or <b>Publish all Live teams</b>).</li>
-          <li>Players see the new plan the next time they open the diary. Earlier blocks stay, so players can scroll back.</li>
+          <li>Make your changes. Each block, session, exercise or note saves on its own.</li>
+          <li>Tick <b>Ready to publish</b> on the blocks players should get.</li>
+          <li>Open <b>Preview</b>: it is the player's diary exactly as it will look, with anything worth fixing listed beside it.</li>
+          <li>Press <b>Publish to players</b>. They see it the next time they open the diary.</li>
         </ol>
-        <p>Only teams marked <span class="live">Live</span> on the Teams tab publish. <b>Add a team</b> sets up a new tab, but players only see it once the club has switched the diary on for that CoachSmart team.</p>
-        <div class="tip">On match days the gym session still shows. If it shouldn't, add a change for that date on the team's tab.</div>
+        <p>Each team publishes on its own, so finishing one team's plan never changes another's. The old Google Sheet can still be imported, but it only fills in drafts on the admin page.</p>
+        <div class="tip">On match days the gym session still shows. If it shouldn't, click that day on Changes and notes and set it to Off.</div>
       </div>
-      <div class="sheet" role="img" aria-label="Illustration of the club Google Sheet with the Diary menu open on Publish this team">
-        <div class="bar"><b>Clontarf training diary plan</b>
-          <span class="menu">File&nbsp;&nbsp;Edit&nbsp;&nbsp;View&nbsp;&nbsp;<i>Diary</i>
-            <span class="drop"><div class="hl">Publish this team</div><div>Publish all Live teams</div><div>Check for problems (publishes nothing)</div><hr><div>Add a team</div><div>Repair dropdowns</div></span>
-          </span>
-        </div>
-        <div style="overflow-x:auto;padding-top:150px">
-        <table>
-          <tr><th></th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr>
-          <tr><td>1</td><td>Day</td><td>Time</td><td>Session</td><td>Note</td><td></td></tr>
-          <tr><td>2</td><td>Monday</td><td>Any time</td><td>Gym 1</td><td></td><td></td></tr>
-          <tr><td>3</td><td>Tuesday</td><td>Morning</td><td>Speed</td><td></td><td></td></tr>
-          <tr><td>4</td><td>Tuesday</td><td>Any time</td><td>Easy run</td><td>Conversational pace</td><td></td></tr>
-          <tr><td>5</td><td>Wednesday</td><td>Any time</td><td>Gym 2</td><td></td><td></td></tr>
-          <tr><td>6</td><td>Friday</td><td>Any time</td><td>Intervals</td><td></td><td></td></tr>
-        </table></div>
-        <div class="tabs"><span>Read me</span><span>Teams</span><span>Exercises</span><span>Sessions</span><span class="on">Junior Football</span></div>
-      </div>
+      <div class="shots"><figure class="wide"><img src="img/admin-sessions.jpg" alt="The diary admin page: a gym session as a grid of exercises and weekly doses" loading="lazy"><figcaption>Sessions page: one row per exercise, a dose for each week</figcaption></figure></div>
     </div>
   </div>
 </section>
