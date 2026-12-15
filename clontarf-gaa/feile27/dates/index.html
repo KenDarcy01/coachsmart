@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Key Dates · Road to Féile 2027 · Clontarf Girls 2012</title>
-<meta name="description" content="Every key date on the road to Féile 2027 for the Clontarf 2012 girls: fundraising, training, gear and both Féile weekends: football and camogie.">
+<meta name="description" content="Every key date on the road to Féile 2027 for the Clontarf 2012 girls: training, gear and both Féile weekends: football and camogie.">
 <meta property="og:title" content="Road to Féile 2027 · Key Dates">
 <meta property="og:description" content="Countdowns and the season timeline for the Clontarf Girls 2012.">
 <meta property="og:image" content="https://coachsmart.app/clontarf-gaa/images/girls2012-football-huddle.jpg">
@@ -192,7 +192,7 @@ footer img{width:30px;height:30px}
     <img src="../../images/clontarf-crest.png" alt="Clontarf GAA crest">
     <div class="club">Clontarf GAA<small>Girls 2012 · Football &amp; Camogie</small></div>
     <nav aria-label="Sections">
-      <a href="#coming">Coming up</a><a href="#season">Season</a><a href="../fundraising/">Fundraising</a><a href="#dates">All dates</a>
+      <a href="#coming">Coming up</a><a href="#season">Season</a><a href="#dates">All dates</a>
     </nav>
   </div>
 </header>
@@ -202,7 +202,7 @@ footer img{width:30px;height:30px}
     <div>
       <div class="kicker">Road to Féile 2027</div>
       <h1>Key <em>dates</em></h1>
-      <p class="lede">Every date that matters between now and our two Féile weekends: fundraising, training blocks, the winter break, gear, and Féile football and Féile camogie themselves.</p>
+      <p class="lede">Every date that matters between now and our two Féile weekends: training blocks, the winter break, gear, and Féile football and Féile camogie themselves.</p>
       <div class="cds" id="cds" aria-live="polite"></div>
     </div>
     <div class="photo">
@@ -221,7 +221,7 @@ footer img{width:30px;height:30px}
 
 <section class="band" id="season">
   <div class="in">
-    <div class="sh"><div class="ic"><svg class="i" viewBox="0 0 640 512" aria-hidden="true"><path d="M128 72a24 24 0 1 1 0 48 24 24 0 1 1 0-48zm32 97.3c28.3-12.3 48-40.5 48-73.3c0-44.2-35.8-80-80-80S48 51.8 48 96c0 32.8 19.7 61 48 73.3V224H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H288v54.7c-28.3 12.3-48 40.5-48 73.3c0 44.2 35.8 80 80 80s80-35.8 80-80c0-32.8-19.7-61-48-73.3V288H608c17.7 0 32-14.3 32-32s-14.3-32-32-32H544V169.3c28.3-12.3 48-40.5 48-73.3c0-44.2-35.8-80-80-80s-80 35.8-80 80c0 32.8 19.7 61 48 73.3V224H160V169.3zM488 96a24 24 0 1 1 48 0 24 24 0 1 1 -48 0zM320 392a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg></div><div class="grow"><h2>The season at a glance</h2><p>Training and fundraising phases, with every key date. The red line is today.</p></div></div>
+    <div class="sh"><div class="ic"><svg class="i" viewBox="0 0 640 512" aria-hidden="true"><path d="M128 72a24 24 0 1 1 0 48 24 24 0 1 1 0-48zm32 97.3c28.3-12.3 48-40.5 48-73.3c0-44.2-35.8-80-80-80S48 51.8 48 96c0 32.8 19.7 61 48 73.3V224H32c-17.7 0-32 14.3-32 32s14.3 32 32 32H288v54.7c-28.3 12.3-48 40.5-48 73.3c0 44.2 35.8 80 80 80s80-35.8 80-80c0-32.8-19.7-61-48-73.3V288H608c17.7 0 32-14.3 32-32s-14.3-32-32-32H544V169.3c28.3-12.3 48-40.5 48-73.3c0-44.2-35.8-80-80-80s-80 35.8-80 80c0 32.8 19.7 61 48 73.3V224H160V169.3zM488 96a24 24 0 1 1 48 0 24 24 0 1 1 -48 0zM320 392a24 24 0 1 1 0 48 24 24 0 1 1 0-48z"/></svg></div><div class="grow"><h2>The season at a glance</h2><p>Training phases, with every key date. The red line is today.</p></div></div>
     <div class="tlwrap"><svg id="tl" role="img" aria-label="Season timeline"></svg></div>
     <div class="legend" id="tl-legend"></div>
   </div>
@@ -342,9 +342,9 @@ function model(data) {
     const status = (r['Status'] || 'Planned').trim();
     return { id: i, d, e, cat: (r['Category'] || '').trim(), title: r['Title'] || '(untitled)', details: r['Details'] || '',
       status, tbc: /tbc/i.test(status), done: /done/i.test(status), cancel: /cancel/i.test(status), countdown: yes(r['Countdown']) };
-  }).filter(Boolean).filter((e) => !e.cancel).sort((a, b) => a.d - b.d || a.title.localeCompare(b.title));
+  }).filter(Boolean).filter((e) => !e.cancel && !/fundrais/i.test(e.cat + " " + e.title)).sort((a, b) => a.d - b.d || a.title.localeCompare(b.title));
   const phases = (data['Phases'] || []).map((r) => ({ lane: r['Lane'] || 'Training', name: r['Phase'] || '', s: parseDate(r['Start']), e: parseDate(r['End']), focus: r['Focus'] || '' }))
-    .filter((p) => p.s && p.e && p.e >= p.s);
+    .filter((p) => p.s && p.e && p.e >= p.s && !/fundrais/i.test(p.lane));
   const streams = (data['Fundraising'] || []).map((r) => ({ name: r['Stream'], when: r['When'] || '', target: num(r['Target €']) || 0, raised: num(r['Raised €']) || 0 })).filter((s) => s.name);
   const checks = (data['Checkpoints'] || []).map((r) => ({ d: parseDate(r['Date']), target: num(r['Target €']), raised: num(r['Raised €']) })).filter((c) => c.d && c.target != null).sort((a, b) => a.d - b.d);
   const costs = (data['Costs'] || []).map((r) => ({ name: r['Item'], detail: r['Detail'] || '', v: num(r['€']) || 0 })).filter((c) => c.name && c.v > 0);
