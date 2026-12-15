@@ -12,6 +12,7 @@ const PRICES: Record<string, { in: number; out: number; audioIn?: number }> = {
   "gemini-2.5-flash": { in: 0.30, out: 2.50, audioIn: 1.00 },
   "gemini-2.5-flash-lite": { in: 0.10, out: 0.40, audioIn: 0.30 },
   "gemini-2.5-pro": { in: 1.25, out: 10.0 },
+  "gemini-3.6-flash": { in: 0.75, out: 3.75 },
   "claude-fable-5-1": { in: 10, out: 50 },
   "claude-fable-5-2": { in: 8, out: 40 },
 };
