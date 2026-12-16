@@ -163,6 +163,8 @@ async function me(sb: any, ctx: Ctx) {
   return {
     team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name },
     coach: ctx.isCoach, players_see: ctx.setup.players_see,
+    // Demo data hides the team's real players (only made-up ones are on the roster), so say so.
+    demo: ctx.demo,
     tests: ctx.tests,
     days: all.map((d: any) => ({ id: d.id, day: d.day, name: d.name, tests: idsOn(ctx, d), approved: !!d.approved_at })),
     members: myMembers,
