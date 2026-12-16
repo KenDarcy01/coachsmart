@@ -108,6 +108,10 @@
     const next = T.days.find(x => x.day >= today() && !x.approved);
     const pickMember = members.length > 1 ? `<label class="xt-pick">Player<select data-xmember>${members.map(m => `<option value="${m.member_id}" ${m.member_id === memberId ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : '';
     const coachLink = T.coach ? `<p class="xt-note"><a href="tests/?team=${A.team().team_id}">Coaches: enter and approve results</a></p>` : '';
+    if (!memberId && T.demo) {
+      el.innerHTML = `<div class="page empty"><div class="pd">Demo data</div><p class="pm">${esc(A.team().team_name || 'This team')} is holding made-up demo test results so coaches can try testing out, so real players' results are hidden for now. Your own results show here once the demo data is removed (admin page, Testing) and real test days are entered.</p></div>${coachLink}`;
+      return;
+    }
     if (!memberId && T.coach) {
       el.innerHTML = `<div class="page empty"><div class="pd">Testing</div><p class="pm">You're a coach on this team, not a player, so there are no results of your own.</p></div>${coachLink}`;
       return;
