@@ -1072,14 +1072,14 @@ class _V3MatchLivePageState extends State<V3MatchLivePage> {
   Widget? _sponsorCard(LiveMatchData d) {
     if (!_sponsorReady) return null;
     final team = d.event.teamId ?? _teamId;
-    final s = V3Sponsors.forTeam(team, V3SponsorPlace.live) ??
-        V3Sponsors.onlyOne(V3SponsorPlace.live);
-    if (s == null) return null;
+    var xs = V3Sponsors.forTeamAll(team, V3SponsorPlace.live);
+    if (xs.isEmpty) xs = V3Sponsors.onlyOneAll(V3SponsorPlace.live);
+    if (xs.isEmpty) return null;
     return Padding(
       padding: const EdgeInsets.only(top: 10, bottom: 2),
-      child: V3SponsorCard(
-          key: ValueKey('sponsor-${s.id}-${d.event.eventId}'),
-          sponsor: s,
+      child: V3SponsorCarousel(
+          key: ValueKey('sponsor-${d.event.eventId}'),
+          sponsors: xs,
           place: V3SponsorPlace.live,
           eventId: d.event.eventId,
           teamId: team),

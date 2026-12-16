@@ -64,4 +64,56 @@ void main() {
     expect(V3Sponsors.forHome(null)!.id, 1);
     expect(V3Sponsors.onlyOne(V3SponsorPlace.live)!.id, 1);
   });
+
+  test('several live sponsors in one slot take turns', () {
+    V3Sponsors.apply({
+      'teams': [
+        {'team_id': 10, 'club_id': 1},
+      ],
+      'sponsors': [
+        {
+          'sponsor_id': 1,
+          'club_id': 1,
+          'name': 'A',
+          'status': 'live',
+          'slide_secs': 8
+        },
+        {
+          'sponsor_id': 4,
+          'club_id': 1,
+          'name': 'B',
+          'status': 'live',
+          'slide_secs': 8
+        },
+        {
+          'sponsor_id': 2,
+          'club_id': 1,
+          'team_id': 10,
+          'name': 'T1',
+          'status': 'live'
+        },
+        {
+          'sponsor_id': 5,
+          'club_id': 1,
+          'team_id': 10,
+          'name': 'T2',
+          'status': 'live'
+        },
+      ],
+    });
+    expect([for (final s in V3Sponsors.forHomeAll(10)) s.id], [1, 4]);
+    expect([
+      for (final s in V3Sponsors.teamOnlyAll(10, V3SponsorPlace.event)) s.id
+    ], [
+      2,
+      5
+    ]);
+    expect(
+        [for (final s in V3Sponsors.forTeamAll(11, V3SponsorPlace.live)) s.id],
+        isEmpty);
+    expect([for (final s in V3Sponsors.onlyOneAll(V3SponsorPlace.live)) s.id],
+        [1, 4]);
+    expect(V3Sponsors.forHomeAll(10).first.slideSecs, 8);
+    expect(V3Sponsors.teamOnlyAll(10, V3SponsorPlace.event).first.slideSecs, 5);
+  });
 }

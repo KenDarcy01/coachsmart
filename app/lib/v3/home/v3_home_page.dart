@@ -923,11 +923,12 @@ class _V3HomePageState extends State<V3HomePage>
             textAlign: TextAlign.center,
           ),
           // The club partner replaces the date and counts (Ken 2026-11-28).
-          if (V3Sponsors.forHome(team) case final sp?) ...[
+          if (V3Sponsors.forHomeAll(team) case final sps
+              when sps.isNotEmpty) ...[
             const SizedBox(height: 12),
-            V3SponsorCard(
-                key: ValueKey('events-sponsor-${sp.id}-${team ?? 0}'),
-                sponsor: sp,
+            V3SponsorCarousel(
+                key: ValueKey('events-sponsor-${team ?? 0}'),
+                sponsors: sps,
                 place: V3SponsorPlace.home,
                 teamId: team),
           ],

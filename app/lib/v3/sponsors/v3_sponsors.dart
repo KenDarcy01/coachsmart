@@ -7,9 +7,18 @@
 // club's officers and super users and never counted; a child's own login gets
 // no sponsors. Counts are totals per day, team and screen; nobody's activity
 // is kept. Google Analytics gets sponsor_seen / sponsor_tap with ids only.
+//
+// Carousel (Ken 2026-12-16): a slot (whole club, or one team) can have
+// several live sponsors. V3SponsorCarousel shows them in turn on one card of
+// fixed height (the tallest of them), slides on its own every slide_secs
+// (set per club on the ClubSmart Partners page) and can be swiped. A sponsor
+// is counted only once its own card has been on screen for a second, once
+// per appearance of the carousel, however often it comes round again.
 
 import 'dart:async';
+import 'dart:math';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/supabase.dart';
@@ -30,6 +39,8 @@ class V3Sponsor {
         cardColour = _colour('${j['card_colour'] ?? ''}'),
         live = j['status'] == 'live',
         homeSize = '${j['home_size'] ?? ''}',
+        slideSecs =
+            j['slide_secs'] == null ? 5 : _i(j['slide_secs']).clamp(2, 60),
         onHome = j['on_home'] != false,
         onEvents = j['on_events'] != false,
         onLive = j['on_live'] != false;
@@ -45,6 +56,9 @@ class V3Sponsor {
   /// Size on club Home picked on the ClubSmart Partners page (Ken
   /// 2026-11-29); '' = large.
   final String homeSize;
+
+  /// Seconds on the card before the next sponsor of the slot slides in.
+  final int slideSecs;
 
   bool showsOn(V3SponsorPlace p) => switch (p) {
         V3SponsorPlace.home => onHome && teamId == null,
@@ -110,32 +124,28 @@ class V3Sponsors {
   static int? clubOfTeam(int? teamId) =>
       teamId == null ? null : _clubOfTeam[teamId];
 
-  /// The club-wide sponsor of a club.
-  static V3Sponsor? forClub(int? clubId, V3SponsorPlace place) {
-    if (clubId == null) return null;
-    for (final s in _sponsors) {
-      if (s.clubId == clubId && s.teamId == null && s.showsOn(place)) return s;
-    }
-    return null;
-  }
+  /// The club-wide sponsors of a club (several take turns).
+  static List<V3Sponsor> clubAll(int? clubId, V3SponsorPlace place) => [
+        if (clubId != null)
+          for (final s in _sponsors)
+            if (s.clubId == clubId && s.teamId == null && s.showsOn(place)) s
+      ];
 
-  /// Only the team's own sponsor, never the club's (event details, Ken
+  /// Only the team's own sponsors, never the club's (event details, Ken
   /// 2026-11-28).
-  static V3Sponsor? teamOnly(int? teamId, V3SponsorPlace place) {
-    if (teamId == null) return null;
-    for (final s in _sponsors) {
-      if (s.teamId == teamId && s.showsOn(place)) return s;
-    }
-    return null;
-  }
+  static List<V3Sponsor> teamOnlyAll(int? teamId, V3SponsorPlace place) => [
+        if (teamId != null)
+          for (final s in _sponsors)
+            if (s.teamId == teamId && s.showsOn(place)) s
+      ];
 
-  /// A team's own sponsor when it has one (Ken, 2026-11-25), else its club's.
-  static V3Sponsor? forTeam(int? teamId, V3SponsorPlace place) {
-    if (teamId == null) return null;
-    for (final s in _sponsors) {
-      if (s.teamId == teamId && s.showsOn(place)) return s;
-    }
-    return forClub(clubOfTeam(teamId) ?? _clubOfSponsoredTeam(teamId), place);
+  /// A team's own sponsors when it has any (Ken, 2026-11-25), else its
+  /// club's.
+  static List<V3Sponsor> forTeamAll(int? teamId, V3SponsorPlace place) {
+    if (teamId == null) return const [];
+    final own = teamOnlyAll(teamId, place);
+    if (own.isNotEmpty) return own;
+    return clubAll(clubOfTeam(teamId) ?? _clubOfSponsoredTeam(teamId), place);
   }
 
   // Team sponsors come for every team of the user's clubs (club-wide live
@@ -148,25 +158,41 @@ class V3Sponsors {
   }
 
   /// When the team isn't one of the user's (a club-wide live match) and the
-  /// user sees just one sponsor, that one.
-  static V3Sponsor? onlyOne(V3SponsorPlace place) {
+  /// user sees club-wide sponsors of just one club, those.
+  static List<V3Sponsor> onlyOneAll(V3SponsorPlace place) {
     final xs = [
       for (final s in _sponsors)
         if (s.teamId == null && s.showsOn(place)) s
     ];
+    return xs.map((s) => s.clubId).toSet().length == 1 ? xs : const [];
+  }
+
+  /// Home: the club-wide sponsors of the picked team's club, else of the
+  /// first club that has any. Team sponsors never show on Home.
+  static List<V3Sponsor> forHomeAll(int? teamId) {
+    final picked = clubAll(clubOfTeam(teamId), V3SponsorPlace.home);
+    if (picked.isNotEmpty || (teamId != null && teamId > 0)) return picked;
+    for (final s in _sponsors) {
+      if (s.showsOn(V3SponsorPlace.home)) {
+        return clubAll(s.clubId, V3SponsorPlace.home);
+      }
+    }
+    return const [];
+  }
+
+  // Single-sponsor forms (first of the slot), kept for callers and tests.
+  static V3Sponsor? forClub(int? clubId, V3SponsorPlace place) =>
+      clubAll(clubId, place).firstOrNull;
+  static V3Sponsor? teamOnly(int? teamId, V3SponsorPlace place) =>
+      teamOnlyAll(teamId, place).firstOrNull;
+  static V3Sponsor? forTeam(int? teamId, V3SponsorPlace place) =>
+      forTeamAll(teamId, place).firstOrNull;
+  static V3Sponsor? onlyOne(V3SponsorPlace place) {
+    final xs = onlyOneAll(place);
     return xs.length == 1 ? xs.first : null;
   }
 
-  /// Home: the club-wide sponsor of the picked team's club, else of the
-  /// first club that has one. Team sponsors never show on Home.
-  static V3Sponsor? forHome(int? teamId) {
-    final picked = forClub(clubOfTeam(teamId), V3SponsorPlace.home);
-    if (picked != null || (teamId != null && teamId > 0)) return picked;
-    for (final s in _sponsors) {
-      if (s.showsOn(V3SponsorPlace.home)) return s;
-    }
-    return null;
-  }
+  static V3Sponsor? forHome(int? teamId) => forHomeAll(teamId).firstOrNull;
 
   static void count(V3Sponsor s, V3SponsorPlace place, String kind,
       {int? eventId, int? teamId}) {
@@ -200,7 +226,16 @@ class V3SponsorCard extends StatefulWidget {
     this.eventId,
     this.teamId,
     this.size = V3CardSize.slim,
+    this.canCount = true,
+    this.onCounted,
   });
+
+  /// False while the card is not the one showing in a carousel (or is the
+  /// invisible copy that sizes it): it is then never counted.
+  final bool canCount;
+
+  /// Called once the card's view has been counted.
+  final VoidCallback? onCounted;
 
   /// Club Home shows it bigger (Ken 2026-11-29); elsewhere the slim row.
   final V3CardSize size;
@@ -238,6 +273,10 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
 
   void _check() {
     if (!mounted || _counted) return;
+    if (!widget.canCount) {
+      _visibleMs = 0;
+      return;
+    }
     final box = context.findRenderObject();
     final route = ModalRoute.of(context);
     if (box is! RenderBox || !box.hasSize || !box.attached) return;
@@ -258,6 +297,7 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
         _tick = null;
         V3Sponsors.count(widget.sponsor, widget.place, 'view',
             eventId: widget.eventId, teamId: widget.teamId);
+        widget.onCounted?.call();
       }
     } else {
       _visibleMs = 0;
@@ -370,6 +410,169 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Several sponsors of one slot taking turns on one card (Ken 2026-12-16).
+/// One sponsor is just the card. The height is fixed at the tallest card, the
+/// card slides on its own every [V3Sponsor.slideSecs] and can be swiped; a
+/// touch holds it for one more interval. Starts on a random sponsor so each
+/// gets its share of first looks.
+class V3SponsorCarousel extends StatefulWidget {
+  const V3SponsorCarousel({
+    super.key,
+    required this.sponsors,
+    required this.place,
+    this.eventId,
+    this.teamId,
+    this.size = V3CardSize.slim,
+  });
+
+  final List<V3Sponsor> sponsors;
+  final V3SponsorPlace place;
+  final int? eventId, teamId;
+  final V3CardSize size;
+
+  @override
+  State<V3SponsorCarousel> createState() => _V3SponsorCarouselState();
+}
+
+class _V3SponsorCarouselState extends State<V3SponsorCarousel> {
+  static const _loopBase = 10000;
+  static final _rand = Random();
+  late PageController _pages;
+  late int _page;
+  Timer? _timer;
+  final Set<int> _counted = {};
+
+  List<V3Sponsor> get _xs => widget.sponsors;
+
+  @override
+  void initState() {
+    super.initState();
+    _start();
+  }
+
+  void _start() {
+    final n = _xs.length;
+    _page = n > 1 ? _loopBase * n + _rand.nextInt(n) : 0;
+    _pages = PageController(initialPage: _page);
+    _restart();
+  }
+
+  @override
+  void didUpdateWidget(V3SponsorCarousel old) {
+    super.didUpdateWidget(old);
+    final ids = [for (final s in _xs) s.id].join(',');
+    final oldIds = [for (final s in old.sponsors) s.id].join(',');
+    if (ids != oldIds ||
+        old.eventId != widget.eventId ||
+        old.teamId != widget.teamId) {
+      _timer?.cancel();
+      _pages.dispose();
+      _counted.clear();
+      _start();
+    }
+  }
+
+  void _restart() {
+    _timer?.cancel();
+    if (_xs.length < 2) return;
+    final secs = _xs.first.slideSecs;
+    _timer = Timer.periodic(Duration(seconds: secs), (_) => _next());
+  }
+
+  void _next() {
+    if (!mounted || !_pages.hasClients) return;
+    final route = ModalRoute.of(context);
+    if (route != null && !route.isCurrent) return;
+    _pages.nextPage(
+        duration: const Duration(milliseconds: 450), curve: Curves.easeInOut);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _pages.dispose();
+    super.dispose();
+  }
+
+  Widget _card(V3Sponsor s, {required bool counts}) => V3SponsorCard(
+        key: ValueKey('sp-${s.id}'),
+        sponsor: s,
+        place: widget.place,
+        eventId: widget.eventId,
+        teamId: widget.teamId,
+        size: widget.size,
+        canCount: counts && !_counted.contains(s.id),
+        onCounted: () => _counted.add(s.id),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final xs = _xs;
+    if (xs.isEmpty) return const SizedBox.shrink();
+    if (xs.length == 1) return _card(xs.first, counts: true);
+    final n = xs.length;
+    final at = _page % n;
+    return Listener(
+      // Any touch gives the person a full interval before the next slide.
+      onPointerDown: (_) => _restart(),
+      child: Stack(children: [
+        // Invisible copies size the card to the tallest sponsor, so the
+        // height never changes as they slide.
+        for (final s in xs)
+          SizedBox(
+            width: double.infinity,
+            child: ExcludeSemantics(
+              child: IgnorePointer(
+                child: Visibility(
+                  visible: false,
+                  maintainSize: true,
+                  maintainAnimation: true,
+                  maintainState: true,
+                  child: _card(s, counts: false),
+                ),
+              ),
+            ),
+          ),
+        Positioned.fill(
+          child: PageView.builder(
+            controller: _pages,
+            // Swipe with a mouse too (desktop web app).
+            scrollBehavior: ScrollConfiguration.of(context)
+                .copyWith(dragDevices: PointerDeviceKind.values.toSet()),
+            onPageChanged: (p) => setState(() => _page = p),
+            itemBuilder: (_, p) => _card(xs[p % n], counts: p == _page),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 4,
+          child: IgnorePointer(
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                for (var i = 0; i < n; i++)
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
+                    width: i == at ? 14 : 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      color: i == at
+                          ? V3.green
+                          : Colors.white.withValues(alpha: 0.35),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

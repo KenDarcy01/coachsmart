@@ -155,7 +155,7 @@ class V3ClubHome extends StatelessWidget {
         upcoming.addAll(rows.where(_inScope));
       }
     }
-    final sponsor = V3Sponsors.forClub(_sel, V3SponsorPlace.home);
+    final sponsors = V3Sponsors.clubAll(_sel, V3SponsorPlace.home);
 
     return CustomScrollView(
       physics: const AlwaysScrollableScrollPhysics(),
@@ -171,14 +171,16 @@ class V3ClubHome extends StatelessWidget {
                 if (on)
                   ...switch (key) {
                     'partner' => [
-                        if (sponsor != null)
+                        if (sponsors.isNotEmpty)
                           Padding(
                             padding: const EdgeInsets.only(top: 6, bottom: 6),
-                            child: V3SponsorCard(
-                                key: ValueKey('club-sponsor-${sponsor.id}'),
-                                sponsor: sponsor,
+                            child: V3SponsorCarousel(
+                                key: ValueKey('club-sponsor-$_sel'),
+                                sponsors: sponsors,
+                                // The first sponsor's size for the slot, so
+                                // the card never changes shape as it slides.
                                 size: v3SizeOf(
-                                    sponsor.homeSize, V3CardSize.large),
+                                    sponsors.first.homeSize, V3CardSize.large),
                                 place: V3SponsorPlace.home),
                           ),
                       ],

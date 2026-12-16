@@ -856,12 +856,12 @@ class _V3EventPageState extends State<V3EventPage> {
     // Shown whatever the event's status, cancelled too (Ken 2026-11-28).
     if (e == null) return const [];
     // Team sponsor only; no club partner here (Ken 2026-11-28).
-    final s = V3Sponsors.teamOnly(e.teamId, V3SponsorPlace.event);
-    if (s == null) return const [];
+    final xs = V3Sponsors.teamOnlyAll(e.teamId, V3SponsorPlace.event);
+    if (xs.isEmpty) return const [];
     return [
-      V3SponsorCard(
-          key: ValueKey('sponsor-${s.id}-$_eventId'),
-          sponsor: s,
+      V3SponsorCarousel(
+          key: ValueKey('sponsor-$_eventId'),
+          sponsors: xs,
           place: V3SponsorPlace.event,
           eventId: _eventId,
           teamId: e.teamId),
