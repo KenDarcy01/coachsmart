@@ -1,4 +1,4 @@
--- Undo migration 20261216064500: followers back to club-wide sponsors only, events members-only.
+-- Undo migration 20261216091500: followers back to club-wide sponsors only, events members-only.
 DROP POLICY IF EXISTS events_read_followed ON public.events;
 DROP FUNCTION IF EXISTS public.cs_followed_club_ids();
 CREATE OR REPLACE FUNCTION public.get_my_sponsors()

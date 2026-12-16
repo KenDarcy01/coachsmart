@@ -3,7 +3,7 @@
 -- 1. Followers of a club (followers_open) may read that club's events rows, so the v3 live
 --    page can find the event's team (attendance and other event data stay members-only).
 -- 2. get_my_sponsors returns a followed club's team sponsors too, not only its club-wide one.
--- Undo: supabase/rollbacks/undo_20261216064500_followers_see_team_sponsors.sql
+-- Undo: supabase/rollbacks/undo_20261216091500_followers_see_team_sponsors.sql
 
 CREATE OR REPLACE FUNCTION public.cs_followed_club_ids()
 RETURNS bigint[] LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
