@@ -156,9 +156,12 @@
     const t = team();
     const tabs = PAGES.filter(([k]) => k !== 'testing' || showTesting())
       .map(([k, l]) => `<button class="tab${page === k ? ' on' : ''}" data-page="${k}">${l}${k === 'preview' && t && t.unpublished ? '<i class="n" title="Changes not published"></i>' : ''}</button>`).join('');
+    // Unpublished changes put a proper Publish button in the header. It opens Preview, where
+    // the Publish box sits at the top: players get exactly what the preview shows.
     const state = !t ? '' : t.unpublished
-      ? `<button class="state dirty" data-page="preview" title="Saved, but players don't see it until you publish">Changes not published</button>`
-      : t.published_at ? `<span class="state" title="${esc(t.published_by || '')}">Published ${esc(ago(t.published_at))}</span>` : `<span class="state">Not published yet</span>`;
+      ? `<div class="pubhead"><span class="pubnote"><i></i>${t.published_at ? 'Changes not published' : 'Not published yet'}</span>
+          ${page === 'preview' ? '' : `<button class="pubbtn" data-headpub title="Check the preview, then publish">${UP_ICON}<span>Publish ${esc(teamShort(t.name))}</span></button>`}</div>`
+      : t.published_at ? `<span class="state ok" title="${esc(t.published_by || '')}">✓ Published ${esc(ago(t.published_at))}</span>` : `<span class="state">Not published yet</span>`;
     $('#app').innerHTML = `
       <header class="top"><div class="top-in">
         <img src="../../images/clontarf-crest-white-border.png" alt="">
@@ -186,8 +189,9 @@
     toast(e.message, 7000);
     const st = $('.savebar .st'); if (st) { st.textContent = 'Not saved: ' + e.message; st.classList.add('dirty'); }
   }
-  const savebar = (label, extra = '') => `<div class="savebar"><button class="btn" data-save ${dirty ? '' : 'disabled'}>${label}</button>
+  const savebar = (label, extra = '') => `<div class="savebar"><button class="btn save" data-save ${dirty ? '' : 'disabled'}>${label}</button>
     <span class="st${dirty ? ' dirty' : ''}">${dirty ? 'Changes not saved yet' : 'All saved'}</span><span class="spacer"></span>${extra}</div>`;
+  const UP_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M11 16V7.8l-3.3 3.3-1.4-1.4L12 4l5.7 5.7-1.4 1.4L13 7.8V16h-2zm-6 4v-5h2v3h10v-3h2v5H5z"/></svg>';
   const msgList = (cls, title, list) => list && list.length ? `<div class="msg ${cls}">${title ? `<b>${esc(title)}</b>` : ''}<ul>${list.map(x => `<li>${esc(x)}</li>`).join('')}</ul></div>` : '';
 
   // Binds inputs with data-bind="a.b.0.c" to F; data-num for numbers.
@@ -793,12 +797,12 @@
     const t = team();
     body(`<div class="pv">
       <div>
+        <section class="card pubbox" id="pubbox"><p class="muted">Checking the plan…</p></section>
         <section class="card"><div class="ch"><h2>Preview ${esc(teamShort(t.name))}</h2>
           <label class="row small"><input type="checkbox" id="pvdrafts" ${pvDrafts ? 'checked' : ''}> Also show blocks not ready yet</label></div>
           <p class="help">This is the player's diary, drawn from what is saved now. Tap around it as a player would: ticks here aren't saved.</p>
           <div id="pvmsgs"><p class="muted">Loading the preview…</p></div>
         </section>
-        <section class="card pubbox" id="pubbox"></section>
       </div>
       <div class="phone"><iframe id="pvframe" title="Player's diary preview" src="../?preview=1"></iframe></div>
     </div>`);
@@ -815,11 +819,13 @@
     $('#pvmsgs').innerHTML = (j.plan ? `<div class="msg">${esc(j.summary || '')}</div>` : '') + msgList('bad', 'Fix before publishing', j.errors) + msgList('warn', 'Worth a look', j.warnings);
     sendPreview();
     const can = j.plan && !(j.errors || []).length && !pvDrafts;
-    $('#pubbox').innerHTML = `<h2>Publish</h2>
+    const why = pvDrafts ? 'Untick “Also show blocks not ready yet” to publish: only blocks marked Ready go to players.'
+      : (j.errors || []).length ? 'Fix the problems listed below first.' : !j.plan ? 'There is nothing to publish yet: mark a block Ready first.' : '';
+    $('#pubbox').innerHTML = `<div class="pubrow"><div class="pubtxt"><h2>Publish ${esc(teamShort(t.name))}</h2>
       ${t.published_at ? `<p class="help">Last published ${esc(ago(t.published_at))}${t.published_by ? ' by ' + esc(t.published_by) : ''}.${t.unpublished ? ' <b>There are changes since then.</b>' : ' Nothing has changed since.'}</p>` : '<p class="help">Not published yet. Players see “No plan yet” until you do.</p>'}
-      ${pvDrafts ? '<div class="msg warn">Untick “Also show blocks not ready yet” to publish: only blocks marked Ready go to players.</div>' : ''}
-      <p>Players of ${esc(teamShort(t.name))} see exactly the preview above from the moment you publish.</p>
-      <button class="btn big" data-publish ${can ? '' : 'disabled'}>Publish to players</button>`;
+      <p class="small muted">Players see exactly the preview on the right from the moment you publish.</p></div>
+      <button class="btn pub" data-publish ${can ? '' : 'disabled'}>${UP_ICON}<span>Publish to players</span></button></div>
+      ${why ? `<div class="msg warn">${esc(why)}</div>` : ''}`;
   }
   function sendPreview() {
     const fr = $('#pvframe');
@@ -837,13 +843,13 @@
   async function publish() {
     const t = team();
     if (!confirm(`Publish ${teamShort(t.name)}? Players see this plan from now on.`)) return;
-    const b = $('[data-publish]'); if (b) { b.disabled = true; b.textContent = 'Publishing…'; }
+    const b = $('[data-publish]'); if (b) { b.disabled = true; b.lastChild.textContent = 'Publishing…'; }
     try {
       const j = await call({ action: 'publish', team: teamId });
       if (!j.published) { toast((j.errors || ['Not published']).join(' '), 8000); runPreview(); return; }
       await load(true);
       toast('Published. Players see it the next time they open the diary.', 6000);
-    } catch (e) { toast(e.message, 8000); if (b) { b.disabled = false; b.textContent = 'Publish to players'; } }
+    } catch (e) { toast(e.message, 8000); if (b) { b.disabled = false; b.lastChild.textContent = 'Publish to players'; } }
   }
 
   // =====================================================================
@@ -854,6 +860,10 @@
     const q = s => t.closest(s);
     if (q('#out')) { if (!leave()) return; await sb.auth.signOut(); location.reload(); return; }
     if (q('#retry')) { load(); return; }
+    if (q('[data-headpub]')) {
+      if (!leave()) return;
+      page = 'preview'; history.replaceState(null, '', '#preview'); F = null; draw(); window.scrollTo(0, 0); return;
+    }
     const pg = q('[data-page]');
     if (pg) { if (pg.dataset.page === page || !leave()) return; page = pg.dataset.page; history.replaceState(null, '', '#' + page); F = null; draw(); window.scrollTo(0, 0); return; }
     if (q('[data-save]')) { if (F && F._kind === 'block') saveBlock(); else if (F && F._kind === 'session') saveSession(); return; }
