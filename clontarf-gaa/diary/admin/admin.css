@@ -31,7 +31,14 @@ a { color: var(--navy); }
 .picker select { background: rgba(255,255,255,.12); color: #fff; border: 1px solid rgba(255,255,255,.35); border-radius: 10px; padding: 7px 10px; max-width: 260px; }
 .picker select option { color: var(--ink); }
 .state { font-size: 12px; border-radius: 999px; padding: 4px 10px; background: rgba(255,255,255,.15); white-space: nowrap; border: 0; color: #fff; }
-.state.dirty { background: var(--red); }
+.state.ok { background: rgba(47,133,90,.35); }
+.pubhead { display: flex; align-items: center; gap: 10px; }
+.pubnote { font-size: 12px; color: #fff; opacity: .9; white-space: nowrap; display: inline-flex; align-items: center; gap: 6px; }
+.pubnote i { width: 8px; height: 8px; border-radius: 50%; background: var(--red); box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+.pubbtn { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 18px; background: var(--red); color: #fff; border: 0; border-radius: 10px;
+  font-family: var(--heading-font); font-weight: 600; letter-spacing: .05em; text-transform: uppercase; font-size: 15px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
+.pubbtn:hover { background: var(--red-dark); }
+.pubbtn:focus-visible, .btn:focus-visible { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 5px var(--navy); }
 .me { font-size: 12px; opacity: .85; text-align: right; }
 .me a, .me button { background: none; border: 0; color: #fff; text-decoration: underline; padding: 0; font-size: 12px; }
 .tabs { margin: 0; display: flex; gap: 2px; padding: 0 10px; overflow-x: auto; scrollbar-width: none; }
@@ -55,9 +62,11 @@ a { color: var(--navy); }
 .empty { text-align: center; padding: 28px 12px; color: var(--muted); }
 
 /* ---- buttons and fields ---- */
-.btn { padding: 9px 16px; background: var(--red); color: #fff; border: 0; border-radius: 10px; font-family: var(--heading-font); letter-spacing: .04em; text-transform: uppercase; font-size: 14px; white-space: nowrap; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 9px 18px; font-weight: 600; background: var(--red); color: #fff; border: 0; border-radius: 10px; font-family: var(--heading-font); letter-spacing: .04em; text-transform: uppercase; font-size: 14px; white-space: nowrap; }
 .btn:hover { background: var(--red-dark); }
-.btn:disabled { opacity: .5; cursor: default; }
+/* Disabled buttons are plain grey, not a faded red. */
+.btn:disabled, .btn:disabled:hover { background: #E6E9F0; color: #8A93A6; cursor: default; box-shadow: none; }
+.btn.save:not(:disabled) { box-shadow: 0 2px 6px rgba(237,27,46,.3); }
 .btn.navy { background: var(--navy); }
 .btn.ghost { background: #fff; color: var(--navy); border: 1px solid var(--rule); }
 .btn.ghost:hover { background: var(--navy-soft); }
@@ -201,6 +210,12 @@ table.t td input, table.t td select, table.t td textarea { width: 100%; }
 .phone { width: 400px; max-width: 100%; height: 780px; border: 10px solid #111; border-radius: 34px; overflow: hidden; background: #fff; box-shadow: 0 10px 30px rgba(0,0,0,.18); position: sticky; top: 110px; }
 .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
 .pubbox { border: 2px solid var(--red); }
+.pubrow { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.pubtxt { flex: 1; min-width: 220px; }
+.pubtxt p { margin: 2px 0; }
+.btn.pub { min-height: 52px; padding: 0 26px; font-size: 18px; box-shadow: 0 3px 10px rgba(237,27,46,.3); }
+.btn.pub svg { width: 22px; height: 22px; }
+.pubbox .msg { margin: 12px 0 0; }
 
 /* ---- popup ---- */
 .pop { position: fixed; inset: 0; background: rgba(20,30,50,.45); z-index: 50; display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -257,4 +272,9 @@ table.t td input, table.t td select, table.t td textarea { width: 100%; }
   .me .em { display: none; }
   .top img { width: 32px; height: 32px; }
   .savebar { margin: 16px -16px -16px; }
+  .picker, .pubhead { width: 100%; }
+  .pubhead { flex-wrap: wrap; gap: 6px 10px; }
+  .pubhead .pubbtn { flex: 1 1 100%; justify-content: center; min-width: 0; }
+  .pubhead .pubbtn span { overflow: hidden; text-overflow: ellipsis; }
+  .btn.pub { width: 100%; }
 }
