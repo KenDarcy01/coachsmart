@@ -14,7 +14,7 @@
   const longd = d => { const [y, m, x] = d.split('-').map(Number); return `${x} ${MON[m - 1]} ${y}`; };
   const one = x => Math.round(x * 10) / 10;
 
-  let H = null, part = 'charts', onePlayer = null, dayId = null, member = null, sortBy = 'rank', root = null, opts = {};
+  let H = null, part = 'charts', onePlayer = null, dayId = null, member = null, sortBy = 'rank', sortDir = 1, root = null, opts = {};
 
   const fmt = (t, v) => {
     if (typeof v !== 'number') return '';
@@ -99,12 +99,35 @@
     const tests = d.tests.map(testOf).filter(Boolean);
     const prev = prevOf(d);
     const rows = Object.entries(d.players).map(([m, p]) => ({ m, p, change: prev && prev.players[m] && typeof prev.players[m].avg === 'number' && typeof p.avg === 'number' ? one(p.avg - prev.players[m].avg) : null }));
-    rows.sort(sortBy === 'name' ? (a, b) => name(a.m).localeCompare(name(b.m))
-      : sortBy === 'change' ? (a, b) => (b.change ?? -99) - (a.change ?? -99)
-      : (a, b) => (a.p.rank ?? 999) - (b.p.rank ?? 999));
+    // Tap a heading to sort by it, tap again to flip; blanks always last.
+    // A scored test sorts by its T score, so "best first" works for timed tests too.
+    const val = r => {
+      if (sortBy === 'name') return name(r.m).toLowerCase();
+      if (sortBy === 'rank') return r.p.rank ?? null;
+      if (sortBy === 'avg') return typeof r.p.avg === 'number' ? r.p.avg : null;
+      if (sortBy === 'tsa') return typeof r.p.tsa === 'number' ? r.p.tsa : null;
+      if (sortBy === 'change') return r.change;
+      if (sortBy.startsWith('test:')) {
+        const id = sortBy.slice(5), t = testOf(isNaN(+id) ? id : +id) || testOf(id);
+        const v = t && t.scored ? r.p.t[t.id] : r.p.values[t ? t.id : id];
+        return typeof v === 'number' ? v : null;
+      }
+      return null;
+    };
+    const byRank = (a, b) => (a.p.rank ?? 999) - (b.p.rank ?? 999) || name(a.m).localeCompare(name(b.m));
+    rows.sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x === null || y === null) return x === y ? byRank(a, b) : x === null ? 1 : -1;
+      const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+      return c * sortDir || byRank(a, b);
+    });
+    const th = (key, label, cls = 'num', sub = '', title = '') => {
+      const on = sortBy === key;
+      return `<th class="${cls}${on ? ' sorted' : ''}"${title ? ` title="${esc(title)}"` : ''} aria-sort="${on ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="ts-sortby" data-tssort="${esc(key)}"><span>${label}${on ? `<i>${sortDir === 1 ? ' ▲' : ' ▼'}</i>` : ''}</span>${sub ? `<small>${sub}</small>` : ''}</button></th>`;
+    };
     const away = Object.entries(d.away || {});
     const c = counts(d);
-    const head = tests.map(t => `<th title="${esc(t.how || '')}">${esc(t.name)}<small>${esc(t.unit === 'm:ss' ? 'm:ss' : t.unit)}${t.scored ? (t.better === 'lower' ? ' · lower is better' : ' · higher is better') : ' · not scored'}</small></th>`).join('');
+    const head = tests.map(t => th('test:' + t.id, esc(t.name), 'num', esc(t.unit === 'm:ss' ? 'm:ss' : t.unit) + (t.scored ? (t.better === 'lower' ? ' · lower is better' : ' · higher is better') : ' · not scored'), t.how || '')).join('');
     const body = rows.map(({ m, p, change }) => `<tr data-tsplayer="${m}">
         <td class="num">${p.rank ?? ''}</td><td class="nm"><button type="button" class="linkish">${esc(name(m))}</button></td>
         <td class="num"><b>${p.avg ?? ''}</b></td><td class="num">${p.tsa ?? ''}</td>
@@ -115,10 +138,9 @@
     const ic = tests.filter(t => t.ic_avg !== null && t.ic_avg !== undefined);
     return `<section class="card">
       <div class="ts-bar"><h3>${esc(d.name)} · ${esc(longd(d.day))}</h3>
-        <label class="muted">Sort <select id="ts-sort"><option value="rank"${sortBy === 'rank' ? ' selected' : ''}>Rank</option><option value="change"${sortBy === 'change' ? ' selected' : ''}>Most improved</option><option value="name"${sortBy === 'name' ? ' selected' : ''}>Name</option></select></label>
         ${opts.entryUrl ? `<a class="small" href="${esc(opts.entryUrl(d.id))}">${d.approved ? 'Open test day' : 'Enter results / approve'}</a>` : ''}</div>
-      <p class="muted">${c.tested} tested, ${c.absent} absent, ${c.injured} injured${c.none ? `, ${c.none} with nothing recorded` : ''}.${prev ? ` Change is in average T since ${esc(short(prev.day))}.` : ''}${d.approved ? '' : ' <b>Draft:</b> players can\'t see this day until a coach approves it.'}</p>
-      <div class="ts-scroll"><table class="ts-t"><thead><tr><th>#</th><th>Player</th><th>Avg T</th><th>TSA</th><th>Change</th>${head}</tr></thead>
+      <p class="muted">Tap a column heading to sort by it; tap again to reverse. Tests sort by T score, best first. ${c.tested} tested, ${c.absent} absent, ${c.injured} injured${c.none ? `, ${c.none} with nothing recorded` : ''}.${prev ? ` Change is in average T since ${esc(short(prev.day))}.` : ''}${d.approved ? '' : ' <b>Draft:</b> players can\'t see this day until a coach approves it.'}</p>
+      <div class="ts-scroll"><table class="ts-t"><thead><tr>${th('rank', '#')}${th('name', 'Player', 'nm')}${th('avg', 'Avg T')}${th('tsa', 'TSA')}${th('change', 'Change')}${head}</tr></thead>
         <tbody>${body}</tbody><tfoot><tr><th colspan="5">Squad average ± SD</th>${foot}</tr>
         ${ic.length ? `<tr><th colspan="5">Inter-county average</th>${tests.map(t => `<td class="num">${t.ic_avg !== null && t.ic_avg !== undefined ? esc(fmt(t, Number(t.ic_avg))) : ''}</td>`).join('')}</tr>` : ''}</tfoot></table></div>
       ${away.length ? `<p class="muted ts-away"><b>Not tested:</b> ${away.sort((a, b) => name(a[0]).localeCompare(name(b[0]))).map(([m, s]) => `${esc(name(m))} (${s})`).join(', ')}</p>` : ''}
@@ -188,7 +210,7 @@
       return { r, tested, inj, avgs, last, change: typeof last === 'number' && typeof firstV === 'number' && avgs.filter(v => typeof v === 'number').length > 1 ? one(last - firstV) : null };
     }).sort((a, b) => (b.last ?? -1) - (a.last ?? -1));
     return `<section class="card"><h3>Players over time</h3><p class="muted">Tap a player for their results day by day.</p>
-      <div class="ts-scroll"><table class="ts-t"><thead><tr><th>Player</th><th>Tested</th><th>Latest avg T</th><th>Trend</th><th>Change</th></tr></thead><tbody>
+      <div class="ts-scroll"><table class="ts-t"><thead><tr><th class="nm">Player</th><th>Tested</th><th>Latest avg T</th><th>Trend</th><th>Change</th></tr></thead><tbody>
       ${rows.map(x => `<tr data-tsplayer="${x.r.member_id}"><td class="nm"><button type="button" class="linkish">${esc(x.r.name)}</button></td>
         <td class="num ${x.tested < n * 0.6 ? 'down' : ''}">${x.tested} of ${n}${x.inj ? ` <small class="muted">${x.inj} injured</small>` : ''}</td>
         <td class="num"><b>${x.last ?? '–'}</b></td><td>${spark(x.avgs)}</td>
@@ -207,7 +229,7 @@
         <td class="num ${good === null ? '' : good ? 'up' : 'down'}">${diff === null ? '–' : (diff > 0 ? '+' : diff < 0 ? '−' : '') + esc(t.unit === 'm:ss' ? Math.round(Math.abs(diff)) + ' s' : Math.abs(diff).toFixed(t.decimals ?? 1))}</td></tr>`;
     }).join('');
     return `<section class="card"><p><button type="button" class="small" data-tsback="1">← All players</button></p><h3>${esc(name(member))}</h3>
-      <div class="ts-scroll"><table class="ts-t"><thead><tr><th>Test</th>${cols}<th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <div class="ts-scroll"><table class="ts-t"><thead><tr><th class="nm">Test</th>${cols}<th>Change</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="muted">T 60 or more (green) is a standard deviation above the squad that day; 40 or less (red) is one below.</p></section>`;
   }
 
@@ -217,9 +239,11 @@
     const p = t.closest('[data-tspart]'); if (p) { part = p.dataset.tspart; member = null; draw(); return; }
     const d = t.closest('[data-tsday]'); if (d) { dayId = +d.dataset.tsday; if (part === 'trends' || part === 'players') part = 'charts'; draw(); return; }
     if (t.closest('[data-tsback]')) { member = null; draw(); return; }
+    const so = t.closest('[data-tssort]');
+    if (so) { const k = so.dataset.tssort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' || k === 'rank' ? 1 : -1; } draw(); return; }
     const r = t.closest('[data-tsplayer]'); if (r && root.contains(r)) { member = r.dataset.tsplayer; part = 'players'; draw(); window.scrollTo(0, 0); }
   });
-  document.addEventListener('change', e => { if (e.target.id === 'ts-sort') { sortBy = e.target.value; draw(); } if (e.target.id === 'ts-one') { onePlayer = e.target.value; draw(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'ts-one') { onePlayer = e.target.value; draw(); } });
 
   window.DashTesting = { mount };
 })();
