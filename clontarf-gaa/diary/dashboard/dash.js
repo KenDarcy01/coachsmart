@@ -150,8 +150,8 @@
       if (!r.ok) throw new Error('not testing');
       const j = await r.json();
       if (!tsLoaded) {
-        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'testing.css?v=20261216a'; document.head.appendChild(css);
-        tsLoaded = script('testing.js?v=20261216a');
+        const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = 'testing.css?v=20261216u'; document.head.appendChild(css);
+        tsLoaded = script('testing.js?v=20261216u');
       }
       await tsLoaded;
       TH = j;

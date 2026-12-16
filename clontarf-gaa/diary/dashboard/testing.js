@@ -5,7 +5,9 @@
 //               strengths and gaps, strength for size, progress.
 //   One player: pick a player: card, SWOT, profile, where they sit, strength for size.
 //   Results:    one test day as a table: rank, average T, TSA, change, each result.
-//   Trends:     attendance per test day, and the squad average of each test over time.
+//   Trends:     headline tiles, turn-out per test day, is the squad getting better (per test),
+//               each test over time (every player + squad average, highlight one), risers and
+//               fallers, and a heat map of average T per player per test day.
 //   Players:    everyone's record over time; tap one for their results day by day.
 (function () {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
@@ -165,29 +167,137 @@
       <div class="ts-legend">${seg.map(([k, l, col]) => `<span><i style="background:${col}"></i>${l}</span>`).join('')}</div>
       <svg viewBox="0 0 ${W} ${H2}" role="img" aria-label="Players tested, injured, absent and not recorded on each test day">${bars}</svg></div>`;
   }
+  // Per test: every day that included it, oldest first.
+  const daysWith = t => done().filter(d => d.tests.includes(t.id) && d.squad[t.id]);
+  const valOf = (d, m, t) => { const p = d.players[m]; return p && typeof p.values[t.id] === 'number' ? p.values[t.id] : null; };
+  const goodDir = t => (t.better === 'lower' ? -1 : t.better === 'higher' ? 1 : 0);
+  const amt = (t, x) => t.unit === 'm:ss' ? Math.round(Math.abs(x)) + ' s' : Math.abs(x).toFixed(t.decimals ?? 1) + unit(t);
+  const signed = (t, x) => (x > 0 ? '+' : x < 0 ? '−' : '') + amt(t, x);
+  // Each player's first and latest result on a test, and the change, in units and in squad SDs
+  // (positive = better), using the squad's spread on the first day the test was done.
+  function progress(t) {
+    const ds = daysWith(t); if (ds.length < 2) return null;
+    const sd0 = ds[0].squad[t.id].sd || 1, dir = goodDir(t);
+    const rows = H.roster.map(r => {
+      const got = ds.map(d => ({ d, v: valOf(d, r.member_id, t) })).filter(x => x.v !== null);
+      if (got.length < 2) return null;
+      const diff = got[got.length - 1].v - got[0].v;
+      return { m: r.member_id, first: got[0], last: got[got.length - 1], diff, z: dir ? dir * diff / sd0 : 0 };
+    }).filter(Boolean);
+    const a = ds[0].squad[t.id].mean, b = ds[ds.length - 1].squad[t.id].mean;
+    return { t, ds, rows, diff: b - a, z: dir ? dir * (b - a) / sd0 : 0, better: rows.filter(x => x.z > 0.05).length, worse: rows.filter(x => x.z < -0.05).length };
+  }
+
+  // Headline tiles.
+  function headline(P) {
+    const scored = P.filter(p => goodDir(p.t));
+    const up = scored.filter(p => p.z > 0.05).length;
+    const ds = done(), lastC = counts(ds[ds.length - 1]), firstC = counts(ds[0]);
+    const all = {}; scored.forEach(p => p.rows.forEach(r => { (all[r.m] ||= []).push(r.z); }));
+    const avg = Object.entries(all).filter(([, v]) => v.length >= 2).map(([m, v]) => ({ m, z: v.reduce((a, b) => a + b, 0) / v.length }));
+    const best = avg.sort((a, b) => b.z - a.z)[0];
+    const pct = c => Math.round(100 * c.tested / Math.max(H.roster.length, 1));
+    const tile = (big, head, small, cls = '') => `<div class="tr-tile ${cls}"><b>${big}</b><span>${head}</span><small>${small}</small></div>`;
+    return `<div class="tr-tiles">
+      ${tile(`${up}<em>/${scored.length}</em>`, 'tests improving', `Squad average better now than on the first day each test was done.`, up >= scored.length / 2 ? 'good' : 'bad')}
+      ${tile(`${pct(lastC)}%`, 'tested last time', `${lastC.tested} of ${H.roster.length} on ${esc(short(ds[ds.length - 1].day))}, against ${pct(firstC)}% on ${esc(short(ds[0].day))}.`)}
+      ${best ? tile(`+${best.z.toFixed(1)}<em> SD</em>`, 'most improved', `<button type="button" class="linkish" data-tsplayer="${best.m}">${esc(name(best.m))}</button>, ${best.z.toFixed(1)} squad SDs better per test on average.`, 'good') : ''}
+    </div>`;
+  }
+  const initials = n => n.split(/\s+/).map(x => x[0] || '').join('').slice(0, 3).toUpperCase();
+
+  // Is the squad getting better? One row per scored test: change in the squad average
+  // (in squad SDs, so tests compare) and how many players improved.
+  function better(P) {
+    const rows = P.filter(p => goodDir(p.t)); if (!rows.length) return '';
+    const max = Math.max(0.5, ...rows.map(p => Math.abs(p.z)));
+    const body = rows.map(p => {
+      const w = 32 * Math.abs(p.z) / max, good = p.z >= 0, n = p.rows.length;
+      return `<div class="bt-row" title="${esc(p.t.name)}: squad average ${esc(signed(p.t, p.diff))} since ${esc(short(p.ds[0].day))} (${p.z >= 0 ? '+' : ''}${p.z.toFixed(2)} SD). ${p.better} of ${n} players better, ${p.worse} worse.">
+        <span class="bt-n">${esc(p.t.name)}</span>
+        <span class="bt-bar"><i class="${good ? 'g' : 'b'}" style="${good ? 'left' : 'right'}:50%;width:${Math.max(w, 0.6).toFixed(1)}%"></i><em class="${good ? 'g' : 'b'}" style="${good ? 'left' : 'right'}:calc(50% + ${w.toFixed(1)}% + 6px)">${esc(signed(p.t, p.diff))}</em></span>
+        <span class="bt-c">${p.better} of ${n} better<span class="mv"><i class="g" style="width:${n ? Math.round(100 * p.better / n) : 0}%"></i></span></span></div>`;
+    }).join('');
+    return `<section class="card"><h3>Is the squad getting better?</h3>
+      <p class="muted">Change in the squad average since the first day each test was done. Bars are scaled by the squad's spread, so tests compare fairly: right and green is better (faster, stronger, higher).</p>
+      <div class="bt"><div class="bt-row bt-head"><span></span><span class="bt-bar"><em class="mid">no change</em></span><span class="bt-c">players</span></div>${body}</div></section>`;
+  }
+
+  // Risers and fallers: average change across tests, in squad SDs.
+  function movers(P) {
+    const all = {};
+    P.filter(p => goodDir(p.t)).forEach(p => p.rows.forEach(r => { (all[r.m] ||= []).push(r.z); }));
+    const list = Object.entries(all).filter(([, v]) => v.length >= 2).map(([m, v]) => ({ m, z: v.reduce((a, b) => a + b, 0) / v.length, n: v.length })).sort((a, b) => b.z - a.z);
+    if (list.length < 4) return '';
+    const k = Math.min(5, Math.floor(list.length / 2)), max = Math.max(...list.map(x => Math.abs(x.z)), 0.3);
+    const row = x => `<li data-tsplayer="${x.m}"><button type="button" class="linkish">${esc(name(x.m))}</button><span class="mv"><i class="${x.z >= 0 ? 'g' : 'b'}" style="width:${Math.round(100 * Math.abs(x.z) / max)}%"></i></span><b class="${x.z >= 0 ? 'up' : 'down'}">${x.z >= 0 ? '+' : '−'}${Math.abs(x.z).toFixed(1)}</b></li>`;
+    return `<section class="card"><h3>Risers and fallers</h3>
+      <p class="muted">Each player's average change across the tests they did more than once, in squad standard deviations (+1.0 means a whole SD better). Tap a name for their record.</p>
+      <div class="tr-mv"><div><h4 class="up">Most improved</h4><ol>${list.slice(0, k).map(row).join('')}</ol></div>
+      <div><h4 class="down">Least improved</h4><ol>${list.slice(-k).reverse().map(row).join('')}</ol></div></div></section>`;
+  }
+
+  // Each test over time: every player's line faint, the squad average bold, target / inter-county dashed.
+  let hl = '';
   function line(t) {
-    const pts = done().filter(d => d.tests.includes(t.id) && d.squad[t.id]).map(d => ({ d, s: d.squad[t.id] }));
-    if (!pts.length) return '';
-    const W = 300, Hh = 120, L = 44, R = 22, T = 12, B = 24;
-    const lo = Math.min(...pts.map(p => p.s.mean - p.s.sd)), hi = Math.max(...pts.map(p => p.s.mean + p.s.sd));
-    const span = hi - lo || 1, y = v => T + (Hh - T - B) * (1 - (v - lo) / span);
-    const x = i => pts.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
-    const band = pts.map((p, i) => `${x(i)},${y(p.s.mean + p.s.sd)}`).join(' ') + ' ' + pts.slice().reverse().map((p, j) => `${x(pts.length - 1 - j)},${y(p.s.mean - p.s.sd)}`).join(' ');
-    const first = pts[0].s.mean, last = pts[pts.length - 1].s.mean, diff = last - first;
-    const good = t.better === 'lower' ? diff < 0 : t.better === 'higher' ? diff > 0 : null;
-    const ch = pts.length > 1 ? `<span class="${good === null ? '' : good ? 'up' : 'down'}">${diff > 0 ? '+' : diff < 0 ? '−' : ''}${esc(t.unit === 'm:ss' ? Math.round(Math.abs(diff)) + ' s' : Math.abs(diff).toFixed(t.decimals ?? 1) + unit(t))} since ${esc(short(pts[0].d.day))}</span>` : '';
-    return `<div class="ts-chart small-m"><h4>${esc(t.name)}</h4><p class="ts-now"><b>${esc(fmt(t, last))}</b>${esc(unit(t))} squad average ${ch}</p>
-      <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(t.name)} squad average by test day">
+    const ds = daysWith(t); if (!ds.length) return '';
+    const W = 300, Hh = 150, L = 44, R = 24, T = 12, B = 24;
+    const series = H.roster.map(r => ({ m: String(r.member_id), pts: ds.map((d, i) => ({ i, v: valOf(d, r.member_id, t) })).filter(p => p.v !== null) })).filter(s => s.pts.length);
+    const vals = series.flatMap(s => s.pts.map(p => p.v)).concat(ds.map(d => d.squad[t.id].mean));
+    const ic = t.ic_avg !== null && t.ic_avg !== undefined ? Number(t.ic_avg) : null;
+    if (ic !== null) vals.push(ic);
+    let lo = Math.min(...vals), hi = Math.max(...vals); const padv = (hi - lo) * 0.06 || 1; lo -= padv; hi += padv;
+    const flip = t.better === 'lower';                       // better always up
+    const y = v => T + (Hh - T - B) * (flip ? (v - lo) / (hi - lo) : 1 - (v - lo) / (hi - lo));
+    const x = i => ds.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (ds.length - 1);
+    const path = pts => pts.map(p => `${x(p.i)},${y(p.v)}`).join(' ');
+    const faint = series.filter(s => s.m !== hl && s.pts.length > 1).map(s => `<polyline points="${path(s.pts)}" class="pl"><title>${esc(name(s.m))}</title></polyline>`).join('');
+    const me = series.find(s => s.m === hl);
+    const mean = ds.map((d, i) => ({ i, v: d.squad[t.id].mean }));
+    const first = mean[0].v, last = mean[mean.length - 1].v, diff = last - first, dir = goodDir(t);
+    const good = dir ? dir * diff > 0 : null;
+    const ch = ds.length > 1 ? `<span class="${good === null ? '' : good ? 'up' : 'down'}">${esc(signed(t, diff))} since ${esc(short(ds[0].day))}</span>` : '';
+    return `<div class="ts-chart small-m"><h4>${esc(t.name)}</h4><p class="ts-now"><b>${esc(fmt(t, me ? me.pts[me.pts.length - 1].v : last))}</b>${esc(unit(t))} ${me ? esc(name(me.m)) + ' latest' : 'squad average'} ${me ? '' : ch}</p>
+      <svg viewBox="0 0 ${W} ${Hh}" role="img" aria-label="${esc(t.name)} by test day: each player and the squad average">
         <line x1="${L}" x2="${W - R}" y1="${Hh - B}" y2="${Hh - B}" class="axis"></line>
-        <text x="${L - 6}" y="${y(hi) + 4}" class="tick" text-anchor="end">${esc(fmt(t, hi))}</text><text x="${L - 6}" y="${y(lo) + 4}" class="tick" text-anchor="end">${esc(fmt(t, lo))}</text>
-        ${pts.length > 1 ? `<polygon points="${band}" class="band"><title>Squad average ± 1 SD</title></polygon><polyline points="${pts.map((p, i) => `${x(i)},${y(p.s.mean)}`).join(' ')}" class="ln"></polyline>` : ''}
-        ${pts.map((p, i) => `<g><title>${esc(short(p.d.day))}: ${esc(fmt(t, p.s.mean))}${esc(unit(t))} average, ${p.s.n} tested</title><circle cx="${x(i)}" cy="${y(p.s.mean)}" r="6" class="hit"></circle><circle cx="${x(i)}" cy="${y(p.s.mean)}" r="4" class="dot"></circle></g><text x="${x(i)}" y="${Hh - 6}" class="tick" text-anchor="middle">${esc(short(p.d.day))}</text>`).join('')}
+        <text x="${L - 6}" y="${T + 8}" class="tick" text-anchor="end">${esc(fmt(t, flip ? lo : hi))}</text><text x="${L - 6}" y="${Hh - B}" class="tick" text-anchor="end">${esc(fmt(t, flip ? hi : lo))}</text>
+        ${ic !== null ? `<line x1="${L}" x2="${W - R}" y1="${y(ic)}" y2="${y(ic)}" class="ic"><title>Inter-county average ${esc(fmt(t, ic))}${esc(unit(t))}</title></line><text x="${W - R}" y="${y(ic) - 4}" class="tick" text-anchor="end">IC</text>` : ''}
+        ${faint}
+        ${mean.length > 1 ? `<polyline points="${path(mean)}" class="ln"></polyline>` : ''}
+        ${mean.map((p, i) => `<g><title>${esc(short(ds[i].day))}: squad average ${esc(fmt(t, p.v))}${esc(unit(t))}, ${ds[i].squad[t.id].n} tested</title><circle cx="${x(p.i)}" cy="${y(p.v)}" r="7" class="hit"></circle><circle cx="${x(p.i)}" cy="${y(p.v)}" r="4" class="dot"></circle></g><text x="${x(p.i)}" y="${Hh - 6}" class="tick" text-anchor="middle">${esc(short(ds[i].day))}</text>`).join('')}
+        ${me ? `<polyline points="${path(me.pts)}" class="me"></polyline>${me.pts.map(p => `<g><title>${esc(name(me.m))}, ${esc(short(ds[p.i].day))}: ${esc(fmt(t, p.v))}${esc(unit(t))}</title><circle cx="${x(p.i)}" cy="${y(p.v)}" r="4" class="medot"></circle></g>`).join('')}` : ''}
       </svg></div>`;
   }
+
+  // Average T on every test day, one row per player: who is steady, who comes and goes.
+  function heat() {
+    const ds = done(); if (ds.length < 2) return '';
+    const rows = H.roster.map(r => {
+      const cells = ds.map(d => ({ d, p: d.players[r.member_id], a: (d.away || {})[r.member_id] }));
+      const latest = [...cells].reverse().find(c => c.p && typeof c.p.avg === 'number');
+      return { r, cells, latest: latest ? latest.p.avg : -1 };
+    }).sort((a, b) => b.latest - a.latest);
+    const col = v => { const k = Math.max(-1, Math.min(1, (v - 50) / 15)); return k >= 0 ? `rgba(47,133,90,${0.12 + 0.75 * k})` : `rgba(198,16,31,${0.12 + 0.75 * -k})`; };
+    return `<section class="card"><h3>Average T on each test day</h3>
+      <p class="muted">Green is above the squad that day, red below (50 is the squad average). Sorted by the latest test day. I = injured, A = absent. Tap a row for the player.</p>
+      <div class="ts-scroll"><table class="tr-heat"><thead><tr><th>Player</th>${ds.map(d => `<th>${esc(short(d.day))}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(x => `<tr data-tsplayer="${x.r.member_id}"><th>${esc(x.r.name)}</th>${x.cells.map(c => c.p && typeof c.p.avg === 'number'
+        ? `<td style="background:${col(c.p.avg)}" class="${Math.abs(c.p.avg - 50) > 9 ? 'strong' : ''}" title="${esc(short(c.d.day))}: average T ${c.p.avg}">${Math.round(c.p.avg)}</td>`
+        : `<td class="gap" title="${esc(short(c.d.day))}: ${esc(c.a || 'no record')}">${c.a === 'injured' ? 'I' : c.a === 'absent' ? 'A' : ''}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div></section>`;
+  }
+
   function trends() {
-    return `<section class="card">${attendance()}</section>
-      <section class="card"><h3>Squad average by test</h3><p class="muted">The line is the squad average on each test day; the shaded band is one standard deviation either side. Green change is an improvement.</p>
-      <div class="ts-grid">${H.tests.map(line).join('')}</div></section>`;
+    const P = H.tests.map(progress).filter(Boolean);
+    const pick = `<label class="tr-hl">Highlight a player <select id="ts-hl"><option value="">Nobody</option>${H.roster.slice().sort((a, b) => a.name.localeCompare(b.name)).map(r => `<option value="${r.member_id}"${String(r.member_id) === hl ? ' selected' : ''}>${esc(r.name)}</option>`).join('')}</select></label>`;
+    return `${P.length ? `<section class="card">${headline(P)}</section>` : ''}
+      <section class="card">${attendance()}</section>
+      ${better(P)}
+      <section class="card"><div class="ts-bar"><h3>Each test over time</h3>${pick}</div>
+      <p class="muted">The bold line is the squad average on each test day; the thin lines are the players${hl ? ', with ' + esc(name(hl)) + ' in red' : ''}. Better is always up (for timed tests the scale is turned over). Dashed line: inter-county average where known.</p>
+      <div class="ts-grid">${H.tests.map(line).join('')}</div></section>
+      ${movers(P)}
+      ${heat()}`;
   }
 
   // ---- Players ----
@@ -243,7 +353,7 @@
     if (so) { const k = so.dataset.tssort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' || k === 'rank' ? 1 : -1; } draw(); return; }
     const r = t.closest('[data-tsplayer]'); if (r && root.contains(r)) { member = r.dataset.tsplayer; part = 'players'; draw(); window.scrollTo(0, 0); }
   });
-  document.addEventListener('change', e => { if (e.target.id === 'ts-one') { onePlayer = e.target.value; draw(); } });
+  document.addEventListener('change', e => { if (e.target.id === 'ts-one') { onePlayer = e.target.value; draw(); } if (e.target.id === 'ts-hl') { hl = e.target.value; draw(); } });
 
   window.DashTesting = { mount };
 })();
