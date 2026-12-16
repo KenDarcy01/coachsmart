@@ -10,9 +10,9 @@ window.FEILE = (function () {
   const TEAM = {
     // Weekly pattern: 1 = Monday ... 7 = Sunday.
     weekly: [
-      { dow: 1, start: '19:10', end: '20:10', kind: 'team', title: 'Football training', detail: 'Formal training with the coaches' },
+      { dow: 1, start: '19:10', end: '20:10', kind: 'team', title: 'Team training', detail: 'Formal training with the coaches' },
       { dow: 2, start: '19:00', end: '20:00', kind: 'snc', title: 'Group S&C', detail: 'Strength and conditioning with the group' },
-      { dow: 3, start: '20:10', end: '21:10', kind: 'team', title: 'Camogie training', detail: 'Formal training with the coaches' }
+      { dow: 3, start: '20:10', end: '21:10', kind: 'team', title: 'Team training', detail: 'Formal training with the coaches' }
     ],
     // No team sessions on these dates: the only one in the week of 14 Dec is
     // Wed 16 Dec, then the Christmas break (no team training until the week of 11 Jan).
