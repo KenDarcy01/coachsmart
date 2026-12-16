@@ -117,13 +117,13 @@
     document.title = `${title} · ${teamName(team)}`;
     $('#by').textContent = by ? `Plan by ${by}. ` : '';
     if (b) {
-      $('#count').textContent = weekOf(today, b);
-      $('#count-label').textContent = `week of ${weeksIn(b)}`;
+      $('#count').textContent = `Week ${weekOf(today, b)}`;
+      $('#count-label').textContent = `of ${weeksIn(b)}`;
       $('#phase').textContent = P.BY_BLOCK ? `${short(b.from)} to ${short(b.to)}` : b.name;
     } else {
-      $('#count').textContent = '–';
+      $('#count').textContent = '';
       const firstBlock = P.BLOCKS[0].from, ahead = P.BLOCKS.find(x => x.from > today);
-      $('#count-label').textContent = ahead ? 'starts ' + short(ahead.from) : today > firstBlock ? 'next block soon' : 'starts ' + short(firstBlock);
+      $('#count-label').textContent = ahead ? 'Starts ' + short(ahead.from) : today > firstBlock ? 'Next block soon' : 'Starts ' + short(firstBlock);
       $('#phase').textContent = '';
     }
   }
