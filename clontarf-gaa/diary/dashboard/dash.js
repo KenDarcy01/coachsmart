@@ -172,9 +172,15 @@
         <img src="../icons/crest-white-edge.png" alt="">
         <div class="tt"><div class="club">Clontarf GAA · Diary dashboard</div>
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
-        <div class="me"><span>${esc(D.me)}</span><a class="link" href="../">← Diary</a> <button class="link" id="out">Sign out</button></div>
+        <div class="acts">
+          <button class="hbtn wide" id="reload" title="Load the latest"><span aria-hidden="true">↻</span><em>Refresh</em></button>
+          ${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="hbtn" id="pdf" title="Download or share what is on screen as a PDF"><span aria-hidden="true">⤓</span><em>PDF</em></button>'}
+          <a class="hbtn wide" href="../" title="Open the diary"><span aria-hidden="true">←</span><em>Diary</em></a>
+          <details class="acct"><summary title="${esc(D.me)}" aria-label="Account"><b>${esc((D.me || '?').slice(0, 1).toUpperCase())}</b><span aria-hidden="true">▾</span></summary>
+            <div class="menu"><small>Signed in as</small><strong>${esc(D.me)}</strong><a class="mi narrow" href="../">← Open the diary</a><button class="mi narrow" data-refresh="1">↻ Refresh</button><button id="out">Sign out</button></div></details>
+        </div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a><button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a></nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
       <p class="foot">${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
@@ -514,13 +520,14 @@
   });
   document.addEventListener('click', async e => {
     const t = e.target;
+    const ac = document.querySelector('details.acct[open]'); if (ac && !t.closest('details.acct')) ac.open = false;
     if (t.closest('#out')) { await sb.auth.signOut(); location.reload(); return; }
-    if (t.closest('#retry') || t.closest('#reload')) { load(); return; }
+    if (t.closest('#retry') || t.closest('#reload') || t.closest('[data-refresh]')) { load(); return; }
     const pb = t.closest('#pdf');
     if (pb) {
-      pb.disabled = true; pb.textContent = 'Making PDF…';
+      pb.disabled = true; pb.querySelector('em').textContent = 'Making PDF…';
       try { await pdf(); } catch (err) { console.error(err); alert('Could not make the PDF: ' + err.message); }
-      pb.disabled = false; pb.textContent = '⤓ PDF';
+      pb.disabled = false; pb.querySelector('em').textContent = 'PDF';
       return;
     }
     if (t.closest('[data-back]')) { closePlayer(); return; }
