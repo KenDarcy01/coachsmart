@@ -85,8 +85,3 @@ END $$;
 REVOKE EXECUTE ON FUNCTION public.pitch_booking_repeat(bigint, bigint, boolean, date) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.pitch_booking_repeat(bigint, bigint, boolean, date) TO authenticated;
 
--- Half pitches (club admin 2026-12-16): DCC Astro and Rugby Club AWP can be
--- booked as left or right halves, like the Clubhouse Astro. Existing
--- bookings stay whole-pitch. Admins can change this in Setup > edit pitch.
-UPDATE public.pitches SET split = 2
- WHERE club_id = 1 AND pitch_id IN (2, 4) AND name IN ('DCC Astro', 'Rugby Club AWP') AND split = 1;
