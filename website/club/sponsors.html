@@ -264,11 +264,27 @@ function render() {
       ${preview(cur, cur.team_id ? 'Team partner' : 'Club partner')}
       <p style="color:var(--muted);font-size:13px;margin-top:12px">${cur.team_id ? 'For ' + esc(clean(cur.team_name)) + ' only. ' : 'For the whole club. '}Shows on: ${PLACES.filter(([k]) => cur['on_' + (k === 'event' ? 'events' : k)]).map(p => p[1].toLowerCase()).join(', ') || 'nowhere'}${cur.starts_on || cur.ends_on ? ` · ${cur.starts_on ? 'from ' + cur.starts_on : ''} ${cur.ends_on ? 'until ' + cur.ends_on : ''}` : ''}</p></div>
      <div class="card"><h2>Last six months <small>times seen</small></h2>${hist(R)}</div>
+     ${slideCard(c, S)}
     </div>
    </div>
    <p class="privacy">Counted when the card has been on screen for a second in the new CoachSmart app (parents, coaches and club members). Never shown to or counted for children's own logins. Totals only: CoachSmart keeps no record of who saw it. People reached counts each person once in the month.</p>`}
   </div>`;
 }
+// Several live sponsors in one slot take turns on the same card (carousel,
+// Ken 2026-12-16); the club picks how long each one stays before it slides.
+const SLIDE_SECS = [3, 4, 5, 6, 8, 10, 15, 20, 30];
+function slideCard(c, S) {
+  const secs = Number(c.sponsor_slide_secs) || 5;
+  const opts = SLIDE_SECS.includes(secs) ? SLIDE_SECS : [...SLIDE_SECS, secs].sort((a, b) => a - b);
+  const slots = {}; S.filter(s => s.status === 'live').forEach(s => { const k = s.team_id ? clean(s.team_name) : 'Whole club'; slots[k] = (slots[k] || 0) + 1; });
+  const shared = Object.entries(slots).filter(([, n]) => n > 1).map(([k, n]) => `${esc(k)} (${n})`);
+  return `<div class="card noprint"><h2>Several sponsors</h2>
+   <p style="color:var(--muted);font-size:13px;margin:4px 0 12px">When more than one sponsor is live for the whole club, or for the same team, they take turns on the same card in the app. It slides to the next one on its own, and people can swipe too. Each sponsor is counted only when its own card is shown.</p>
+   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><label for="f_slide" style="font-weight:600">Slide to the next sponsor every</label>
+    <select id="f_slide" style="width:auto;margin:0;padding:7px 9px;border:1px solid #d6d9df;border-radius:10px;font-size:14px;background:#fff" onchange="saveSlide(this.value)">${opts.map(v => `<option value="${v}" ${v === secs ? 'selected' : ''}>${v} seconds</option>`).join('')}</select></div>
+   <p style="color:var(--muted);font-size:13px;margin-top:10px">${shared.length ? 'Taking turns now: ' + shared.join(', ') + '.' : 'Right now each slot has one live sponsor, so nothing slides.'}</p></div>`;
+}
+async function saveSlide(v) { await act({ action: 'settings', club_id: clubId, slide_secs: Number(v) }, 'slide', 'Saved. The app picks it up within 5 minutes.'); }
 function placeRows(R) {
   const max = Math.max(1, ...PLACES.map(([k]) => R.by_placement[k].views));
   return PLACES.map(([k, l]) => { const p = R.by_placement[k];
@@ -298,7 +314,7 @@ function editSheet(id) {
    <div class="ck"><label><input type="radio" name="f_col" value="" ${!s.card_colour ? 'checked' : ''}>CoachSmart dark</label><label><input type="radio" name="f_col" value="pick" ${s.card_colour ? 'checked' : ''}>Sponsor colour <input id="f_colour" type="color" value="${esc(s.card_colour || '#15302a')}" style="width:44px;height:28px;padding:0;margin:0 0 0 6px;vertical-align:middle"></label></div>
    <label class="fl">Sponsor for</label>
    <select id="f_team" onchange="teamPicked()"><option value="">The whole club</option>${(D.teams || []).map(t => `<option value="${t.team_id}" ${s.team_id === t.team_id ? 'selected' : ''}>${esc(clean(t.team_name))} only</option>`).join('')}</select>
-   <small id="f_team_note" style="color:var(--muted);display:block;margin:-4px 0 8px">A team sponsor shows on that team's events and live scores, in place of the club sponsor, never on Home.</small>
+   <small id="f_team_note" style="color:var(--muted);display:block;margin:-4px 0 8px">A team sponsor shows on that team's events and live scores, in place of the club sponsor, never on Home. If the team has more than one live sponsor, they take turns on the card.</small>
    <label class="fl">Show on</label>
    <div class="ck"><label id="f_home_l"><input type="checkbox" id="f_home" ${s.on_home ? 'checked' : ''}>Home</label><label><input type="checkbox" id="f_events" ${s.on_events ? 'checked' : ''}>Event screens</label><label><input type="checkbox" id="f_live" ${s.on_live ? 'checked' : ''}>Live scores</label></div>
    <div id="f_size_w"><label class="fl">Size on Home</label>
@@ -307,7 +323,7 @@ function editSheet(id) {
    <div class="two"><div><label class="fl">From (optional)</label><input id="f_from" type="date" value="${esc(s.starts_on || '')}"></div><div><label class="fl">Until (optional)</label><input id="f_to" type="date" value="${esc(s.ends_on || '')}"></div></div>
    <label class="fl">Status</label><select id="f_status">
     <option value="draft" ${s.status === 'draft' ? 'selected' : ''}>Draft: only club officers see it in the app, not counted</option>
-    <option value="live" ${s.status === 'live' ? 'selected' : ''}>Live: shown to parents and coaches, counted</option>
+    <option value="live" ${s.status === 'live' ? 'selected' : ''}>Live: shown to parents and coaches, counted (takes turns with other live sponsors in the same slot)</option>
     <option value="ended" ${s.status === 'ended' ? 'selected' : ''}>Ended: hidden, report kept</option></select>
    <button class="btn" onclick="saveSponsor(${id || 0})">Save</button>`);
   teamPicked();

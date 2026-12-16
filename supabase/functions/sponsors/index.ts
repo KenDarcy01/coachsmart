@@ -9,6 +9,9 @@
 //   club    { club_id, sponsor_id?, month? }  -> club, sponsors, report
 //   save    { club_id, sponsor: {...} }       -> saved sponsor
 //   logo    { club_id, sponsor_id, image (base64), mime }
+//   settings { club_id, slide_secs }           -> seconds per sponsor on the card
+// Several sponsors can be live in one slot (whole club, or one team); v3
+// slides between them (carousel, Ken 2026-12-16).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { decode as b64 } from "https://deno.land/std@0.168.0/encoding/base64.ts";
@@ -50,6 +53,7 @@ serve(async (req) => {
     if (a === "club") return ok(await clubData(sb, clubId, Number(body.sponsor_id) || null, String(body.month || "")));
     if (a === "save") return ok(await save(sb, clubId, body.sponsor || {}, user.id));
     if (a === "logo") return ok(await logo(sb, clubId, body));
+    if (a === "settings") return ok(await settings(sb, clubId, body));
     return fail("Unknown action.");
   } catch (e) {
     return fail((e as Error).message || "Something went wrong.", 400);
@@ -68,7 +72,7 @@ function addMonths(m: string, n: number) {
 
 async function clubData(sb: any, clubId: number, sponsorId: number | null, monthIn: string) {
   const { data: club } = await sb.from("clubs")
-    .select("club_id, club_name, crest, primary_colour, secondary_colour").eq("club_id", clubId).maybeSingle();
+    .select("club_id, club_name, crest, primary_colour, secondary_colour, sponsor_slide_secs").eq("club_id", clubId).maybeSingle();
   if (!club) throw new Error("Club not found.");
   const { data: rows } = await sb.from("club_sponsors").select("*").eq("club_id", clubId).order("sponsor_id", { ascending: false });
   const { data: teamRows } = await sb.from("teams").select("team_id, team_name").eq("club_id", clubId).order("team_name");
@@ -156,14 +160,6 @@ async function save(sb: any, clubId: number, s: any, uid: string) {
     on_home: !teamId && s.on_home !== false, on_events: s.on_events !== false, on_live: s.on_live !== false,
     starts_on: date(s.starts_on), ends_on: date(s.ends_on), updated_at: new Date().toISOString(),
   };
-  // One live sponsor for the whole club and one per team: going live ends
-  // the other live one in the same slot.
-  if (row.status === "live") {
-    let q = sb.from("club_sponsors").update({ status: "ended", updated_at: row.updated_at })
-      .eq("club_id", clubId).eq("status", "live").neq("sponsor_id", Number(s.sponsor_id) || 0);
-    q = teamId ? q.eq("team_id", teamId) : q.is("team_id", null);
-    await q;
-  }
   if (s.sponsor_id) {
     const { data, error } = await sb.from("club_sponsors").update(row)
       .eq("sponsor_id", Number(s.sponsor_id)).eq("club_id", clubId).select().maybeSingle();
@@ -173,6 +169,15 @@ async function save(sb: any, clubId: number, s: any, uid: string) {
   const { data, error } = await sb.from("club_sponsors").insert({ ...row, club_id: clubId, created_by: uid }).select().single();
   if (error) throw new Error("Couldn't add the sponsor.");
   return data;
+}
+
+// Seconds each sponsor stays on the card before the next one slides in.
+async function settings(sb: any, clubId: number, body: any) {
+  const secs = Math.round(Number(body.slide_secs));
+  if (!(secs >= 2 && secs <= 60)) throw new Error("Pick between 2 and 60 seconds.");
+  const { error } = await sb.from("clubs").update({ sponsor_slide_secs: secs }).eq("club_id", clubId);
+  if (error) throw new Error("Couldn't save the setting.");
+  return { slide_secs: secs };
 }
 
 async function logo(sb: any, clubId: number, body: any) {
