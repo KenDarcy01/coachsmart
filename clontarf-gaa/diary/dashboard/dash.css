@@ -23,8 +23,6 @@ button { cursor: pointer; }
 .tabs { max-width: 1200px; margin: 0 auto; display: flex; gap: 4px; padding: 0 12px; overflow-x: auto; }
 .tab { background: none; border: 0; color: rgba(255,255,255,.75); padding: 8px 12px; font-family: var(--heading-font); letter-spacing: .05em; text-transform: uppercase; font-size: 14px; border-bottom: 3px solid transparent; white-space: nowrap; }
 .tab.on { color: #fff; border-color: #fff; }
-#reload { margin-left: auto; }
-#reload, #pdf { text-transform: none; letter-spacing: 0; }
 
 .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 16px; }
@@ -151,3 +149,23 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { dis
 .grid th.c .sortby small { order: 2; }
 .nomatch { margin: 12px 0 0; }
 .back { margin: 0 0 12px; }
+
+/* Header right side: small pill buttons + account menu (16 Dec) */
+.acts { display: flex; align-items: center; gap: 6px; flex: none; }
+.hbtn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); color: #fff; font-family: var(--heading-font); font-size: 14px; letter-spacing: .03em; text-decoration: none; white-space: nowrap; }
+.hbtn:hover { background: rgba(255,255,255,.18); }
+.hbtn em { font-style: normal; }
+.hbtn span { font-size: 15px; line-height: 1; }
+.hbtn:disabled { opacity: .6; }
+.acct { position: relative; }
+.acct summary { list-style: none; display: inline-flex; align-items: center; gap: 4px; height: 34px; padding: 0 8px 0 3px; border-radius: 999px; border: 1px solid rgba(255,255,255,.35); background: rgba(255,255,255,.08); cursor: pointer; color: #fff; }
+.acct summary::-webkit-details-marker { display: none; }
+.acct summary b { width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--navy); display: grid; place-items: center; font-family: var(--heading-font); font-size: 14px; }
+.acct summary span { font-size: 11px; opacity: .8; }
+.acct .menu { position: absolute; right: 0; top: 42px; min-width: 230px; background: #fff; color: var(--ink); border-radius: 12px; box-shadow: 0 10px 30px rgba(20,28,45,.25); padding: 12px; display: flex; flex-direction: column; gap: 2px; z-index: 30; text-align: left; }
+.acct .menu small { color: var(--muted); font-size: 12px; }
+.acct .menu strong { font-size: 14px; word-break: break-all; margin-bottom: 8px; }
+.acct .menu button { border: 1px solid var(--rule); background: #fff; color: var(--red-dark); border-radius: 8px; padding: 8px 10px; text-align: left; font-weight: 600; }
+@media (max-width: 700px) { .hbtn em { display: none; } .hbtn { padding: 0; width: 34px; justify-content: center; } .acts { gap: 4px; } }
+.acct .menu .mi { display: none; border: 0; background: none; color: var(--navy); padding: 8px 2px; text-align: left; font-weight: 600; text-decoration: none; font-size: 15px; }
+@media (max-width: 700px) { .hbtn.wide { display: none; } .acct .menu .mi.narrow { display: block; } }
