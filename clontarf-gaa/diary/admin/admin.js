@@ -53,7 +53,7 @@
   let F = null;          // the form being edited on Programmes or Sessions
   let dirty = false;     // F has changes not saved yet
   let PV = null;         // the last preview
-  let pvDrafts = false, exSearch = '', demo = null;
+  let pvDrafts = false, exSearch = '';
   function pageFromHash() {
     const h = location.hash.replace('#', '');
     return PAGES.some(p => p[0] === h) ? h : 'programmes';
@@ -703,11 +703,10 @@
     const T = D.testing, t = team();
     const days = T.days.filter(d => d.team_id === teamId);
     const st = t.testing;
-    if (D.all && demo === null) call({ action: 'demo_load' }).then(j => { demo = j; if (page === 'testing') draw(); }).catch(() => { demo = false; });
     body(`<div class="cols" style="grid-template-columns:1fr 1fr">
       <section class="card"><div class="ch"><h2>${esc(teamShort(t.name))}: testing</h2></div>
         ${t.juvenile ? '<div class="msg warn">This is a juvenile team. Testing stays off until parental consent is set up.</div>'
-          : t.demo ? '<div class="msg warn">This team holds demo testing data (made-up players). Remove it below before setting up real testing.</div>'
+          : t.demo ? '<div class="msg warn">This team holds demo testing data (made-up players). It has to be removed before real testing is set up.</div>'
           : `<form id="ttform" class="row" style="align-items:flex-end">
             <label class="f">Testing<select name="live"><option value="1"${st && st.live ? ' selected' : ''}>Live</option><option value="0"${!st || !st.live ? ' selected' : ''}>Off</option></select></label>
             <label class="f">Players see<select name="players_see">${Object.entries(SEE).map(([k, l]) => `<option value="${k}"${(st ? st.players_see : 'own') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
@@ -726,19 +725,11 @@
         <table class="t stack"><thead><tr><th>Test</th><th>Unit</th><th>Better</th><th>Target</th><th></th></tr></thead><tbody>
           ${T.tests.map(x => `<tr><td><b>${esc(x.name)}</b>${x.has_results ? ' <span class="badge">results</span>' : ''}</td><td>${esc(x.unit)}</td><td class="small">${esc(BETTER[x.better] || x.better)}</td><td class="small">${esc(x.target || '')}</td><td>${D.all ? `<button class="link" data-edittest="${x.id}">Edit</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No tests yet.</td></tr>'}
         </tbody></table>
-      </section></div>
-      ${D.all ? demoCard() : ''}`);
+      </section></div>`);
     const f = $('#ttform');
     if (f) f.onsubmit = async e => { e.preventDefault(); try { await save({ action: 'testing_team_save', team: teamId, live: fv(f, 'live') === '1', players_see: fv(f, 'players_see') }, 'Testing saved.'); } catch (x) { toast(x.message, 7000); } };
   }
-  function demoCard() {
-    if (!demo) return `<section class="card"><h2>Demo data</h2><p class="muted">${demo === false ? 'Could not load.' : 'Loading…'}</p></section>`;
-    return `<section class="card"><h2>Demo data</h2><p class="help">Made-up players to try the testing screens. Never mixed with real CoachSmart data. Only coaches and diary admins see it.</p>
-      <table class="t"><thead><tr><th>Team</th><th>Demo data</th><th></th></tr></thead><tbody>
-      ${demo.teams.map(t => `<tr><td>${esc(teamShort(t.team_name))}</td><td>${t.demo ? `${t.demo.players} made-up players (${esc(t.demo.level)})` : t.juvenile ? '<span class="muted">Juvenile: not allowed</span>' : t.testing ? '<span class="muted">Has real testing</span>' : '<span class="muted">None</span>'}</td>
-        <td>${!t.demo && !t.juvenile && !t.testing ? `<select data-demolevel="${t.team_id}"><option value="senior">Senior numbers</option><option value="junior">Junior numbers</option></select> <button class="link" data-demoadd="${t.team_id}">Add demo data</button>` : ''}</td></tr>`).join('')}
-      </tbody></table>${demo.teams.some(t => t.demo) ? '<div class="row" style="margin-top:10px"><button class="btn ghost" data-democlear>Remove all demo data</button></div>' : ''}</section>`;
-  }
+
   function testPop(x) {
     const t = x || { name: '', unit: 'kg', better: 'higher', decimals: 1, how: '', target: '' };
     const n = v => v === null || v === undefined ? '' : esc(v);
@@ -964,18 +955,6 @@
     const eb = q('[data-editbat]'); if (eb) { batteryPop(D.testing.batteries.find(x => x.id === +eb.dataset.editbat)); return; }
     if (q('[data-addday]')) { dayPop(null); return; }
     const ed = q('[data-editday]'); if (ed) { dayPop(D.testing.days.find(x => x.id === +ed.dataset.editday)); return; }
-    const da = q('[data-demoadd]');
-    if (da) {
-      const level = ($(`[data-demolevel="${da.dataset.demoadd}"]`) || {}).value || 'senior';
-      da.disabled = true; da.textContent = 'Adding…';
-      try { await call({ action: 'demo_seed', team: +da.dataset.demoadd, level }); demo = null; await load(true); toast('Demo data added.'); } catch (x) { toast(x.message, 7000); da.disabled = false; da.textContent = 'Add demo data'; }
-      return;
-    }
-    if (q('[data-democlear]')) {
-      if (!confirm('Remove all of the club\'s demo testing data?')) return;
-      try { await call({ action: 'demo_clear' }); demo = null; await load(true); toast('Demo data removed.'); } catch (x) { toast(x.message, 7000); }
-      return;
-    }
 
     // Preview
     if (q('[data-publish]')) { publish(); return; }
@@ -988,7 +967,7 @@
       teamId = +t.value; store('diary-admin-team', String(teamId));
       blockId = null; sessionId = null; F = null; PV = null; pickBlock(); draw(); return;
     }
-    if (t.id === 'club') { if (!leave()) { t.value = clubId; return; } clubId = +t.value; teamId = null; blockId = null; demo = null; load(); return; }
+    if (t.id === 'club') { if (!leave()) { t.value = clubId; return; } clubId = +t.value; teamId = null; blockId = null; load(); return; }
     if (t.id === 'blockpick') { if (!leave()) { t.value = blockId; return; } blockId = +t.value; sessionId = null; F = null; draw(); return; }
     if (t.id === 'pvdrafts') { pvDrafts = t.checked; runPreview(); return; }
   });
