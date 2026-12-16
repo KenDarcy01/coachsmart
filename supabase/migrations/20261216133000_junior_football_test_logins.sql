@@ -4,10 +4,42 @@
 --
 -- Nobody can sign in with these logins and nothing can reach them:
 --  * email testplayer-113-NN@test.coachsmart.invalid (.invalid never delivers mail),
---  * no password, banned until 2999, no identities, no public.users row (so no CoachSmart
---    email or push list picks them up).
+--  * no password, banned until 2999, no identities,
+--  * NOT linked as CoachSmart users: no public.users row and no user_member_link, so no
+--    notification, email or push job can ever pick them up. Instead a small table
+--    diary_test_logins ties each test login to its made-up member and team, and the
+--    dashboard's player list (diary_dashboard_players) also reads it.
 -- testing_test_squad_remove(team) is extended to remove these logins too (their diary
 -- profiles and ticks go with them). It still never touches a real member or login.
+
+CREATE TABLE IF NOT EXISTS public.diary_test_logins (
+  user_id uuid PRIMARY KEY REFERENCES auth.users (id) ON DELETE CASCADE,
+  member_id bigint NOT NULL REFERENCES public.members (member_id) ON DELETE CASCADE,
+  team_id bigint NOT NULL REFERENCES public.teams (team_id) ON DELETE CASCADE
+);
+ALTER TABLE public.diary_test_logins ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON public.diary_test_logins FROM anon, authenticated;
+
+-- As before, plus a team's test logins (diary_test_logins).
+CREATE OR REPLACE FUNCTION public.diary_dashboard_players(p_team bigint)
+ RETURNS TABLE(user_id uuid, email text, first_name text, last_name text, phone text, date_of_birth date, emergency_name text, emergency_phone text, medical_notes text, created_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  SELECT p.user_id, lower(u.email), p.first_name, p.last_name, p.phone,
+         p.date_of_birth, p.emergency_name, p.emergency_phone, p.medical_notes, p.created_at
+    FROM public.diary_profiles p
+    JOIN auth.users u ON u.id = p.user_id
+   WHERE EXISTS (SELECT 1
+                   FROM public.user_member_link uml
+                   JOIN public.member_team_link mtl ON mtl.member_id = uml.member_id
+                  WHERE uml.user_id = p.user_id
+                    AND uml.status = 'active'
+                    AND mtl.team_id = p_team
+                    AND mtl.status = 'active')
+      OR EXISTS (SELECT 1 FROM public.diary_test_logins t WHERE t.user_id = p.user_id AND t.team_id = p_team);
+$function$;
 
 CREATE OR REPLACE FUNCTION public.testing_test_squad_remove(p_team bigint)
 RETURNS jsonb
@@ -18,19 +50,17 @@ AS $$
 DECLARE
   v_ids bigint[]; v_users uuid[]; v_days int; v_pat text := 'testplayer-' || p_team || '-%@test.coachsmart.invalid';
 BEGIN
-  -- Only made-up members: the demo code for THIS team, on no other team, and with no
-  -- login other than this team's test logins.
+  -- Only made-up members: the demo code for THIS team, on no other team, no real login.
   SELECT array_agg(m.member_id) INTO v_ids
     FROM public.members m
    WHERE m.unique_member_code LIKE 'DEMO-T' || p_team || '-%'
-     AND NOT EXISTS (SELECT 1 FROM public.member_team_link l WHERE l.member_id = m.member_id AND l.team_id <> p_team)
-     AND NOT EXISTS (SELECT 1 FROM public.user_member_link u JOIN auth.users au ON au.id = u.user_id
-                      WHERE u.member_id = m.member_id AND au.email NOT LIKE v_pat)
-     AND (m.user_id IS NULL OR EXISTS (SELECT 1 FROM auth.users au WHERE au.id = m.user_id AND au.email LIKE v_pat));
+     AND m.user_id IS NULL
+     AND NOT EXISTS (SELECT 1 FROM public.user_member_link u WHERE u.member_id = m.member_id)
+     AND NOT EXISTS (SELECT 1 FROM public.member_team_link l WHERE l.member_id = m.member_id AND l.team_id <> p_team);
   v_ids := COALESCE(v_ids, ARRAY[]::bigint[]);
-  SELECT array_agg(DISTINCT au.id) INTO v_users
-    FROM auth.users au JOIN public.user_member_link u ON u.user_id = au.id
-   WHERE u.member_id = ANY (v_ids) AND au.email LIKE v_pat;
+  SELECT array_agg(au.id) INTO v_users
+    FROM auth.users au JOIN public.diary_test_logins t ON t.user_id = au.id
+   WHERE t.team_id = p_team AND au.email LIKE v_pat;
   v_users := COALESCE(v_users, ARRAY[]::uuid[]);
 
   DELETE FROM public.event_attendance WHERE member_id = ANY (v_ids);
@@ -42,9 +72,8 @@ BEGIN
   DELETE FROM public.member_team_role_link r USING public.member_team_link l
    WHERE r.member_team_id = l.member_team_id AND l.member_id = ANY (v_ids);
   DELETE FROM public.member_team_link WHERE member_id = ANY (v_ids);
-  DELETE FROM public.user_member_link WHERE member_id = ANY (v_ids);
   DELETE FROM public.members WHERE member_id = ANY (v_ids);              -- their results and absences go too
-  DELETE FROM auth.users WHERE id = ANY (v_users) AND email LIKE v_pat;  -- their diary profiles and ticks go too
+  DELETE FROM auth.users WHERE id = ANY (v_users) AND email LIKE v_pat;  -- their diary profiles, ticks and test links go too
 
   -- The team's test days and everything entered on them (the testing set-up stays).
   WITH gone AS (DELETE FROM public.testing_days WHERE team_id = p_team RETURNING 1)
@@ -74,6 +103,7 @@ BEGIN
              FROM public.members mm JOIN public.member_team_link l ON l.member_id = mm.member_id AND l.team_id = v_team AND l.status = 'active'
             WHERE mm.unique_member_code LIKE 'DEMO-T' || v_team || '-%' AND mm.user_id IS NULL
               AND NOT EXISTS (SELECT 1 FROM public.user_member_link u WHERE u.member_id = mm.member_id)
+              AND NOT EXISTS (SELECT 1 FROM public.diary_test_logins t WHERE t.member_id = mm.member_id)
             ORDER BY mm.member_id LOOP
     v_n := v_n + 1;
     v_uid := gen_random_uuid();
@@ -85,8 +115,7 @@ BEGIN
             '{"provider":"email","providers":["email"],"test_player":true}'::jsonb,
             jsonb_build_object('first_name', m.first_name, 'last_name', m.last_name, 'test_player', true),
             now(), now(), '', '', '', '');
-    UPDATE public.members SET user_id = v_uid WHERE member_id = m.member_id;
-    INSERT INTO public.user_member_link (user_id, member_id, status) VALUES (v_uid, m.member_id, 'active');
+    INSERT INTO public.diary_test_logins (user_id, member_id, team_id) VALUES (v_uid, m.member_id, v_team);
     INSERT INTO public.diary_profiles (user_id, first_name, last_name, created_at, updated_at)
     VALUES (v_uid, m.first_name, m.last_name, DATE '2026-11-01' + time '19:00', now());
 
