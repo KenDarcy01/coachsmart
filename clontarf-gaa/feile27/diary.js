@@ -258,8 +258,16 @@
   // ---- the day's timeline ----
   // Times show only where they matter: team sessions, matches, and anything
   // with a set time (like parkrun). Home work can be done whenever suits.
+  // After the Christmas block (F.PLAN_END) the diary shows only CoachSmart events.
+  const AFTER = { key: 'later', name: 'After Christmas', aim: 'Team sessions show here once the coaches add them in CoachSmart.' };
+  const afterPlan = d => d > F.PLAN_END;
+  function csOnlyDay(d) {
+    const team = cs && cs.weeks.has(monday(d)) ? (cs.byDate[d] || []).map(fromCs).sort((a, b) => mins(a.start) - mins(b.start)) : [];
+    const items = team.map(e => ({ t: e.start, end: e.end, kind: e.kind, title: e.title, detail: e.detail }));
+    return { d, phase: AFTER, hol: null, team, code: 'later', items, tags: team.map(e => ({ k: e.kind, t: e.title })) };
+  }
   function planDay(d) {
-    const plan = planDayRaw(d);
+    const plan = afterPlan(d) ? csOnlyDay(d) : planDayRaw(d);
     plan.items.forEach(i => { if (!i.fixed && !['team', 'snc', 'match'].includes(i.kind)) { i.t = ''; i.end = null; } });
     return plan;
   }
@@ -315,7 +323,7 @@
     save();
   }
   const dayTicks = plan => {
-    const ids = F.habitsFor(plan.d).map(h => 'h:' + h.id);
+    const ids = afterPlan(plan.d) ? [] : F.habitsFor(plan.d).map(h => 'h:' + h.id);
     plan.items.filter(i => i.session || i.kind === 'team' || i.kind === 'snc' || i.kind === 'match').forEach((i, n) => ids.push('i:' + n));
     return { total: ids.length, done: ids.filter(id => ticked(plan.d, id)).length };
   };
@@ -379,7 +387,7 @@
     const d = current;
     const tip = F.FOOD_TIPS[Math.round(parse(d) / DAY) % F.FOOD_TIPS.length];
     const nw = nextWeekend(d), toFeile = daysTo(nw, d);
-    const challenge = F.challengeOf(d);
+    const challenge = afterPlan(d) ? null : F.challengeOf(d);
     let tickIdx = 0;
 
     const rows = plan.items.map(it => {
@@ -405,7 +413,7 @@
         <div class="ph">
           <div><div class="pd">${esc(longDate(d))}</div>
           <div class="pm">${esc(plan.phase.name)}${plan.hol ? ' · ' + esc(plan.hol.name) : ''}${toFeile > 0 ? ` · ${toFeile} days to ${esc(nw.name)}` : ''}</div></div>
-          <div class="score" aria-label="${t.done} of ${t.total} done"><b>${t.done}</b>/${t.total}</div>
+          ${t.total ? `<div class="score" aria-label="${t.done} of ${t.total} done"><b>${t.done}</b>/${t.total}</div>` : ''}
         </div>
         <div class="tags">${plan.tags.map(x => `<span class="tag k-${x.k}">${esc(x.t)}</span>`).join('')}</div>
         ${plan.phase.key === 'feile' || !plan.phase.aim ? '' : `<p class="aim">${esc(plan.phase.aim)}</p>`}
@@ -414,9 +422,9 @@
       ${plan.notes && plan.notes.length ? `<section class="card coach"><h2>From your coaches</h2>${plan.notes.map(n => `<p>${esc(n)}</p>`).join('')}</section>` : ''}
       ${challenge ? `<section class="card ch"><h2>Challenge of the day</h2><p>${esc(challenge)}</p><label class="hab"><input type="checkbox" data-tick="ch" ${ticked(d, 'ch') ? 'checked' : ''}><span>Done it</span></label></section>` : ''}
       ${groupsCard()}
-      <section class="card"><h2>Today's habits</h2>
+      ${afterPlan(d) ? '' : `<section class="card"><h2>Today's habits</h2>
         ${F.habitsFor(d).map(h => `<label class="hab"><input type="checkbox" data-tick="h:${h.id}" ${ticked(d, 'h:' + h.id) ? 'checked' : ''}><span><b>${esc(h.n)}</b><small>${esc(h.d)}</small></span></label>${h.v ? watchLink(h.n, h.v) : ''}`).join('')}
-      </section>
+      </section>`}
       <section class="card food"><h2>Eating well</h2><p class="tip">${esc(tip)}</p>
         <p><a href="fuel/">Open the full Fuel for Féile guide ›</a></p><details><summary>What good eating looks like</summary><ul>${F.EATING.map(x => `<li><b>${esc(x.t)}.</b> ${esc(x.d)}</li>`).join('')}</ul></details>
       </section>`;
