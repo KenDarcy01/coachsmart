@@ -34,7 +34,7 @@ window.ACCOUNT = (function () {
   const PREVIEW = new URLSearchParams(location.search).has('preview') && window.parent !== window;
   let previewDay = null;
   const pickKey = () => 'diary-team:' + user.id;
-  const CREST = '../images/clontarf-crest.png';
+  const CREST = 'icons/crest-white-edge.png';
 
   // ---- screens drawn over the page ----
   function gate(html) {

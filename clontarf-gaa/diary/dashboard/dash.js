@@ -67,7 +67,7 @@
 
   // ---- state ----
   let sb = null, D = null, P = null;
-  let view = location.hash === '#setup' ? 'setup' : location.hash === '#testing' ? 'testing' : 'squad', TH = null, tsLoaded = null, week = monday(todayIso()), sortBy = 'name', player = null, msg = '';
+  let view = location.hash === '#setup' ? 'setup' : location.hash === '#testing' ? 'testing' : 'squad', TH = null, tsLoaded = null, week = monday(todayIso()), sortBy = 'name', sortDir = 1, query = '', player = null, msg = '';
   let teamId = new URLSearchParams(location.search).get('team') || (() => { try { return localStorage.getItem('diary-dash-team'); } catch (e) { return null; } })();
   const tickOf = {};   // user_id -> day -> ticks
   const savedAt = {};  // user_id -> latest updated_at
@@ -166,15 +166,15 @@
   function centre(html) { $('#app').innerHTML = `<div class="centre"><div class="box">${html}</div></div>`; }
 
   function shell(body) {
-    const tab = (k, l) => `<button class="tab${view === k ? ' on' : ''}" data-view="${k}">${l}</button>`;
+    const tab = (k, l) => `<button class="tab${view === k || (k === 'squad' && view === 'player') ? ' on' : ''}" data-view="${k}">${l}</button>`;
     $('#app').innerHTML = `
       <header class="top"><div class="top-in">
-        <img src="../../images/clontarf-crest.png" alt="">
+        <img src="../icons/crest-white-edge.png" alt="">
         <div class="tt"><div class="club">Clontarf GAA · Diary dashboard</div>
           ${D.teams.length > 1 ? `<select id="teamsel" class="teamsel" aria-label="Team">${D.teams.map(t => `<option value="${t.team_id}"${t.team_id === D.team.team_id ? ' selected' : ''}>${esc(t.team_name)}</option>`).join('')}</select>` : `<h1>${esc(D.team.team_name)}</h1>`}</div>
         <div class="me"><span>${esc(D.me)}</span><a class="link" href="../">← Diary</a> <button class="link" id="out">Sign out</button></div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${player ? tab('player', esc(name(player))) : ''}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a><button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a><button class="tab" id="reload" title="Load the latest">↻ Refresh</button>${view === 'admins' || view === 'setup' || view === 'testing' || !P ? '' : '<button class="tab" id="pdf" title="Download or share what is on screen as a PDF">⤓ PDF</button>'}</nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
       <p class="foot">${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
@@ -204,13 +204,24 @@
     const liftIds = [...new Set(rows.flatMap(r => Object.keys(r.w.lifts)))];
     // Lifts planned this week, so their columns show even before anyone logs.
     for (let i = 0; i < 7; i++) (D.players[0] ? P.items(D.players[0].email, add(week, i)) : []).forEach(x => { if (x.s.track && !liftIds.includes(x.s.track.id)) liftIds.push(x.s.track.id); });
-    const sorters = {
-      name: (a, b) => name(a.p).localeCompare(name(b.p)),
-      done: (a, b) => (pct(b.w.done, b.w.total) ?? -1) - (pct(a.w.done, a.w.total) ?? -1) || sorters.name(a, b),
-      least: (a, b) => (pct(a.w.done, a.w.total) ?? 101) - (pct(b.w.done, b.w.total) ?? 101) || sorters.name(a, b),
-      recent: (a, b) => String(savedAt[b.p.user_id] || '').localeCompare(String(savedAt[a.p.user_id] || ''))
+    // Sorted by the column header tapped (tap again to flip); blanks always go last.
+    const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; };
+    const val = r => {
+      if (sortBy === 'name') return name(r.p).toLowerCase();
+      if (/^d[0-6]$/.test(sortBy)) { const s = r.w.days[+sortBy[1]]; return s.total ? s.done / s.total + s.done / 1000 : null; }
+      if (sortBy === 'week') return r.w.total ? r.w.done / r.w.total + r.w.done / 1000 : null;
+      if (sortBy === 'bw') return num(r.w.bw);
+      if (sortBy.startsWith('lift:')) return num(r.w.lifts[sortBy.slice(5)]);
+      if (sortBy === 'saved') return savedAt[r.p.user_id] || null;
+      return null;
     };
-    rows.sort(sorters[sortBy]);
+    const byName = (a, b) => name(a.p).localeCompare(name(b.p));
+    rows.sort((a, b) => {
+      const x = val(a), y = val(b);
+      if (x === null || y === null) return x === y ? byName(a, b) : x === null ? 1 : -1;
+      const c = typeof x === 'string' ? x.localeCompare(y) : x - y;
+      return c * sortDir || byName(a, b);
+    });
 
     const planned = rows.reduce((a, r) => a + r.w.total, 0), done = rows.reduce((a, r) => a + r.w.done, 0);
     const active = rows.filter(r => r.w.done || r.w.bw || Object.keys(r.w.lifts).length).length;
@@ -222,11 +233,17 @@
     const { rows, liftIds, planned, done, active, bws } = squadData();
     const tile = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
 
-    const head = `<tr><th class="nm">Player</th>${DOW.map((x, i) => `<th class="c${add(week, i) === todayIso() ? ' today' : ''}">${x}<small>${+add(week, i).slice(8)}</small></th>`).join('')}
-      <th class="c">Week</th>${P.bw ? '<th>Bodyweight</th>' : ''}${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}<th>Last saved</th></tr>`;
+    // Tap a heading to sort by it; tap again to flip. Numbers start highest first.
+    const th = (key, label, cls = '', sub = '') => {
+      const on = sortBy === key, arrow = on ? (sortDir === 1 ? '▲' : '▼') : '';
+      return `<th class="${cls}${on ? ' sorted' : ''}" aria-sort="${on ? (sortDir === 1 ? 'ascending' : 'descending') : 'none'}"><button type="button" class="sortby" data-sort="${esc(key)}">${label}${arrow ? `<i>${arrow}</i>` : ''}${sub ? `<small>${sub}</small>` : ''}</button></th>`;
+    };
+    const head = `<tr>${th('name', 'Player', 'nm')}${DOW.map((x, i) => th('d' + i, x, 'c' + (add(week, i) === todayIso() ? ' today' : ''), +add(week, i).slice(8))).join('')}
+      ${th('week', 'Week', 'c')}${P.bw ? th('bw', 'Bodyweight') : ''}${liftIds.map(id => th('lift:' + id, esc(liftName(id)))).join('')}${th('saved', 'Last saved')}</tr>`;
+    const q = query.trim().toLowerCase();
     const body = rows.map(({ p, w }) => {
       const pc = pct(w.done, w.total);
-      return `<tr data-player="${esc(p.user_id)}">
+      return `<tr data-player="${esc(p.user_id)}" data-name="${esc(name(p).toLowerCase())}"${q && !name(p).toLowerCase().includes(q) ? ' hidden' : ''}>
         <td class="nm"><b>${esc(name(p))}</b>${p.medical_notes ? ' <span class="flag" title="Has injury or medical notes">✚</span>' : ''}</td>
         ${w.days.map(s => cell(s, s.d, ticks(p, s.d))).join('')}
         <td class="c wk"><b>${w.done}/${w.total}</b>${pc !== null ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ''}</td>
@@ -239,11 +256,10 @@
       <div class="tiles">${tile(D.players.length, 'players signed up')}${tile(active, 'logged something this week')}${tile(planned ? pct(done, planned) + '%' : '–', `sessions ticked (${done} of ${planned})`)}${P.bw ? tile(bws, 'Monday bodyweights') : ''}</div>
       <section class="card">
         <div class="ch"><h2>Squad this week</h2>
-          <label class="sort">Sort <select id="sort">
-            ${[['name', 'Name'], ['done', 'Most done'], ['least', 'Least done'], ['recent', 'Last saved']].map(([k, l]) => `<option value="${k}"${sortBy === k ? ' selected' : ''}>${l}</option>`).join('')}
-          </select></label></div>
+          ${D.players.length ? `<label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search by name" aria-label="Search players by name" value="${esc(query)}" autocomplete="off"></label>` : ''}</div>
         ${D.players.length ? `<div class="scroll"><table class="grid">${head}${body}</table></div>
-        <p class="legend"><span class="c full">all done</span><span class="c part">some done</span><span class="c miss">none, day passed</span><span class="c due">to do</span> Tap a player for their history.</p>`
+        <p class="muted nomatch" id="nomatch"${q && !rows.some(r => name(r.p).toLowerCase().includes(q)) ? '' : ' hidden'}>No player matches “<span>${esc(query)}</span>”.</p>
+        <p class="legend"><span class="c full">all done</span><span class="c part">some done</span><span class="c miss">none, day passed</span><span class="c due">to do</span> Tap a player for their history. Tap a column heading to sort.</p>`
         : '<p class="muted">No players have signed in to the diary yet.</p>'}
       </section>`);
   }
@@ -263,7 +279,8 @@
       return `<li><span class="dd">${DOW[dow(s.d) - 1]} ${+s.d.slice(8)}</span><span>${s.items.map(x => `<span class="chip ${t[x.id] ? 'yes' : s.d < todayIso() ? 'no' : ''}">${t[x.id] ? '✓' : '○'} ${esc(x.name)}</span>`).join('')}</span></li>`;
     }).join('');
 
-    shell(`<section class="card"><h2>${esc(name(p))}</h2><div class="info">${info}</div>
+    shell(`<p class="back"><button type="button" class="small" data-back="1">← All players</button></p>
+      <section class="card"><h2>${esc(name(p))}</h2><div class="info">${info}</div>
         ${p.medical_notes ? `<div class="med"><span>Injuries or medical notes</span><p>${esc(p.medical_notes)}</p></div>` : ''}</section>
       <section class="card"><h2>Week by week</h2>
         ${stats.length ? `<div class="scroll"><table class="grid hist"><tr><th class="nm">Week</th><th class="c">Sessions</th>${P.bw ? '<th>Bodyweight</th>' : ''}${liftIds.map(id => `<th>${esc(liftName(id))}</th>`).join('')}</tr>
@@ -312,7 +329,7 @@
     libs = libs || (async () => {
       if (!window.jspdf) { await script(PDF_LIBS[0]); await script(PDF_LIBS[1]); }
       try {
-        const blob = await (await fetch('../../images/clontarf-crest.png')).blob();
+        const blob = await (await fetch('../icons/crest-white-edge.png')).blob();
         crest = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(blob); });
       } catch (e) { crest = ''; }
     })().catch(e => { libs = null; throw e; });
@@ -471,7 +488,7 @@
 
   // ---- sign in ----
   function signIn(err = '') {
-    centre(`<img src="../../images/clontarf-crest.png" alt="" class="crest">
+    centre(`<img src="../icons/crest-white-edge.png" alt="" class="crest">
       <h2>Diary dashboard</h2><p class="muted">For diary admins. Sign in with your CoachSmart email and password.</p>
       ${err ? `<p class="err">${esc(err)}</p>` : ''}
       <form id="signin"><label>Email<input name="email" type="email" autocomplete="email" required></label>
@@ -506,10 +523,13 @@
       pb.disabled = false; pb.textContent = '⤓ PDF';
       return;
     }
-    const v = t.closest('[data-view]'); if (v) { view = v.dataset.view; render(); return; }
+    if (t.closest('[data-back]')) { closePlayer(); return; }
+    const so = t.closest('[data-sort]');
+    if (so) { const k = so.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } render(); return; }
+    const v = t.closest('[data-view]'); if (v) { if (view === 'player' && history.state && history.state.dashPlayer) history.back(); view = v.dataset.view; player = null; render(); return; }
     const w = t.closest('[data-week]'); if (w && w.dataset.week) { week = w.dataset.week; render(); return; }
     const pr = t.closest('[data-player]');
-    if (pr) { player = D.players.find(p => p.user_id === pr.dataset.player); view = 'player'; render(); window.scrollTo(0, 0); return; }
+    if (pr) { openPlayer(pr.dataset.player); return; }
     const rm = t.closest('[data-remove]');
     if (rm && confirm(`Remove ${rm.dataset.email} as a diary admin?`)) {
       try { D.admins = (await call({ action: 'admin_remove', id: +rm.dataset.remove })).admins; } catch (err) { msg = err.message; }
@@ -517,9 +537,38 @@
     }
   });
   document.addEventListener('change', e => {
-    if (e.target.id === 'sort') { sortBy = e.target.value; render(); }
     if (e.target.id === 'teamsel') { teamId = e.target.value; player = null; if (view === 'player') view = 'squad'; week = monday(todayIso()); load(); }
   });
+
+  // Name search: hide rows as you type (no redraw, so the box keeps focus).
+  document.addEventListener('input', e => {
+    if (e.target.id !== 'q') return;
+    query = e.target.value;
+    const q = query.trim().toLowerCase();
+    let any = false;
+    document.querySelectorAll('tr[data-name]').forEach(tr => { const hit = !q || tr.dataset.name.includes(q); tr.hidden = !hit; any = any || hit; });
+    const nm = document.getElementById('nomatch');
+    if (nm) { nm.hidden = any; nm.querySelector('span').textContent = query; }
+  });
+
+  // Opening a player is a step inside the page: the browser or phone Back button,
+  // and the ← All players button, both come back to the squad where you were.
+  let squadScroll = 0;
+  function openPlayer(id) {
+    const p = D.players.find(x => x.user_id === id);
+    if (!p) return;
+    squadScroll = window.scrollY;
+    player = p; view = 'player';
+    history.pushState({ dashPlayer: id }, '');
+    render(); window.scrollTo(0, 0);
+  }
+  function closePlayer() {
+    if (history.state && history.state.dashPlayer) { history.back(); return; }   // popstate draws the squad
+    showSquad();
+  }
+  function showSquad() { player = null; view = 'squad'; render(); window.scrollTo(0, squadScroll); }
+  window.addEventListener('popstate', () => { if (view === 'player') showSquad(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && view === 'player') closePlayer(); });
 
   async function boot() {
     if (!window.supabase) await new Promise(r => { const s = document.createElement('script'); s.src = SDK; s.onload = s.onerror = r; document.head.appendChild(s); });

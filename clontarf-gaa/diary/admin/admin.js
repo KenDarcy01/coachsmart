@@ -93,7 +93,7 @@
     load();
   }
   function signIn(msg = '') {
-    centre(`<img src="../../images/clontarf-crest.png" alt="" width="64" height="64"><h2>Diary admin</h2>
+    centre(`<img src="../icons/crest-white-edge.png" alt="" width="64" height="64"><h2>Diary admin</h2>
       <p class="muted">Sign in with your CoachSmart email and password.</p>${msg ? `<p class="err">${esc(msg)}</p>` : ''}
       <form id="signin"><label class="f">Email<input name="email" type="email" autocomplete="email" required></label>
       <label class="f">Password<input name="password" type="password" autocomplete="current-password" required></label>
@@ -161,7 +161,7 @@
       : t.published_at ? `<span class="state" title="${esc(t.published_by || '')}">Published ${esc(ago(t.published_at))}</span>` : `<span class="state">Not published yet</span>`;
     $('#app').innerHTML = `
       <header class="top"><div class="top-in">
-        <img src="../../images/clontarf-crest-white-border.png" alt="">
+        <img src="../icons/crest-white-edge.png" alt="">
         <div class="tt"><div class="club">${esc(D.club.name)}</div><h1>Diary admin</h1></div>
         <div class="picker">
           ${D.clubs.length > 1 ? `<select id="club" aria-label="Club">${D.clubs.map(c => `<option value="${c.club_id}"${c.club_id === clubId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
