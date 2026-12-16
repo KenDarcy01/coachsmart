@@ -118,13 +118,6 @@ h3{font-family:var(--head);font-weight:600;font-size:19px;color:var(--navy);marg
 .gap p{margin:0;font-size:14.5px}
 
 /* Checklists */
-.checks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,1fr);gap:8px 18px}
-@media (max-width:600px){.checks{grid-template-columns:1fr}}
-.checks label{display:flex;gap:10px;align-items:flex-start;cursor:pointer;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:15px}
-.checks input{appearance:none;-webkit-appearance:none;width:22px;height:22px;border:2px solid var(--faint);border-radius:6px;flex:none;margin:0;display:grid;place-items:center;background:#fff}
-.checks input:checked{background:var(--red);border-color:var(--red)}
-.checks input:checked::after{content:"";width:6px;height:11px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg) translate(-1px,-1px)}
-.checks input:checked+span{color:var(--muted)}
 
 /* Split photo band */
 .split{display:grid;grid-template-columns:1fr 1fr;gap:28px;align-items:start}
@@ -155,8 +148,6 @@ h3{font-family:var(--head);font-weight:600;font-size:19px;color:var(--navy);marg
 .adult li{margin:4px 0}
 .adult p{color:var(--muted);margin:10px 0 0;font-size:15px}
 
-/* Fridge sheet */
-.fridge-head{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;margin-bottom:14px}
 .btn{font-family:var(--head);font-size:14px;letter-spacing:.08em;text-transform:uppercase;border:0;background:var(--red);color:#fff;border-radius:999px;padding:10px 18px;cursor:pointer;display:inline-flex;gap:8px;align-items:center;text-decoration:none}
 .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
 .small{font-size:13px;color:var(--faint)}
@@ -166,15 +157,6 @@ footer{padding:30px 0 50px;color:var(--muted);font-size:12.5px}
 footer .in{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
 footer img{width:30px;height:30px}
 
-/* Print: fridge sheet only */
-@media print{
-  body *{visibility:hidden}
-  #fridge,#fridge *{visibility:visible}
-  #fridge{position:absolute;left:0;top:0;width:100%;background:#fff;border:0;padding:0}
-  #fridge .btn,#fridge .small{display:none}
-  .checks label{border-color:#ccc}
-  .checks input{border-color:#999}
-}
 footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width:100%;margin:8px 0 0}footer nav.fnav a{font-family:Oswald,var(--head,sans-serif);font-size:13px;font-weight:500;letter-spacing:.06em;text-transform:uppercase;text-decoration:none;color:#1B3A6B;border:1px solid #E3E7F0;background:#fff;border-radius:999px;padding:6px 14px;line-height:1.3}footer nav.fnav a:hover{border-color:#ED1B2E;color:#C6101F}footer nav.fnav a.home{background:#ED1B2E;border-color:#ED1B2E;color:#fff}
 </style>
 <!-- Icons: Font Awesome Free by Fonticons, Inc. (https://fontawesome.com), CC BY 4.0 -->
@@ -186,12 +168,12 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
     <img src="../../images/clontarf-crest.png" alt="Clontarf GAA crest">
     <a class="club" href="../">Clontarf GAA<small>Girls 2012 · Road to Féile</small></a>
     <nav aria-label="Sections">
-      <a href="#rules">Fuel rules</a><a href="#plate">Your plate</a><a href="#drink">Drinks</a><a href="#training">A typical day</a><a href="#christmas">Christmas</a><a href="#ideas">Snacks</a><a href="#fridge">Fridge sheet</a>
+      <a href="#rules">Fuel rules</a><a href="#plate">Your plate</a><a href="#drink">Drinks</a><a href="#training">A typical day</a><a href="#christmas">Christmas</a><a href="#ideas">Snacks</a>
     </nav>
   </div>
 </header>
 <div class="jump" aria-label="Jump to">
-  <a href="#rules"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg> Rules</a><a href="#plate"><svg class="i" aria-hidden="true"><use href="#i-utensils"/></svg> Plate</a><a href="#drink"><svg class="i" aria-hidden="true"><use href="#i-droplet"/></svg> Drinks</a><a href="#training"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg> Typical day</a><a href="#christmas"><svg class="i" aria-hidden="true"><use href="#i-snowflake"/></svg> Christmas</a><a href="#ideas"><svg class="i" aria-hidden="true"><use href="#i-basket-shopping"/></svg> Snacks</a><a href="#fridge"><svg class="i" aria-hidden="true"><use href="#i-list-check"/></svg> Fridge sheet</a>
+  <a href="#rules"><svg class="i" aria-hidden="true"><use href="#i-star"/></svg> Rules</a><a href="#plate"><svg class="i" aria-hidden="true"><use href="#i-utensils"/></svg> Plate</a><a href="#drink"><svg class="i" aria-hidden="true"><use href="#i-droplet"/></svg> Drinks</a><a href="#training"><svg class="i" aria-hidden="true"><use href="#i-clock"/></svg> Typical day</a><a href="#christmas"><svg class="i" aria-hidden="true"><use href="#i-snowflake"/></svg> Christmas</a><a href="#ideas"><svg class="i" aria-hidden="true"><use href="#i-basket-shopping"/></svg> Snacks</a>
 </div>
 
 <section class="hero">
@@ -344,29 +326,6 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
   </div>
 </section>
 
-<section class="band alt" id="fridge">
-  <div class="in">
-    <div class="sh"><div class="ic"><svg class="i" aria-hidden="true"><use href="#i-list-check"/></svg></div><div><h2>My fridge sheet</h2><p>Tick them off on your phone, or print it for the fridge.</p></div></div>
-    <div class="fridge-head">
-      <span class="small">Ticks are saved on this phone only.</span>
-      <span><button class="btn ghost" id="reset" type="button">Clear ticks</button> <button class="btn" id="print" type="button"><svg class="i" aria-hidden="true"><use href="#i-print"/></svg> Print</button></span>
-    </div>
-    <ul class="checks" data-key="fridge">
-      <li><label><input type="checkbox"><span>Breakfast every day, even a quick one</span></label></li>
-      <li><label><input type="checkbox"><span>3 meals and 2 to 3 snacks a day</span></label></li>
-      <li><label><input type="checkbox"><span>Water bottle filled and with me all day</span></label></li>
-      <li><label><input type="checkbox"><span>Proper snack after school on training days</span></label></li>
-      <li><label><input type="checkbox"><span>Milk, yoghurt or a sandwich within an hour of finishing</span></label></li>
-      <li><label><input type="checkbox"><span>Energy, repair and colour on my dinner plate</span></label></li>
-      <li><label><input type="checkbox"><span>3 to 4 milk, yoghurt or cheese a day for strong bones</span></label></li>
-      <li><label><input type="checkbox"><span>Meat, eggs or beans a few times a week for iron</span></label></li>
-      <li><label><input type="checkbox"><span>Vitamin D in winter (ask at home)</span></label></li>
-      <li><label><input type="checkbox"><span>No energy drinks</span></label></li>
-      <li><label><input type="checkbox"><span>About 9 hours sleep</span></label></li>
-      <li><label><input type="checkbox"><span>Match day: familiar food, nothing new</span></label></li>
-    </ul>
-  </div>
-</section>
 
 <footer>
   <div class="in">
@@ -384,19 +343,6 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
     tabs.forEach(function(x){x.setAttribute('aria-selected',x===b?'true':'false')});
     document.querySelectorAll('.tp').forEach(function(d){d.classList.toggle('on',d.id==='day-'+b.dataset.day)});
   })});
-  // Checklists remembered on this device
-  document.querySelectorAll('.checks[data-key]').forEach(function(list){
-    var key='feile27-fuel-'+list.dataset.key,boxes=list.querySelectorAll('input'),saved=[];
-    try{saved=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}
-    boxes.forEach(function(b,i){b.checked=!!saved[i];b.addEventListener('change',function(){
-      try{localStorage.setItem(key,JSON.stringify([].map.call(boxes,function(x){return x.checked})))}catch(e){}
-    })});
-  });
-  document.getElementById('reset').addEventListener('click',function(){
-    document.querySelectorAll('#fridge input').forEach(function(b){b.checked=false});
-    try{localStorage.removeItem('feile27-fuel-fridge')}catch(e){}
-  });
-  document.getElementById('print').addEventListener('click',function(){window.print()});
 })();
 </script>
 </body>
