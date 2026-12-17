@@ -95,7 +95,7 @@ async function clubData(sb: any, clubId: number, sponsorId: number | null, month
   const inMonth = (counts || []).filter((c: any) => c.day >= month);
 
   const byPlacement: Record<string, { views: number; taps: number }> = {
-    home: { views: 0, taps: 0 }, event: { views: 0, taps: 0 }, live: { views: 0, taps: 0 } };
+    home: { views: 0, taps: 0 }, event: { views: 0, taps: 0 }, live: { views: 0, taps: 0 }, sponsors: { views: 0, taps: 0 } };
   const byTeam = new Map<number, { views: number; taps: number }>();
   let views = 0, taps = 0;
   for (const c of inMonth) {

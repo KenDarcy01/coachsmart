@@ -158,11 +158,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const clubId = Number(new URLSearchParams(location.search).get('club')) || null;
-let T = null, L = null, saved = null, dirty = false, P = { sponsor: null, funds: [], news: [], nl: null, imp: [] };
-const KEYS = ['partner', 'fundraisers', 'newsletter', 'notices', 'socials', 'matches'];
-const NAME = { partner: 'Club partner', fundraisers: 'Fundraisers', newsletter: 'Newsletter', notices: 'Club notices', socials: 'From our socials', matches: 'Matches' };
+let T = null, L = null, saved = null, dirty = false, P = { sponsor: null, all: [], funds: [], news: [], nl: null, imp: [] };
+const KEYS = ['partner', 'sponsors', 'fundraisers', 'newsletter', 'notices', 'socials', 'matches'];
+const NAME = { partner: 'Club partner', sponsors: 'Our sponsors', fundraisers: 'Fundraisers', newsletter: 'Newsletter', notices: 'Club notices', socials: 'From our socials', matches: 'Matches' };
 const ICON = {
   partner: '<path d="M12 2l3 6.5 7 .8-5.2 4.8 1.4 7L12 17.6 5.8 21l1.4-7L2 9.3l7-.8z"/>',
+  sponsors: '<rect x="2" y="7" width="9" height="10" rx="2"/><rect x="13" y="7" width="9" height="10" rx="2"/>',
   fundraisers: '<path d="M3 7h18v3a2 2 0 0 0 0 4v3H3v-3a2 2 0 0 0 0-4z"/>',
   newsletter: '<path d="M4 4h13v16H6a2 2 0 0 1-2-2z"/><path d="M17 8h3v10a2 2 0 0 1-2 2"/><path d="M8 8h5M8 12h5M8 16h3"/>',
   notices: '<path d="M3 11l15-6v14L3 13z"/><path d="M7 13v5a2 2 0 0 0 4 0v-3.5"/>',
@@ -245,6 +246,8 @@ async function load() {
   L = saved ? saved.map(e => ({ ...e })) : DEF.map(e => ({ ...e }));
   const nowMs = Date.now();
   const live = m => !m.ended_at && new Date(m.ends_at) > nowMs && new Date(m.starts_at) <= nowMs && Number(m.club_id) === clubId;
+  // Our sponsors (Ken 2026-12-17): every sponsor at the club, club-wide and teams.
+  P.all = ((sp.data && sp.data.sponsors) || []).filter(s => Number(s.club_id) === clubId);
   P.sponsor = ((sp.data && sp.data.sponsors) || []).find(s => Number(s.club_id) === clubId && !s.team_id && s.on_home) || null;
   const M = (sm.data || []).filter(live);
   P.funds = M.filter(m => m.kind === 'fundraiser');
@@ -256,6 +259,7 @@ async function load() {
 // ── Page ──────────────────────────────────────────────────────────
 function sub(k) {
   if (k === 'partner') return P.sponsor ? P.sponsor.name + ' · ' + sizeName(P.sponsor.home_size, 'large') : 'No club partner showing now';
+  if (k === 'sponsors') return P.all.length ? P.all.length + ' sponsor' + (P.all.length === 1 ? '' : 's') + ' taking turns · See all opens the full list' : 'Every club and team sponsor, once one is live';
   if (k === 'fundraisers') return P.funds.length ? P.funds.map(f => f.title).join(', ') : 'None running now';
   if (k === 'newsletter') return P.nl ? 'Edition ' + P.nl.issue_no + ' showing now' : 'Shows for 7 days after you approve an edition';
   if (k === 'notices') return P.news.length ? P.news.length + ' showing now · newest first' : 'None showing now';
@@ -332,6 +336,7 @@ function phone() {
   for (const e of L) {
     if (!e.on) continue;
     if (e.key === 'partner' && P.sponsor) h += partner(P.sponsor);
+    if (e.key === 'sponsors' && P.all.length) h += `<div class="sec"><b>Our sponsors</b><a>See all ›</a></div>` + (P.all[0].card_style === 'banner' && P.all[0].banner_url ? `<div class="cd" style="padding:0;overflow:hidden"><img src="${esc(P.all[0].banner_url)}" alt="" style="display:block;width:100%;aspect-ratio:5/1;object-fit:cover"></div>` : partner({ ...P.all[0], home_size: 'small' }));
     if (e.key === 'fundraisers') h += P.funds.map(fund).join('');
     if (e.key === 'newsletter' && P.nl) h += `<div class="paper"><div class="mast"><h4>${esc(P.nl.title)}</h4><small>Edition ${esc(P.nl.issue_no)}</small></div>${nlUrl ? `<div class="ph"><img src="${esc(nlUrl)}" alt=""></div>` : ''}<div class="hl">${esc(P.nl.headline || '')}</div></div>`;
     if (e.key === 'notices' && P.news.length) h += `<div class="sec"><b>Club notices</b><a>See all ›</a></div>` + P.news.map(notice).join('');
