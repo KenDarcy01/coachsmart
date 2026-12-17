@@ -11,6 +11,8 @@
 //   logo    { club_id, sponsor_id, image (base64), mime, kind? }  kind 'banner'
 //           stores the full banner image (card_style 'banner', 2026-12-17)
 //   settings { club_id, slide_secs }           -> seconds per sponsor on the card
+//   delete  { club_id, sponsor_id }            -> removes the sponsor, its counts
+//           (cascade) and its logo/banner files (Ken 2026-12-17)
 // Several sponsors can be live in one slot (whole club, or one team); v3
 // slides between them (carousel, Ken 2026-12-16).
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -55,6 +57,7 @@ serve(async (req) => {
     if (a === "save") return ok(await save(sb, clubId, body.sponsor || {}, user.id));
     if (a === "logo") return ok(await logo(sb, clubId, body));
     if (a === "settings") return ok(await settings(sb, clubId, body));
+    if (a === "delete") return ok(await remove(sb, clubId, body));
     return fail("Unknown action.");
   } catch (e) {
     return fail((e as Error).message || "Something went wrong.", 400);
@@ -182,6 +185,24 @@ async function settings(sb: any, clubId: number, body: any) {
   const { error } = await sb.from("clubs").update({ sponsor_slide_secs: secs }).eq("club_id", clubId);
   if (error) throw new Error("Couldn't save the setting.");
   return { slide_secs: secs };
+}
+
+// Delete a sponsor for good (Ken 2026-12-17). Its counts, viewer list and
+// monthly reach go with it (ON DELETE CASCADE). Its logo and banner files are
+// tidied up as well; a failed tidy-up never blocks the delete.
+async function remove(sb: any, clubId: number, body: any) {
+  const id = Number(body.sponsor_id);
+  if (!id) throw new Error("Pick a sponsor to delete.");
+  const { data: s } = await sb.from("club_sponsors").select("sponsor_id").eq("sponsor_id", id).eq("club_id", clubId).maybeSingle();
+  if (!s) throw new Error("That sponsor has already been deleted.");
+  const { error } = await sb.from("club_sponsors").delete().eq("sponsor_id", id).eq("club_id", clubId);
+  if (error) throw new Error("Couldn't delete the sponsor.");
+  try {
+    const { data: files } = await sb.storage.from("sponsors").list(String(clubId), { search: `${id}-`, limit: 1000 });
+    const paths = (files || []).filter((f: any) => String(f.name).startsWith(`${id}-`)).map((f: any) => `${clubId}/${f.name}`);
+    if (paths.length) await sb.storage.from("sponsors").remove(paths);
+  } catch (_) { /* images are only tidy-up */ }
+  return { deleted: id };
 }
 
 async function logo(sb: any, clubId: number, body: any) {

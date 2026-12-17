@@ -116,8 +116,22 @@ body.busy .ldpill{display:block}
 .fl{display:block;font-size:13px;font-weight:600;margin-top:4px}
 .ck{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0 12px;font-size:14px}.ck input{width:auto;margin:0 6px 0 0}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.slist{margin-bottom:18px}
+.sbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px}
+.sbar input,.sbar select{border:1px solid #d6d9df;border-radius:10px;padding:8px 11px;font-size:14.5px;background:#fff}
+.sbar input{flex:1;min-width:180px}
+.srows{max-height:420px;overflow:auto}
+.srow{display:flex;align-items:center;gap:12px;padding:10px 8px;border-top:1px solid var(--line);border-radius:10px}
+.srow:first-child{border-top:0}
+.srow.on{background:var(--tint)}
+.srow .lgo{width:64px;height:32px;border-radius:7px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none;font-size:11px;color:var(--muted)}
+.srow .lgo img{max-width:100%;max-height:100%;object-fit:contain}
+.srow .tx{flex:1;min-width:0}.srow .tx b{font-weight:600}.srow .tx small{display:block;color:var(--muted);font-size:13.5px}
+.b.del{color:var(--bad);border-color:#f1c4c6}
+.dz{margin-top:18px;padding-top:14px;border-top:1px solid var(--line);display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.dz small{color:var(--muted);font-size:13px;flex:1;min-width:200px}
 @media print{.band .right,.noprint{display:none!important}.band{position:static;box-shadow:none}body{background:#fff}.card{box-shadow:none}}
-@media (max-width:900px){.tiles{grid-template-columns:1fr 1fr 1fr}.pl{grid-template-columns:100px 1fr 60px 44px}}
+@media (max-width:900px){.srow{flex-wrap:wrap}.srow .btns{width:100%;justify-content:flex-start;padding-left:76px}.tiles{grid-template-columns:1fr 1fr 1fr}.pl{grid-template-columns:100px 1fr 60px 44px}}
 </style>
 </head>
 <body>
@@ -261,7 +275,7 @@ function render() {
       <h2 style="justify-content:center">No club partner yet</h2>
       <p style="color:var(--muted);margin:8px 0 18px">Add your club's sponsor. Their card shows in the CoachSmart app for your parents and coaches, on Home, event screens and live scores, and this page shows how often it was seen. You can also give a team its own sponsor.</p>
       <button class="b go" onclick="editSheet()">Add a sponsor</button></div>` : `
-   ${S.length > 1 ? `<div class="chips noprint" style="margin-bottom:14px">${S.map(s => `<button class="b ${cur && s.sponsor_id === cur.sponsor_id ? 'go' : ''}" onclick="setSponsor(${s.sponsor_id})">${esc(s.name)} · ${s.team_id ? esc(clean(s.team_name)) : 'whole club'}${s.status === 'ended' ? ' (ended)' : ''}</button>`).join(' ')}</div>` : ''}
+   ${listCard(S, cur)}
    <div class="cols" style="margin-top:0">
     <div class="stack">
      <div class="tiles">
@@ -283,6 +297,49 @@ function render() {
    </div>
    <p class="privacy">Counted when the card has been on screen for a second in the new CoachSmart app (parents, coaches and club members). Never shown to or counted for children's own logins. Totals only: CoachSmart keeps no record of who saw it. People reached counts each person once in the month.</p>`}
   </div>`;
+}
+// All sponsors in one list with search and a status filter, in place of the
+// row of tabs, which got unmanageable with many sponsors (Ken 2026-12-17).
+// Each row: see its report, edit it, or delete it.
+let fq = '', fst = '';
+function listCard(S, cur) {
+  const n = st => S.filter(s => s.status === st).length;
+  return `<div class="card slist noprint"><h2>Sponsors <small>${S.length} in all · ${n('live')} live · ${n('draft')} draft · ${n('ended')} ended</small><button class="act" onclick="editSheet()">+ Add</button></h2>
+   <div class="sbar"><input id="fq" type="search" placeholder="Search by name or team" value="${esc(fq)}" oninput="fq=this.value;drawRows()">
+    <select id="fst" onchange="fst=this.value;drawRows()">${[['', 'All'], ['live', 'Live'], ['draft', 'Draft'], ['ended', 'Ended']].map(([v, l]) => `<option value="${v}" ${v === fst ? 'selected' : ''}>${l}</option>`).join('')}</select></div>
+   <div class="srows" id="srows">${rowsHtml(S, cur)}</div></div>`;
+}
+function rowsHtml(S, cur) {
+  const q = fq.trim().toLowerCase();
+  const L = S.filter(s => (!fst || s.status === fst) && (!q || (s.name + ' ' + (s.team_id ? clean(s.team_name) : 'whole club')).toLowerCase().includes(q)));
+  if (!L.length) return '<div class="empty">No sponsors match.</div>';
+  return L.map(s => `<div class="srow ${cur && s.sponsor_id === cur.sponsor_id ? 'on' : ''}">
+    <div class="lgo">${s.logo_url || s.banner_url ? `<img src="${esc(s.logo_url || s.banner_url)}" alt="">` : 'No logo'}</div>
+    <div class="tx"><b>${esc(s.name)}</b>${statusPill(s.status)}<small>${s.team_id ? esc(clean(s.team_name)) + ' only' : 'Whole club'}</small></div>
+    <div class="btns"><button class="b sm" onclick="setSponsor(${s.sponsor_id})">Report</button><button class="b sm" onclick="editSheet(${s.sponsor_id})">Edit</button><button class="b sm del" onclick="askDelete(${s.sponsor_id})">Delete</button></div></div>`).join('');
+}
+function drawRows() {
+  const cur = D.sponsors.find(s => D.report && s.sponsor_id === D.report.sponsor_id);
+  $('srows').innerHTML = rowsHtml(D.sponsors, cur);
+}
+function askDelete(id) {
+  const s = D.sponsors.find(x => x.sponsor_id === id); if (!s) return;
+  openSheet(`<h2>Delete ${esc(s.name)}?<button onclick="closeSheet()">×</button></h2>
+   <p style="margin:8px 0 10px">This takes the sponsor out of the app straight away and deletes its report (times seen, people reached and taps), its logo and its banner. <b>This can't be undone.</b></p>
+   ${s.status !== 'ended' ? `<p style="color:var(--muted);font-size:14px;margin-bottom:14px">To hide it but keep the report, choose <b>Ended</b> instead.</p>` : ''}
+   <div class="btns" style="justify-content:flex-start">
+    <button class="b" style="background:var(--bad);border-color:var(--bad);color:#fff" onclick="doDelete(${id})">Delete for good</button>
+    ${s.status !== 'ended' ? `<button class="b" onclick="endSponsor(${id})">Set to Ended instead</button>` : ''}
+    <button class="b" onclick="closeSheet()">Cancel</button></div>`);
+}
+async function doDelete(id) {
+  const name = (D.sponsors.find(x => x.sponsor_id === id) || {}).name || 'Sponsor';
+  if (sponsorId === id) { sponsorId = null; setParam('sponsor', null); }
+  await act({ action: 'delete', club_id: clubId, sponsor_id: id }, 'delete', name + ' deleted.');
+}
+async function endSponsor(id) {
+  const s = D.sponsors.find(x => x.sponsor_id === id); if (!s) return;
+  await act({ action: 'save', club_id: clubId, sponsor: { ...s, status: 'ended' } }, 'end', s.name + ' set to Ended.');
 }
 // Several live sponsors in one slot take turns on the same card (carousel,
 // Ken 2026-12-16); the club picks how long each one stays before it slides.
@@ -344,7 +401,8 @@ function editSheet(id) {
     <option value="draft" ${s.status === 'draft' ? 'selected' : ''}>Draft: only club officers see it in the app, not counted</option>
     <option value="live" ${s.status === 'live' ? 'selected' : ''}>Live: shown to parents and coaches, counted (takes turns with other live sponsors in the same slot)</option>
     <option value="ended" ${s.status === 'ended' ? 'selected' : ''}>Ended: hidden, report kept</option></select>
-   <button class="btn" onclick="saveSponsor(${id || 0})">Save</button>`);
+   <button class="btn" onclick="saveSponsor(${id || 0})">Save</button>
+   ${id ? `<div class="dz"><small>No longer needed? Deleting removes it and its report for good.</small><button class="b sm del" onclick="askDelete(${id})">Delete sponsor</button></div>` : ''}`);
   teamPicked(); stylePicked();
 }
 function stylePicked() {
