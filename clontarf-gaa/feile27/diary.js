@@ -84,31 +84,36 @@
     const t = c && setTimeout(() => c.abort(), ms);
     return fetch(url, c ? { ...opts, signal: c.signal } : opts).finally(() => t && clearTimeout(t));
   };
+  let feedErr = '';
   async function refreshFeed() {
     if (feedBusy) return;
     feedBusy = true; clearTimeout(feedTimer);
-    await Promise.all([
-      withTimeout(FEED, { cache: 'no-store' }, 15000).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(body => {
+    // Each source draws the page as soon as it arrives, so a slow or failed
+    // one never holds up the other.
+    const feed = withTimeout(FEED, { cache: 'no-store' }, 15000).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }).then(body => {
         const at = new Date().toISOString();
         useFeed(body, at);
-        feedState = 'ok'; feedTries = 0;
+        feedState = 'ok'; feedTries = 0; feedErr = '';
         try { localStorage.setItem(CACHE, JSON.stringify({ body, at })); } catch (e) {}
       }).catch(e => {
         console.warn('CoachSmart feed unavailable, trying again', e);
+        feedErr = (e && (e.name === 'AbortError' ? 'timed out' : e.message)) || String(e);
         if (feedState !== 'ok') {
           if (feedTries < RETRY.length) feedTimer = setTimeout(refreshFeed, RETRY[feedTries++]);
           else feedState = 'failed';
         }
-      }),
-      fetch(`${SB}/rest/v1/rpc/feile_diary_plan`, { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
+      }).then(safeRender);
+    const plan = withTimeout(`${SB}/rest/v1/rpc/feile_diary_plan`, { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' }, 15000)
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(plan => {
           P = plan && plan.days ? plan : null;
           try { if (P) localStorage.setItem(PKEY, JSON.stringify(P)); else localStorage.removeItem(PKEY); } catch (e) {}
-        }).catch(e => console.warn('Published plan unavailable, using the saved copy', e))
-    ]);
+        }).catch(e => console.warn('Published plan unavailable, using the saved copy', e)).then(safeRender);
+    await Promise.all([feed, plan]);
     feedBusy = false;
-    render();
   }
+  // Never leave "Loading" on screen for long: after 25 s with no answer the
+  // diary says the sessions didn't load (and keeps trying in the background).
+  setTimeout(() => { if (feedState === 'loading') { feedState = 'failed'; feedErr = feedErr || 'no answer'; safeRender(); } }, 25000);
   let lastRefresh = Date.now();
   const again = () => { if (Date.now() - lastRefresh < 5000) return; lastRefresh = Date.now(); feedTries = 0; refreshFeed(); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
@@ -486,16 +491,19 @@
     const el = $('#feed'); if (!el) return;
     const pub = P && P.published_at ? ` Home plan from the coaches, published ${new Date(P.published_at).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}.` : '';
     if (feedState === 'loading' && !cs) { el.textContent = 'Loading team sessions from CoachSmart…' + pub; return; }
-    if (feedState === 'failed') { el.textContent = "Couldn't reach CoachSmart just now. Check your connection, then close and reopen the diary." + pub; return; }
+    if (feedState === 'failed') { el.textContent = `Couldn't reach CoachSmart just now (${feedErr || 'unknown'}). Check your connection, then close and reopen the diary.` + pub + (renderErr ? ` [${renderErr}]` : ''); return; }
     if (!cs) { el.textContent = pub.trim(); return; }
     const t = new Date(cs.at);
     el.textContent = `Team sessions from CoachSmart, updated ${t.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })} at ${t.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}. Weeks with nothing set up yet show the planned week.${pub}`;
   }
 
   function render() {
-    hero(); strip(); dayView(); weekView(); feedNote();
-    const u = new URL(location.href); u.searchParams.set('d', current); history.replaceState(null, '', u);
+    // One part failing must never stop the rest of the page drawing.
+    [hero, strip, dayView, weekView, feedNote].forEach(f => { try { f(); } catch (e) { console.error(e); renderErr = renderErr || (f.name + ': ' + (e && e.message)); } });
+    try { const u = new URL(location.href); u.searchParams.set('d', current); history.replaceState(null, '', u); } catch (e) {}
   }
+  let renderErr = '';
+  function safeRender() { try { render(); } catch (e) { console.error(e); } }
 
   document.addEventListener('click', e => {
     const day = e.target.closest('[data-d]');
@@ -524,7 +532,7 @@
     if (Math.abs(dx) > 70) { current = clamp(add(current, dx < 0 ? 1 : -1)); render(); }
   }, { passive: true });
 
-  render();
   refreshFeed();
+  safeRender();
   window.FEILE_DIARY = { planDay, loadTeamEvents };
 })();
