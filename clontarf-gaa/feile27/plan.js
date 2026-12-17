@@ -79,15 +79,15 @@ window.FEILE = (function () {
   // A fixed day-by-day plan on days with no team session. Nothing is done
   // every day: each day is a different mix, and about 2 astro wall sessions a
   // week that the girls arrange themselves in small groups (no coach there).
-  // Codes: HE hand-eye ladder, QF quick feet, WALL club wall, J20 jog,
+  // Codes: HE hand-eye ladder, QF quick feet, WALL club wall, GRASS group skills on grass, J20 jog,
   // J30 jog with friends, PR team parkrun, WALK New Year walk (not used), test, off, rest.
   const BLOCK_START = '2026-12-14';
   const BLOCK = {
     '2026-12-17': ['J20', 'HE'], '2026-12-18': ['WALL'], '2026-12-19': ['PR'], '2026-12-20': ['WALL'],
     '2026-12-21': ['WALL'], '2026-12-22': ['J20', 'HE'], '2026-12-23': ['WALL'],
     '2026-12-24': ['off'], '2026-12-25': ['off'], '2026-12-26': ['off'], '2026-12-27': ['off'],
-    '2026-12-28': ['J30'], '2026-12-29': ['WALL'], '2026-12-30': ['HE', 'QF'], '2026-12-31': ['WALL'],
-    '2027-01-01': ['rest'], '2027-01-02': ['QF'], '2027-01-03': ['J20', 'HE'],
+    '2026-12-28': ['J30'], '2026-12-29': ['GRASS'], '2026-12-30': ['HE', 'QF'], '2026-12-31': ['WALL'],
+    '2027-01-01': ['rest'], '2027-01-02': ['GRASS'], '2027-01-03': ['J20', 'HE'],
     '2027-01-04': ['WALL']
   };
   const _p = s => Date.UTC(+s.slice(0, 4), +s.slice(5, 7) - 1, +s.slice(8, 10));
@@ -105,7 +105,7 @@ window.FEILE = (function () {
     const free = _dow(d) >= 6 || HOLIDAYS.some(h => d >= h.from && d <= h.to);
     let at = free ? 630 : 1110;
     return list.map(code => {
-      const t = code === 'PR' ? '09:30' : code === 'WALL' && !free ? '16:00' : ['off', 'rest', 'WALK'].includes(code) ? 'Any time' : _hm(at);
+      const t = code === 'PR' ? '09:30' : ['WALL', 'GRASS'].includes(code) && !free ? '16:00' : ['off', 'rest', 'WALK'].includes(code) ? 'Any time' : _hm(at);
       const s = session(code, 'christmas', d);
       if (s && /^\d/.test(t)) { const [h, m] = t.split(':'); at = Math.max(at, Math.ceil((+h * 60 + +m + s.mins + (s.kind === 'run' ? 10 : 5)) / 5) * 5); }
       return { code, t };
@@ -152,6 +152,18 @@ window.FEILE = (function () {
     { n: 'Strike and catch', d: 'Target 30 in a row' },
     { n: 'Jab lift and strike', d: '10 each side, lift on the move then strike to the wall' },
     { n: 'Points, both sides', d: 'Hits out of 10 on each side' }
+  ] };
+  // Group skills on grass (Ken, 17 Dec): like the wall session, the girls go
+  // out in a small group themselves. Football: both feet, kick passing at
+  // different ranges, solo, weaves, then shooting.
+  const GRASS_SKILLS = { title: 'Football on grass', mins: 35, note: 'Go in a group of 3 or 4, with a ball each if you can. A park or the club pitch. Tell a parent where you are. Daylight only.', items: [
+    { n: 'Warm up', d: 'Jog a lap, leg swings, then a few short strides' },
+    { n: 'Short kick passing', d: 'In pairs 10 m apart: 10 off your right foot, then 10 off your left' },
+    { n: 'Middle kick passing', d: 'Step back to 20 m: 10 each foot. Hit your partner on the chest' },
+    { n: 'Long kick passing', d: 'Out to 30 m: 5 each foot. Follow your kick in' },
+    { n: 'Solo run', d: 'Solo 30 m and back: right foot out, left foot back. 3 each way' },
+    { n: 'Weaves', d: 'In threes, weave up the pitch with hand passes and kick passes, then swap places. 4 runs' },
+    { n: 'Shooting', d: 'At the posts, or two jumpers 6 m apart: 5 off each foot from 13 m, then from the left and the right' }
   ] };
   function jog(m, friends) {
     return { title: 'Jog', mins: m + 6, note: 'Talking pace: you can chat the whole way. Walk breaks are fine.', items: [
@@ -347,6 +359,7 @@ window.FEILE = (function () {
     const s = {
       HE: { name: 'Hand-eye ladder', sub: 'A sliotar and a wall', blocks: [handEye(d ? blockWeek(d) : 1)] },
       QF: { name: 'Quick feet', sub: 'Reaction and agility in a small space', blocks: [QUICKFEET] },
+      GRASS: { name: 'Group skills on grass', sub: 'With friends. Suggested day, or any day that suits your group', blocks: [GRASS_SKILLS] },
       WALL: { name: 'Club astro hurling wall', sub: 'With friends. Suggested day, or any day that suits your group', blocks: [WALL_FOOTBALL, WALL_CAMOGIE] },
       J20: { name: 'Jog at talking pace', sub: '20 minutes', kind: 'run', blocks: [jog(20)] },
       J30: { name: 'Jog with friends', sub: '20 minutes at talking pace', kind: 'run', blocks: [jog(20, true)] },
@@ -474,5 +487,5 @@ window.FEILE = (function () {
     'Fruit is the easiest snack there is. Grab one on the way out.'
   ];
 
-  return { PLAN_END, TEAM_CODE, TEAM, GROUPS, groupDrill, WEEKENDS, FEILE_START, FEILE_END, PLAN_START, VIEW_START, PHASES, HOLIDAYS, BENCHMARKS, BLOCK, blockDay, blockWeek, handEye, QUICKFEET, WALL_FOOTBALL, WALL_CAMOGIE, DUAL, jog, PARKRUN, WALK, CHALLENGES, challengeOf, HABITS, habitsFor, EATING, FOOD_TIPS, session, run, watch };
+  return { PLAN_END, TEAM_CODE, TEAM, GROUPS, groupDrill, WEEKENDS, FEILE_START, FEILE_END, PLAN_START, VIEW_START, PHASES, HOLIDAYS, BENCHMARKS, BLOCK, blockDay, blockWeek, handEye, QUICKFEET, WALL_FOOTBALL, WALL_CAMOGIE, GRASS_SKILLS, DUAL, jog, PARKRUN, WALK, CHALLENGES, challengeOf, HABITS, habitsFor, EATING, FOOD_TIPS, session, run, watch };
 })();
