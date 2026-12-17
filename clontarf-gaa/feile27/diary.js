@@ -259,7 +259,7 @@
   // Times show only where they matter: team sessions, matches, and anything
   // with a set time (like parkrun). Home work can be done whenever suits.
   // After the Christmas block (F.PLAN_END) the diary shows only CoachSmart events.
-  const AFTER = { key: 'later', name: 'After Christmas', aim: 'Team sessions show here once the coaches add them in CoachSmart.' };
+  const AFTER = { key: 'later', name: 'After Christmas', aim: '' };
   const afterPlan = d => d > F.PLAN_END;
   function csOnlyDay(d) {
     const team = cs && cs.weeks.has(monday(d)) ? (cs.byDate[d] || []).map(fromCs).sort((a, b) => mins(a.start) - mins(b.start)) : [];
