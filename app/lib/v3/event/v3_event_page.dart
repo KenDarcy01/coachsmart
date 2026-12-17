@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '/auth/supabase_auth/auth_util.dart';
 import '/backend/api_requests/api_calls.dart';
@@ -169,6 +170,7 @@ class _V3EventPageState extends State<V3EventPage> {
   void initState() {
     super.initState();
     _load();
+    _loadSponsorHidden();
     // A plan saved, attached or removed anywhere updates View plan.
     spPlansChanged.addListener(_loadPlan);
   }
@@ -748,7 +750,7 @@ class _V3EventPageState extends State<V3EventPage> {
             ),
         ],
       ),
-      body: _loading
+      body: _withFloatingSponsor(_loading
           ? _loadingBody()
           : _error != null
               ? Center(
@@ -774,7 +776,6 @@ class _V3EventPageState extends State<V3EventPage> {
                       if (_cancelled) _cancelBanner(),
                       // Sponsor first, above the reply row (Ken,
                       // 2026-11-25).
-                      ..._sponsor(),
                       if (_showReplyBlock) ...[
                         _replyCard(),
                         const SizedBox(height: 10),
@@ -807,9 +808,13 @@ class _V3EventPageState extends State<V3EventPage> {
                         _section('Attendance'),
                         _attendance(),
                       ],
+                      // Room so the floating sponsor never covers the
+                      // last card.
+                      if (_floatingSponsors().isNotEmpty)
+                        const SizedBox(height: 120),
                     ],
                   ),
-                ),
+                )),
     );
   }
 
@@ -850,23 +855,88 @@ class _V3EventPageState extends State<V3EventPage> {
     });
   }
 
-  // The club's sponsor under Details (2026-11-25), when the club has one.
-  List<Widget> _sponsor() {
+  // Team sponsors float over the bottom of the page at 55%, with an X that
+  // hides them until tomorrow (Ken 2026-12-17: replaces the top card).
+  static const _hideKey = 'v3_event_sponsor_hidden_day';
+  bool _sponsorHidden = false;
+
+  static String _today() {
+    final d = DateTime.now();
+    return '${d.year}-${d.month}-${d.day}';
+  }
+
+  Future<void> _loadSponsorHidden() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      final hidden = p.getString(_hideKey) == _today();
+      if (mounted && hidden != _sponsorHidden) {
+        setState(() => _sponsorHidden = hidden);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _hideSponsor() async {
+    setState(() => _sponsorHidden = true);
+    V3Track.event('sponsor_float_closed', {'event_id': _eventId});
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setString(_hideKey, _today());
+    } catch (_) {}
+  }
+
+  List<V3Sponsor> _floatingSponsors() {
     final e = _ev;
     // Shown whatever the event's status, cancelled too (Ken 2026-11-28).
-    if (e == null) return const [];
+    if (e == null || _sponsorHidden) return const [];
     // Team sponsor only; no club partner here (Ken 2026-11-28).
-    final xs = V3Sponsors.teamOnlyAll(e.teamId, V3SponsorPlace.event);
-    if (xs.isEmpty) return const [];
-    return [
-      V3SponsorCarousel(
-          key: ValueKey('sponsor-$_eventId'),
-          sponsors: xs,
-          place: V3SponsorPlace.event,
-          eventId: _eventId,
-          teamId: e.teamId),
-      const SizedBox(height: 10),
-    ];
+    return V3Sponsors.teamOnlyAll(e.teamId, V3SponsorPlace.event);
+  }
+
+  Widget _withFloatingSponsor(Widget body) {
+    final xs = _floatingSponsors();
+    if (xs.isEmpty || _loading || _error != null) return body;
+    return Stack(children: [
+      Positioned.fill(child: body),
+      Positioned(
+        left: 14,
+        right: 14,
+        bottom: 14 + MediaQuery.paddingOf(context).bottom,
+        child: Stack(clipBehavior: Clip.none, children: [
+          Opacity(
+            opacity: 0.55,
+            child: V3SponsorCarousel(
+                key: ValueKey('sponsor-$_eventId'),
+                sponsors: xs,
+                place: V3SponsorPlace.event,
+                eventId: _eventId,
+                teamId: _ev!.teamId),
+          ),
+          Positioned(
+            top: -6,
+            right: -6,
+            child: Semantics(
+              button: true,
+              label: 'Hide sponsor for today',
+              child: GestureDetector(
+                key: const ValueKey('sponsor-float-close'),
+                onTap: _hideSponsor,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.6),
+                    shape: BoxShape.circle,
+                    border:
+                        Border.all(color: Colors.white.withValues(alpha: 0.25)),
+                  ),
+                  child: const Icon(Icons.close, size: 16, color: V3.text),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      ),
+    ]);
   }
 
   Widget _section(String text) => Padding(
