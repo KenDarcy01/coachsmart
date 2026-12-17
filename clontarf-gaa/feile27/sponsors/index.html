@@ -40,8 +40,9 @@ h1{font-family:var(--display);font-weight:400;font-size:clamp(48px,9vw,88px);lin
 h1 em{font-style:normal;color:var(--red)}
 .lede{font-size:18px;color:var(--muted);max-width:34em;margin:0}
 .band{padding:30px 0 40px;background:var(--paper);min-height:40vh}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:18px}
 .sp{background:#fff;border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.ban{display:block;border-bottom:1px solid var(--line)}.ban img{display:block;width:100%;aspect-ratio:5/1;object-fit:cover}
 .logo{text-decoration:none;aspect-ratio:2/1;display:flex;align-items:center;justify-content:center;border-bottom:1px solid var(--line);background:#fff;padding:22px}
 .logo img{max-width:100%;max-height:100%;object-fit:contain;display:block}
 .logo .nm{font-family:var(--display);font-size:34px;text-transform:uppercase;color:var(--navy);text-align:center;line-height:1}
@@ -97,8 +98,11 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
 </footer>
 
 <script>
-// Sponsors come from feile27/sponsors.json (show: true), in that order.
+// Sponsors come from the club Partners page: every live Clontarf Girls 2012
+// team sponsor (rpc feile_sponsors), banner image if it has one.
 (function () {
+  var SB = 'https://gyfporsbdftvtakdvukt.supabase.co';
+  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   var list = document.getElementById('list');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
@@ -106,6 +110,11 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
   function dark(c) { var h = c.slice(1); if (h.length < 6) h = h.replace(/./g, '$&$&'); var r = parseInt(h.substr(0, 2), 16), g = parseInt(h.substr(2, 2), 16), b = parseInt(h.substr(4, 2), 16); return (r * 299 + g * 587 + b * 114) / 1000 < 150; }
   function card(s) {
     var link = safeUrl(s.link_url), bg = safeColour(s.card_colour), logo = safeUrl(s.logo_url);
+    var banner = s.card_style === 'banner' ? safeUrl(s.banner_url) : '';
+    if (banner) return '<article class="sp">' + (link ? '<a class="ban" href="' + esc(link) + '" target="_blank" rel="noopener">' : '<div class="ban">') +
+      '<img src="' + esc(banner) + '" alt="' + esc(s.name) + '" loading="lazy">' + (link ? '</a>' : '</div>') +
+      '<div class="body"><h2>' + esc(s.name) + '</h2>' + (s.tagline ? '<p>' + esc(s.tagline) + '</p>' : '') +
+      (link ? '<a class="btn" href="' + esc(link) + '" target="_blank" rel="noopener">Visit ' + esc(link.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')) + ' ↗</a>' : '') + '</div></article>';
     var tile = logo ? '<img src="' + esc(logo) + '" alt="' + esc(s.name) + ' logo" loading="lazy">' : '<span class="nm">' + esc(s.name) + '</span>';
     var site = link ? link.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '') : '';
     return '<article class="sp">' +
@@ -116,9 +125,9 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
   function show(rows) {
     list.innerHTML = rows && rows.length ? rows.map(card).join('') : '<div class="empty">Our sponsors will be shown here soon.</div>';
   }
-  fetch('/clontarf-gaa/feile27/sponsors.json', { cache: 'no-store' })
+  fetch(SB + '/rest/v1/rpc/feile_sponsors', { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-    .then(function (d) { return ((d && d.sponsors) || []).filter(function (s) { return s.show; }).map(function (s) { return { name: s.name, tagline: s.tagline, link_url: s.link_url, card_colour: s.card_colour, logo_url: s.logo ? location.origin + '/clontarf-gaa/feile27/' + s.logo : '' }; }); })
+    .then(function (d) { return (d && d.sponsors) || []; })
     .then(show)
     .catch(function () { list.innerHTML = '<div class="empty">Couldn\'t load the sponsors just now. Please try again.</div>'; });
 })();
