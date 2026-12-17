@@ -331,45 +331,38 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
           : 'Club partner';
 
   /// The sponsor's own finished banner as the whole card: 5:1, edge to edge,
-  /// rounded like the other cards, with a small partner tag top left so it
+  /// rounded like the other cards, with a small partner label above it so it
   /// still reads as an advert. Same size everywhere (events, live, Home).
   Widget _banner(V3Sponsor s) {
     return Semantics(
       button: s.linkUrl.isNotEmpty,
       label: '$_label ${s.name}',
-      child: Material(
-        color: V3.card,
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: _tap,
-          child: AspectRatio(
-            aspectRatio: 5,
-            child: Stack(fit: StackFit.expand, children: [
-              Image.network(s.bannerUrl,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        // The partner label sits just above the banner, never on it, so it
+        // can't cover the sponsor's own artwork.
+        Padding(
+          padding: const EdgeInsets.only(left: 2, bottom: 5),
+          child: Text(_label.toUpperCase(),
+              style: V3
+                  .inter(10, weight: FontWeight.w700, color: V3.muted)
+                  .copyWith(letterSpacing: 1.1)),
+        ),
+        Material(
+          color: V3.card,
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: _tap,
+            child: AspectRatio(
+              aspectRatio: 5,
+              child: Image.network(s.bannerUrl,
                   fit: BoxFit.cover,
                   filterQuality: FilterQuality.high,
                   errorBuilder: (_, __, ___) => const SizedBox()),
-              Positioned(
-                top: 6,
-                left: 6,
-                child: Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF14181B).withValues(alpha: 0.62),
-                    borderRadius: BorderRadius.circular(5),
-                  ),
-                  child: Text(_label.toUpperCase(),
-                      style: V3
-                          .inter(8.5, weight: FontWeight.w700)
-                          .copyWith(letterSpacing: 0.9)),
-                ),
-              ),
-            ]),
+            ),
           ),
         ),
-      ),
+      ]),
     );
   }
 
