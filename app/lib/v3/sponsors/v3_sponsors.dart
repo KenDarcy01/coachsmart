@@ -341,7 +341,16 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
         semantics: '$_label ${s.name}',
       );
     }
-    final edge = Color.alphaBlend(Colors.white.withValues(alpha: 0.12), bg);
+    // A light sponsor colour (e.g. gold) gets dark text, and the logo sits
+    // straight on the card with no white tile, so a logo on its own coloured
+    // background shows with no white rim (Ken 2026-12-17, Intelligent
+    // Enterprises gold card).
+    final light = bg.computeLuminance() > 0.45;
+    final ink = light ? const Color(0xFF14181B) : V3.text;
+    final accent = light ? ink : V3.green;
+    final edge = light
+        ? Color.alphaBlend(Colors.black.withValues(alpha: 0.10), bg)
+        : Color.alphaBlend(Colors.white.withValues(alpha: 0.12), bg);
     return Semantics(
       button: s.linkUrl.isNotEmpty,
       label: '$_label ${s.name}',
@@ -366,9 +375,9 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
                   width: 96,
                   height: 48,
                   clipBehavior: Clip.antiAlias,
-                  padding: const EdgeInsets.all(3),
+                  padding: light ? EdgeInsets.zero : const EdgeInsets.all(3),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: light ? null : Colors.white,
                     borderRadius: BorderRadius.circular(9),
                   ),
                   child: Image.network(s.logoUrl,
@@ -387,25 +396,30 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
                           overflow: TextOverflow.ellipsis,
                           style: V3
                               .inter(10.5,
-                                  weight: FontWeight.w700, color: V3.green)
+                                  weight: FontWeight.w700,
+                                  color: light
+                                      ? ink.withValues(alpha: 0.7)
+                                      : accent)
                               .copyWith(letterSpacing: 1.2)),
                       const SizedBox(height: 3),
                       Text(s.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: V3.inter(15, weight: FontWeight.w700)),
+                          style: V3.inter(15,
+                              weight: FontWeight.w700, color: ink)),
                       if (s.tagline.isNotEmpty) ...[
                         const SizedBox(height: 2),
                         Text(s.tagline,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: V3.inter(12.5,
-                                color: V3.text.withValues(alpha: 0.72))),
+                                color: ink.withValues(
+                                    alpha: light ? 0.78 : 0.72))),
                       ],
                     ]),
               ),
               if (s.linkUrl.isNotEmpty)
-                const Icon(Icons.chevron_right, color: V3.green),
+                Icon(Icons.chevron_right, color: accent),
             ]),
           ),
         ),
