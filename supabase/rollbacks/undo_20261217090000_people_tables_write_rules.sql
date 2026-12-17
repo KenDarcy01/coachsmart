@@ -1,0 +1,48 @@
+-- Undo security step 4 (migration 20261217090000): put back the old any-signed-in write policies.
+DROP POLICY IF EXISTS members_insert_own ON public.members;
+DROP POLICY IF EXISTS members_update_own_or_staff ON public.members;
+DROP POLICY IF EXISTS members_delete_own_or_admin ON public.members;
+DROP POLICY IF EXISTS mtl_insert_admin ON public.member_team_link;
+DROP POLICY IF EXISTS mtl_update_admin ON public.member_team_link;
+DROP POLICY IF EXISTS mtl_delete_admin_or_own ON public.member_team_link;
+DROP POLICY IF EXISTS mtrl_insert_admin_or_own_player ON public.member_team_role_link;
+DROP POLICY IF EXISTS mtrl_update_admin ON public.member_team_role_link;
+DROP POLICY IF EXISTS mtrl_delete_admin_or_own ON public.member_team_role_link;
+DROP POLICY IF EXISTS msl_write_staff ON public.member_squad_link;
+DROP POLICY IF EXISTS uml_insert_self ON public.user_member_link;
+DROP POLICY IF EXISTS uml_update_admin ON public.user_member_link;
+DROP POLICY IF EXISTS uml_delete_own_or_admin ON public.user_member_link;
+DROP POLICY IF EXISTS team_roles_link_insert ON public.team_roles_link;
+DROP POLICY IF EXISTS games_insert_own ON public.games;
+DROP POLICY IF EXISTS games_update_own ON public.games;
+DROP POLICY IF EXISTS games_delete_own ON public.games;
+DROP POLICY IF EXISTS user_game_link_own ON public.user_game_link;
+
+CREATE POLICY authenticated_users_can_delete ON public.games AS PERMISSIVE FOR DELETE TO authenticated USING ((( SELECT auth.role() AS role) = 'authenticated'::text));
+CREATE POLICY authenticated_users_can_insert ON public.games AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((( SELECT auth.role() AS role) = 'authenticated'::text));
+CREATE POLICY authenticated_users_can_update ON public.games AS PERMISSIVE FOR UPDATE TO authenticated USING ((( SELECT auth.role() AS role) = 'authenticated'::text)) WITH CHECK ((( SELECT auth.role() AS role) = 'authenticated'::text));
+CREATE POLICY authenticated_users_can_delete ON public.member_squad_link AS PERMISSIVE FOR DELETE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.member_squad_link AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.member_squad_link AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_delete ON public.member_team_link AS PERMISSIVE FOR DELETE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.member_team_link AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.member_team_link AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_delete ON public.member_team_role_link AS PERMISSIVE FOR DELETE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.member_team_role_link AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.member_team_role_link AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_delete ON public.members AS PERMISSIVE FOR DELETE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.members AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.members AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.team_roles_link AS PERMISSIVE FOR INSERT TO public WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_delete ON public.user_game_link AS PERMISSIVE FOR DELETE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.user_game_link AS PERMISSIVE FOR INSERT TO authenticated WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.user_game_link AS PERMISSIVE FOR UPDATE TO authenticated USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_delete ON public.user_member_link AS PERMISSIVE FOR DELETE TO public USING ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_insert ON public.user_member_link AS PERMISSIVE FOR INSERT TO public WITH CHECK ((auth.uid() IS NOT NULL));
+CREATE POLICY authenticated_users_can_update ON public.user_member_link AS PERMISSIVE FOR UPDATE TO public USING ((auth.uid() IS NOT NULL)) WITH CHECK ((auth.uid() IS NOT NULL));
+
+DROP FUNCTION IF EXISTS public.cs_ok_member_staff(bigint, integer);
+DROP FUNCTION IF EXISTS public.cs_member_is_staff(bigint);
+DROP FUNCTION IF EXISTS public.cs_mtl_team(bigint);
+DROP FUNCTION IF EXISTS public.cs_mtl_member(bigint);
+DROP FUNCTION IF EXISTS public.cs_role_level(bigint);
