@@ -97,11 +97,8 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
 </footer>
 
 <script>
-// Sponsors come from the club Partners page (coachsmart.app/club/sponsors.html):
-// every live sponsor for Clontarf Girls 2012 shows here, newest last.
+// Sponsors come from feile27/sponsors.json (show: true), in that order.
 (function () {
-  var SB = 'https://gyfporsbdftvtakdvukt.supabase.co';
-  var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   var list = document.getElementById('list');
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function safeUrl(u) { return /^https?:\/\//i.test(u || '') ? u : ''; }
@@ -119,8 +116,9 @@ footer nav.fnav{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;width
   function show(rows) {
     list.innerHTML = rows && rows.length ? rows.map(card).join('') : '<div class="empty">Our sponsors will be shown here soon.</div>';
   }
-  fetch(SB + '/rest/v1/rpc/feile_sponsors', { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
+  fetch('/clontarf-gaa/feile27/sponsors.json', { cache: 'no-store' })
     .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    .then(function (d) { return ((d && d.sponsors) || []).filter(function (s) { return s.show; }).map(function (s) { return { name: s.name, tagline: s.tagline, link_url: s.link_url, card_colour: s.card_colour, logo_url: s.logo ? location.origin + '/clontarf-gaa/feile27/' + s.logo : '' }; }); })
     .then(show)
     .catch(function () { list.innerHTML = '<div class="empty">Couldn\'t load the sponsors just now. Please try again.</div>'; });
 })();
