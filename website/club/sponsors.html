@@ -101,7 +101,7 @@ body.busy .ldpill{display:block}
 .prev{background:#14181b;border-radius:16px;padding:14px;max-width:420px}
 .pcard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid #2a303a;background:#1e222b;color:#f1f4f8}
 .pban{position:relative;aspect-ratio:5/1;border-radius:14px;overflow:hidden;background:#1e222b}.pban img{width:100%;height:100%;object-fit:cover;display:block}
-.pban span{position:absolute;top:6px;left:6px;font-size:8.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:#fff;background:rgba(20,24,27,.62);padding:2px 6px;border-radius:5px}
+.pbl{font-size:10px;font-weight:700;letter-spacing:1.1px;text-transform:uppercase;color:#b5b8be;margin:0 0 5px 2px}
 .pcard .lg2{width:108px;height:48px;padding:8px 12px;background:#fff;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .pcard .lg2 img{max-width:100%;max-height:100%}
 .pcard .lb{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#87c232}
@@ -231,7 +231,7 @@ function statusPill(s) {
 function preview(s, label) {
   // Full banner image as the whole card (Ken 2026-12-17), same as the app.
   if (s.card_style === 'banner' && s.banner_url) {
-    return `<div class="prev"><div class="pban"><img src="${esc(s.banner_url)}" alt="${esc(s.name)}"><span>${esc(label || 'Club partner')}</span></div></div>`;
+    return `<div class="prev"><div class="pbl">${esc(label || 'Club partner')}</div><div class="pban"><img src="${esc(s.banner_url)}" alt="${esc(s.name)}"></div></div>`;
   }
   const bg = s.card_colour || '#1e222b';
   // Light sponsor colour (e.g. gold): dark text, logo straight on the card
@@ -322,7 +322,7 @@ function editSheet(id) {
    <label class="fl">Card style</label>
    <div class="ck"><label><input type="radio" name="f_style" value="logo" ${s.card_style !== 'banner' ? 'checked' : ''} onchange="stylePicked()">Logo and text</label><label><input type="radio" name="f_style" value="banner" ${s.card_style === 'banner' ? 'checked' : ''} onchange="stylePicked()">Full banner image</label></div>
    <div id="f_banner_w"><label class="fl">Banner image</label><input id="f_banner" type="file" accept="image/png,image/jpeg,image/webp" onchange="checkBanner(this)">
-   <small style="color:var(--muted);display:block"><b style="color:var(--text)">A finished wide banner, 5:1, e.g. 1500 × 300</b>, PNG, JPG or WebP under 2 MB. It is shown as the whole card, edge to edge, with a small "Partner" tag in the top-left corner, so keep the sponsor's name and logo clear of that corner.${s.banner_url ? ' Leave empty to keep the current banner.' : ''}</small>
+   <small style="color:var(--muted);display:block"><b style="color:var(--text)">A finished wide banner, 5:1, e.g. 1500 × 300</b>, PNG, JPG or WebP under 2 MB. It is shown as the whole card, edge to edge, with a small "Partner" label above it.${s.banner_url ? ' Leave empty to keep the current banner.' : ''}</small>
    <small id="f_banner_warn" style="display:none;color:#a15c00;margin-top:4px">This image isn't 5:1, so the app will crop its top and bottom (or sides) to fit.</small></div>
    <div id="f_logo_w"><label class="fl">Logo</label><input id="f_logo" type="file" accept="image/png,image/jpeg,image/webp" onchange="checkLogo(this)">
    <small style="color:var(--muted);display:block"><b style="color:var(--text)">Use a landscape (wide) logo, 2:1, e.g. 1200 × 600</b>, on a white or clear background, PNG, JPG or WebP under 2 MB. Square or tall logos show very small in the app.${s.logo_url ? ' Leave empty to keep the current logo.' : ''}</small>
