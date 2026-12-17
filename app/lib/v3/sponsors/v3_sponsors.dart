@@ -36,6 +36,8 @@ class V3Sponsor {
         tagline = '${j['tagline'] ?? ''}',
         linkUrl = '${j['link_url'] ?? ''}',
         logoUrl = '${j['logo_url'] ?? ''}',
+        bannerUrl = '${j['banner_url'] ?? ''}',
+        cardStyle = '${j['card_style'] ?? 'logo'}',
         cardColour = _colour('${j['card_colour'] ?? ''}'),
         live = j['status'] == 'live',
         homeSize = '${j['home_size'] ?? ''}',
@@ -50,6 +52,11 @@ class V3Sponsor {
   /// Set for a team sponsor: only that team's events and live scores.
   final int? teamId;
   final String name, tagline, linkUrl, logoUrl;
+
+  /// Full banner image (Ken 2026-12-17): when [cardStyle] is 'banner' and a
+  /// banner was uploaded, that one wide image (5:1) is the whole card.
+  final String bannerUrl, cardStyle;
+  bool get isBanner => cardStyle == 'banner' && bannerUrl.isNotEmpty;
   final Color? cardColour;
   final bool live, onHome, onEvents, onLive;
 
@@ -323,10 +330,54 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
           ? 'Team partner'
           : 'Club partner';
 
+  /// The sponsor's own finished banner as the whole card: 5:1, edge to edge,
+  /// rounded like the other cards, with a small partner tag top left so it
+  /// still reads as an advert. Same size everywhere (events, live, Home).
+  Widget _banner(V3Sponsor s) {
+    return Semantics(
+      button: s.linkUrl.isNotEmpty,
+      label: '$_label ${s.name}',
+      child: Material(
+        color: V3.card,
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _tap,
+          child: AspectRatio(
+            aspectRatio: 5,
+            child: Stack(fit: StackFit.expand, children: [
+              Image.network(s.bannerUrl,
+                  fit: BoxFit.cover,
+                  filterQuality: FilterQuality.high,
+                  errorBuilder: (_, __, ___) => const SizedBox()),
+              Positioned(
+                top: 6,
+                left: 6,
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF14181B).withValues(alpha: 0.62),
+                    borderRadius: BorderRadius.circular(5),
+                  ),
+                  child: Text(_label.toUpperCase(),
+                      style: V3
+                          .inter(8.5, weight: FontWeight.w700)
+                          .copyWith(letterSpacing: 0.9)),
+                ),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = widget.sponsor;
     final bg = s.cardColour ?? V3.card;
+    if (s.isBanner) return _banner(s);
     if (widget.size != V3CardSize.slim) {
       return V3PictureCard(
         size: widget.size,
