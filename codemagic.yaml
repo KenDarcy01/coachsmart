@@ -51,6 +51,9 @@ definitions:
         SEQ="${BUILD_NUMBER:-0}"
       fi
       NAME="${TAG#v}"; NAME="${NAME%%-*}"
+      # API builds can set the version name (e.g. 3.0.1) with V3_BUILD_NAME;
+      # the App Store takes no new builds for a version it already released.
+      if [ -n "$V3_BUILD_NAME" ]; then NAME="$V3_BUILD_NAME"; fi
       echo "BUILD_NAME=$NAME" >> "$CM_ENV"
       echo "BUILD_NUMBER=$((1000 + SEQ))" >> "$CM_ENV"
       echo "Building $NAME ($((1000 + SEQ))) from $TAG"
