@@ -74,21 +74,46 @@
   const SB = 'https://gyfporsbdftvtakdvukt.supabase.co';
   const ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const FEED = `${SB}/functions/v1/team-diary?code=${F.TEAM_CODE}&from=${F.VIEW_START}&to=${F.FEILE_END}`;
+  // feedState: 'loading' until this visit's fetch works, 'ok' after, 'failed'
+  // once retries run out. Retries at 3 s, 10 s and 30 s, and again whenever the
+  // diary comes back on screen or the phone comes back online.
+  let feedState = 'loading', feedTries = 0, feedTimer = null, feedBusy = false;
+  const RETRY = [3000, 10000, 30000];
+  const withTimeout = (url, opts, ms) => {
+    const c = typeof AbortController === 'function' ? new AbortController() : null;
+    const t = c && setTimeout(() => c.abort(), ms);
+    return fetch(url, c ? { ...opts, signal: c.signal } : opts).finally(() => t && clearTimeout(t));
+  };
   async function refreshFeed() {
+    if (feedBusy) return;
+    feedBusy = true; clearTimeout(feedTimer);
     await Promise.all([
-      fetch(FEED, { cache: 'no-store' }).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(body => {
+      withTimeout(FEED, { cache: 'no-store' }, 15000).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(body => {
         const at = new Date().toISOString();
         useFeed(body, at);
+        feedState = 'ok'; feedTries = 0;
         try { localStorage.setItem(CACHE, JSON.stringify({ body, at })); } catch (e) {}
-      }).catch(e => console.warn('CoachSmart feed unavailable, using the planned week', e)),
+      }).catch(e => {
+        console.warn('CoachSmart feed unavailable, trying again', e);
+        if (feedState !== 'ok') {
+          if (feedTries < RETRY.length) feedTimer = setTimeout(refreshFeed, RETRY[feedTries++]);
+          else feedState = 'failed';
+        }
+      }),
       fetch(`${SB}/rest/v1/rpc/feile_diary_plan`, { method: 'POST', cache: 'no-store', headers: { apikey: ANON, Authorization: 'Bearer ' + ANON, 'Content-Type': 'application/json' }, body: '{}' })
         .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).then(plan => {
           P = plan && plan.days ? plan : null;
           try { if (P) localStorage.setItem(PKEY, JSON.stringify(P)); else localStorage.removeItem(PKEY); } catch (e) {}
         }).catch(e => console.warn('Published plan unavailable, using the saved copy', e))
     ]);
+    feedBusy = false;
     render();
   }
+  let lastRefresh = Date.now();
+  const again = () => { if (Date.now() - lastRefresh < 5000) return; lastRefresh = Date.now(); feedTries = 0; refreshFeed(); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') again(); });
+  window.addEventListener('online', again);
+  window.addEventListener('pageshow', e => { if (e.persisted) again(); });
 
   const phaseOf = d => {
     if (!P) return F.PHASES.find(p => within(d, p.from, p.to)) || F.PHASES[0];
@@ -264,6 +289,9 @@
   function csOnlyDay(d) {
     const team = cs && cs.weeks.has(monday(d)) ? (cs.byDate[d] || []).map(fromCs).sort((a, b) => mins(a.start) - mins(b.start)) : [];
     const items = team.map(e => ({ t: e.start, end: e.end, kind: e.kind, title: e.title, detail: e.detail }));
+    // Never say "Rest" before this visit has heard from CoachSmart.
+    if (!items.length && feedState === 'loading') items.push({ t: '', kind: 'wait', title: 'Loading team sessions…', detail: 'Checking CoachSmart for team sessions on this day.' });
+    if (!items.length && feedState === 'failed') items.push({ t: '', kind: 'wait', title: 'Team sessions not loaded', detail: "The diary couldn't reach CoachSmart. Check your connection, then close and reopen the diary." });
     return { d, phase: AFTER, hol: null, team, code: 'later', items, tags: team.map(e => ({ k: e.kind, t: e.title })) };
   }
   function planDay(d) {
@@ -331,7 +359,7 @@
   // ---- drawing ----
   const $ = s => document.querySelector(s);
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-  const ICON = { team: '⚑', snc: '◆', match: '★', run: '➜', home: '⌂', group: '◎', rest: '☾', event: 'i' };
+  const ICON = { team: '⚑', snc: '◆', match: '★', run: '➜', home: '⌂', group: '◎', rest: '☾', event: 'i', wait: '…' };
   let current = clamp(new URLSearchParams(location.search).get('d') || todayIso());
   const openSessions = new Set();
 
@@ -448,7 +476,7 @@
       const d = add(mon, i);
       if (!within(d, F.VIEW_START, F.FEILE_END)) continue;
       const p = planDay(d);
-      const main = p.items.filter(x => ['team', 'snc', 'match', 'run', 'home', 'group', 'rest', 'event'].includes(x.kind));
+      const main = p.items.filter(x => ['team', 'snc', 'match', 'run', 'home', 'group', 'rest', 'event', 'wait'].includes(x.kind));
       html += `<button class="wk${d === current ? ' on' : ''}" data-d="${d}"><span class="wd">${DOW[i].slice(0, 3)} ${+d.slice(8)}</span><span class="wl">${main.map(x => `<span class="k-${x.kind}">${ICON[x.kind]} ${esc(x.title)}${/^\d/.test(x.t) ? ' · ' + x.t : ''}</span>`).join('') || '<span class="k-rest">Rest</span>'}</span></button>`;
     }
     $('#week').innerHTML = html;
@@ -457,7 +485,9 @@
   function feedNote() {
     const el = $('#feed'); if (!el) return;
     const pub = P && P.published_at ? ` Home plan from the coaches, published ${new Date(P.published_at).toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })}.` : '';
-    if (!cs) { el.textContent = 'Team sessions shown are the planned week until CoachSmart loads.' + pub; return; }
+    if (feedState === 'loading' && !cs) { el.textContent = 'Loading team sessions from CoachSmart…' + pub; return; }
+    if (feedState === 'failed') { el.textContent = "Couldn't reach CoachSmart just now. Check your connection, then close and reopen the diary." + pub; return; }
+    if (!cs) { el.textContent = pub.trim(); return; }
     const t = new Date(cs.at);
     el.textContent = `Team sessions from CoachSmart, updated ${t.toLocaleDateString('en-IE', { day: 'numeric', month: 'short' })} at ${t.toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })}. Weeks with nothing set up yet show the planned week.${pub}`;
   }

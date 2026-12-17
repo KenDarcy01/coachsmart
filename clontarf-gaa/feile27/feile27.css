@@ -269,3 +269,5 @@ html, body, #gate, .ih-in, .days { scrollbar-width: none; -ms-overflow-style: no
 .row.k-event .ic { background: #E8ECF5; color: var(--navy); font-style: italic; font-family: Georgia, serif; }
 .wl .k-event { color: var(--muted); }
 .card > .watch { display: inline-block; margin: 0 0 8px 30px; }
+.row.k-wait .ic { background: #EEF1F7; color: var(--muted); }
+.wl .k-wait { color: var(--muted); font-style: italic; }
