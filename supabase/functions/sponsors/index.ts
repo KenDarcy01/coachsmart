@@ -8,7 +8,8 @@
 // POST { action, ... } with the user's JWT:
 //   club    { club_id, sponsor_id?, month? }  -> club, sponsors, report
 //   save    { club_id, sponsor: {...} }       -> saved sponsor
-//   logo    { club_id, sponsor_id, image (base64), mime }
+//   logo    { club_id, sponsor_id, image (base64), mime, kind? }  kind 'banner'
+//           stores the full banner image (card_style 'banner', 2026-12-17)
 //   settings { club_id, slide_secs }           -> seconds per sponsor on the card
 // Several sponsors can be live in one slot (whole club, or one team); v3
 // slides between them (carousel, Ken 2026-12-16).
@@ -79,6 +80,7 @@ async function clubData(sb: any, clubId: number, sponsorId: number | null, month
   const clubTeams = (teamRows || []).filter((t: any) => !/\btest\b/i.test(t.team_name || ""));
   const teamName = new Map((teamRows || []).map((t: any) => [t.team_id, t.team_name]));
   const sponsors = (rows || []).map((s: any) => ({ ...s, logo_url: s.logo_path ? PUBLIC + s.logo_path : "",
+    banner_url: s.banner_path ? PUBLIC + s.banner_path : "",
     team_name: s.team_id ? teamName.get(s.team_id) || "A team" : null }));
 
   const current = dublinMonth();
@@ -154,6 +156,8 @@ async function save(sb: any, clubId: number, s: any, uid: string) {
   const row: any = {
     team_id: teamId,
     name, tagline: clip(s.tagline, 60), link_url: link, card_colour: colour,
+    // 'banner' = one finished wide image is the whole card (Ken 2026-12-17).
+    card_style: s.card_style === "banner" ? "banner" : "logo",
     status: STATUSES.includes(s.status) ? s.status : "draft",
     // Size of the card on v3 club Home (Ken 2026-11-29); null = Large.
     home_size: ["small", "medium", "large"].includes(s.home_size) ? s.home_size : null,
@@ -189,9 +193,11 @@ async function logo(sb: any, clubId: number, body: any) {
   if (!ext) throw new Error("Use a PNG, JPG or WebP logo.");
   const bytes = b64(String(body.image || ""));
   if (!bytes.length || bytes.length > 2_000_000) throw new Error("The logo must be under 2 MB.");
-  const path = `${clubId}/${id}-${Date.now()}.${ext}`;
+  const banner = body.kind === "banner";
+  const path = `${clubId}/${id}-${banner ? "banner-" : ""}${Date.now()}.${ext}`;
   const { error } = await sb.storage.from("sponsors").upload(path, bytes, { contentType: mime, upsert: false, cacheControl: "31536000" });
-  if (error) throw new Error("Couldn't upload the logo.");
-  await sb.from("club_sponsors").update({ logo_path: path, updated_at: new Date().toISOString() }).eq("sponsor_id", id);
-  return { logo_url: PUBLIC + path };
+  if (error) throw new Error(banner ? "Couldn't upload the banner." : "Couldn't upload the logo.");
+  const col = banner ? { banner_path: path } : { logo_path: path };
+  await sb.from("club_sponsors").update({ ...col, updated_at: new Date().toISOString() }).eq("sponsor_id", id);
+  return banner ? { banner_url: PUBLIC + path } : { logo_url: PUBLIC + path };
 }

@@ -100,6 +100,8 @@ body.busy .ldpill{display:block}
 .sp{display:flex;align-items:center;gap:14px}
 .prev{background:#14181b;border-radius:16px;padding:14px;max-width:420px}
 .pcard{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid #2a303a;background:#1e222b;color:#f1f4f8}
+.pban{position:relative;aspect-ratio:5/1;border-radius:14px;overflow:hidden;background:#1e222b}.pban img{width:100%;height:100%;object-fit:cover;display:block}
+.pban span{position:absolute;top:6px;left:6px;font-size:8.5px;font-weight:700;letter-spacing:.9px;text-transform:uppercase;color:#fff;background:rgba(20,24,27,.62);padding:2px 6px;border-radius:5px}
 .pcard .lg2{width:108px;height:48px;padding:8px 12px;background:#fff;border-radius:9px;display:flex;align-items:center;justify-content:center;overflow:hidden;flex:none}
 .pcard .lg2 img{max-width:100%;max-height:100%}
 .pcard .lb{font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#87c232}
@@ -227,6 +229,10 @@ function statusPill(s) {
   return `<span class="pill ${m[1]}">${m[0]}</span>`;
 }
 function preview(s, label) {
+  // Full banner image as the whole card (Ken 2026-12-17), same as the app.
+  if (s.card_style === 'banner' && s.banner_url) {
+    return `<div class="prev"><div class="pban"><img src="${esc(s.banner_url)}" alt="${esc(s.name)}"><span>${esc(label || 'Club partner')}</span></div></div>`;
+  }
   const bg = s.card_colour || '#1e222b';
   // Light sponsor colour (e.g. gold): dark text, logo straight on the card
   // with no white tile, same as the app (Ken 2026-12-17).
@@ -313,11 +319,16 @@ function editSheet(id) {
    <label class="fl">Name</label><input id="f_name" maxlength="80" value="${esc(s.name)}" placeholder="Nolans Supermarket">
    <label class="fl">Line under the name</label><input id="f_tag" maxlength="60" value="${esc(s.tagline || '')}" placeholder="Proud partner of ${esc(D.club.club_name)}">
    <label class="fl">Link when tapped (their website)</label><input id="f_link" maxlength="300" value="${esc(s.link_url || '')}" placeholder="https://">
-   <label class="fl">Logo</label><input id="f_logo" type="file" accept="image/png,image/jpeg,image/webp" onchange="checkLogo(this)">
+   <label class="fl">Card style</label>
+   <div class="ck"><label><input type="radio" name="f_style" value="logo" ${s.card_style !== 'banner' ? 'checked' : ''} onchange="stylePicked()">Logo and text</label><label><input type="radio" name="f_style" value="banner" ${s.card_style === 'banner' ? 'checked' : ''} onchange="stylePicked()">Full banner image</label></div>
+   <div id="f_banner_w"><label class="fl">Banner image</label><input id="f_banner" type="file" accept="image/png,image/jpeg,image/webp" onchange="checkBanner(this)">
+   <small style="color:var(--muted);display:block"><b style="color:var(--text)">A finished wide banner, 5:1, e.g. 1500 × 300</b>, PNG, JPG or WebP under 2 MB. It is shown as the whole card, edge to edge, with a small "Partner" tag in the top-left corner, so keep the sponsor's name and logo clear of that corner.${s.banner_url ? ' Leave empty to keep the current banner.' : ''}</small>
+   <small id="f_banner_warn" style="display:none;color:#a15c00;margin-top:4px">This image isn't 5:1, so the app will crop its top and bottom (or sides) to fit.</small></div>
+   <div id="f_logo_w"><label class="fl">Logo</label><input id="f_logo" type="file" accept="image/png,image/jpeg,image/webp" onchange="checkLogo(this)">
    <small style="color:var(--muted);display:block"><b style="color:var(--text)">Use a landscape (wide) logo, 2:1, e.g. 1200 × 600</b>, on a white or clear background, PNG, JPG or WebP under 2 MB. Square or tall logos show very small in the app.${s.logo_url ? ' Leave empty to keep the current logo.' : ''}</small>
    <small id="f_logo_warn" style="display:none;color:#a15c00;margin-top:4px">This logo is square or tall, so it will look small. A wide version of the logo is better.</small>
    <label class="fl" style="margin-top:10px">Card colour</label>
-   <div class="ck"><label><input type="radio" name="f_col" value="" ${!s.card_colour ? 'checked' : ''}>CoachSmart dark</label><label><input type="radio" name="f_col" value="pick" ${s.card_colour ? 'checked' : ''}>Sponsor colour <input id="f_colour" type="color" value="${esc(s.card_colour || '#15302a')}" style="width:44px;height:28px;padding:0;margin:0 0 0 6px;vertical-align:middle"></label></div>
+   <div class="ck"><label><input type="radio" name="f_col" value="" ${!s.card_colour ? 'checked' : ''}>CoachSmart dark</label><label><input type="radio" name="f_col" value="pick" ${s.card_colour ? 'checked' : ''}>Sponsor colour <input id="f_colour" type="color" value="${esc(s.card_colour || '#15302a')}" style="width:44px;height:28px;padding:0;margin:0 0 0 6px;vertical-align:middle"></label></div></div>
    <label class="fl">Sponsor for</label>
    <select id="f_team" onchange="teamPicked()"><option value="">The whole club</option>${(D.teams || []).map(t => `<option value="${t.team_id}" ${s.team_id === t.team_id ? 'selected' : ''}>${esc(clean(t.team_name))} only</option>`).join('')}</select>
    <small id="f_team_note" style="color:var(--muted);display:block;margin:-4px 0 8px">A team sponsor shows on that team's events and live scores, in place of the club sponsor, never on Home. If the team has more than one live sponsor, they take turns on the card.</small>
@@ -332,7 +343,20 @@ function editSheet(id) {
     <option value="live" ${s.status === 'live' ? 'selected' : ''}>Live: shown to parents and coaches, counted (takes turns with other live sponsors in the same slot)</option>
     <option value="ended" ${s.status === 'ended' ? 'selected' : ''}>Ended: hidden, report kept</option></select>
    <button class="btn" onclick="saveSponsor(${id || 0})">Save</button>`);
-  teamPicked();
+  teamPicked(); stylePicked();
+}
+function stylePicked() {
+  const banner = (document.querySelector('input[name="f_style"]:checked') || {}).value === 'banner';
+  $('f_banner_w').style.display = banner ? 'block' : 'none';
+  $('f_logo_w').style.display = banner ? 'none' : 'block';
+}
+function checkBanner(inp) {
+  const w = $('f_banner_warn'), f = inp.files[0];
+  w.style.display = 'none';
+  if (!f) return;
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { const r = im.naturalWidth / im.naturalHeight; if (r < 4.5 || r > 5.5) w.style.display = 'block'; URL.revokeObjectURL(url); };
+  im.src = url;
 }
 function teamPicked() {
   const team = !!$('f_team').value;
@@ -356,13 +380,18 @@ async function saveSponsor(id) {
   const colour = document.querySelector('input[name="f_col"]:checked').value === 'pick' ? $('f_colour').value : null;
   const sponsor = { sponsor_id: id || null, team_id: Number($('f_team').value) || null, name: $('f_name').value, tagline: $('f_tag').value, link_url: $('f_link').value, card_colour: colour,
     on_home: $('f_home').checked, on_events: $('f_events').checked, on_live: $('f_live').checked, starts_on: $('f_from').value, ends_on: $('f_to').value, status: $('f_status').value,
-    home_size: (document.querySelector('input[name="f_size"]:checked') || {}).value || null };
-  const f = $('f_logo').files[0];
+    home_size: (document.querySelector('input[name="f_size"]:checked') || {}).value || null,
+    card_style: (document.querySelector('input[name="f_style"]:checked') || {}).value || 'logo' };
+  const f = $('f_logo').files[0], fb = $('f_banner').files[0];
   if (f && f.size > 2e6) return toast('The logo must be under 2 MB.');
+  if (fb && fb.size > 2e6) return toast('The banner must be under 2 MB.');
+  const had = (D.sponsors || []).find(x => x.sponsor_id === id);
+  if (sponsor.card_style === 'banner' && !fb && !(had && had.banner_url)) return toast('Choose the banner image.');
   document.body.classList.add('busy');
   try {
     const saved = await api({ action: 'save', club_id: clubId, sponsor });
     if (f) await api({ action: 'logo', club_id: clubId, sponsor_id: saved.sponsor_id, image: await fileB64(f), mime: f.type });
+    if (fb) await api({ action: 'logo', kind: 'banner', club_id: clubId, sponsor_id: saved.sponsor_id, image: await fileB64(fb), mime: fb.type });
     toast('Saved.'); closeSheet(); sponsorId = saved.sponsor_id; setParam('sponsor', sponsorId); await load();
   } catch (e) { toast(e.message); }
   finally { document.body.classList.remove('busy'); }
