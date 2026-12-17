@@ -614,13 +614,28 @@ class _V3HomePageState extends State<V3HomePage>
   }
 
   /// Chips in the order user_teams arrives, without the "All Teams" row.
-  List<UserTeamsStruct> get _teams =>
-      _home.userTeams.where((t) => t.teamId != 0).toList();
+  /// Only teams with an event in the list get a chip (Ken 2026-12-17: no
+  /// point showing a team with nothing to reply to).
+  List<UserTeamsStruct> get _teams {
+    final withEvents = {
+      for (final e in _home.events)
+        if (e.eventStatus != 'deleted') e.teamId,
+    };
+    return _home.userTeams
+        .where((t) => t.teamId != 0 && withEvents.contains(t.teamId))
+        .toList();
+  }
+
+  /// The picked team, or All when that team no longer has a chip.
+  int get _teamFilter =>
+      _selectedTeam != 0 && _teams.any((t) => t.teamId == _selectedTeam)
+          ? _selectedTeam
+          : 0;
 
   List<EventsStruct> get _events => _home.events
       .where(
         (e) =>
-            (_selectedTeam == 0 || e.teamId == _selectedTeam) &&
+            (_teamFilter == 0 || e.teamId == _teamFilter) &&
             e.eventStatus != 'deleted',
       )
       .toList();
@@ -911,7 +926,7 @@ class _V3HomePageState extends State<V3HomePage>
     final h = _now.hour;
     final part = h < 12 ? 'morning' : (h < 18 ? 'afternoon' : 'evening');
     final name = _home.firstName.trim();
-    final team = _selectedTeam == 0 ? null : _selectedTeam;
+    final team = _teamFilter == 0 ? null : _teamFilter;
     return Padding(
       padding: const EdgeInsets.fromLTRB(12, 6, 12, 2),
       child: Column(
@@ -950,7 +965,7 @@ class _V3HomePageState extends State<V3HomePage>
         children: [
           V3TeamChip(
             label: 'All',
-            selected: _selectedTeam == 0,
+            selected: _teamFilter == 0,
             onTap: () => setState(() => _selectedTeam = 0),
           ),
           for (final t in teams) ...[
@@ -959,10 +974,10 @@ class _V3HomePageState extends State<V3HomePage>
               label: t.teamName,
               crestUrl: _crestFor(t.clubId),
               clubName: _clubNameFor(t.clubId),
-              selected: _selectedTeam == t.teamId,
+              selected: _teamFilter == t.teamId,
               // Tapping the selected chip clears back to All (Ken, 2026-11-11).
               onTap: () => setState(() =>
-                  _selectedTeam = _selectedTeam == t.teamId ? 0 : t.teamId),
+                  _selectedTeam = _teamFilter == t.teamId ? 0 : t.teamId),
             ),
           ],
         ],
