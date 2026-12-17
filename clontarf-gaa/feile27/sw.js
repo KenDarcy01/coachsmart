@@ -4,9 +4,9 @@
 // phone is offline. Supabase (plan, events) and other sites are never
 // touched. The guide pages and check-ins under feile27/ sit inside the app's
 // scope and are treated the same way.
-const CACHE = 'feile27-v9';
+const CACHE = 'feile27-v10';
 const SHELL = ['./', 'feile27.css', 'plan.js', 'sheet-rules.js', 'diary.js', 'install.js', 'manifest.webmanifest',
-  'icons/icon-192.png', '../images/clontarf-crest.png', '../images/clontarf-crest-white-border.png?v=20261216b', '../images/girls2012-shield-win.jpg'];
+  'icons/icon-192.png', '../images/clontarf-crest.png', '../images/clontarf-crest-white-border.png?v=20261217a', '../images/girls2012-shield-win.jpg'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();

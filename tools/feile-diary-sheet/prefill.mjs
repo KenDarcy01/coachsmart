@@ -59,6 +59,7 @@ const SESSIONS = [
   ['Hand-eye ladder', 'Home', 'A sliotar and a wall', 'Football', 15, [{ ...fixed(F.handEye(1)), items: w => F.handEye(w - 3).items }]],
   ['Quick feet', 'Home', 'Reaction and agility in a small space', 'Camogie', 12, [fixed(F.QUICKFEET)]],
   ['Club astro hurling wall', 'Home', 'With friends. Suggested day, or any day that suits your group', '', 30, [fixed(F.WALL_FOOTBALL), fixed(F.WALL_CAMOGIE)]],
+  ['Group skills on grass', 'Home', 'With friends. Suggested day, or any day that suits your group', 'Football', 35, [fixed(F.GRASS_SKILLS)]],
   ['Jog at talking pace', 'Run', '20 minutes', '', 26, [fixed(F.jog(20))]],
   ['Jog with friends', 'Run', '20 minutes at talking pace', '', 26, [fixed(F.jog(20, true))]],
   ['Team parkrun', 'Run', "St Anne's Park, 5 km", '', 45, [fixed(F.PARKRUN)]],
@@ -189,7 +190,7 @@ const planned = d => {
 };
 const nextWeekend = d => F.WEEKENDS.find(w => d <= w.to) || F.WEEKENDS[F.WEEKENDS.length - 1];
 const NAME = { A: 'Home session A', B: 'Home session B', C: 'Home session C', F: 'Skills night', M: 'Mobility', T: 'Taper sharpener', P: 'Match prep', test: 'Benchmark test',
-  HE: 'Hand-eye ladder', QF: 'Quick feet', WALL: 'Club astro hurling wall', J20: 'Jog at talking pace', J30: 'Jog with friends', PR: 'Team parkrun' };
+  HE: 'Hand-eye ladder', QF: 'Quick feet', WALL: 'Club astro hurling wall', GRASS: 'Group skills on grass', J20: 'Jog at talking pace', J30: 'Jog with friends', PR: 'Team parkrun' };
 // The Christmas block as change rows, with its times. The walk day is a rest
 // day with the walk as an event.
 const blockDays = d => (F.blockDay(d) || []).filter(x => x.code !== 'WALK');
