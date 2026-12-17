@@ -7,7 +7,7 @@
 --   v2 team_members / attendee_list_admins: squad links (staff)      -> level 20+ or officer
 --   v2 member_details: member names (parent/staff), add role         -> own child (Player only) or admin/officer
 --   v2 user_member_details: remove own child (role links, team link, parent links, member)
---   v2 join_team: link self to a member by code                      -> self only, never a staff member
+--   v2 join_team: link self to a member by code                      -> self only, never a staff record someone already uses
 --   v2 create_team: team_roles_link for the brand-new team
 --   v2 game_details: user_game_link own rows; v3 teamsheet: members.name_translated (coach)
 -- Undo: supabase/rollbacks/undo_20261217090000_people_tables_write_rules.sql
@@ -20,14 +20,20 @@ RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS
      WHERE mtl.member_id = p_member_id AND mtl.status <> 'removed'
        AND public.cs_ok_team_staff(mtl.team_id, p_min_level));
 $$;
--- The member holds a staff role (FLO and up) on some team: never linkable by self.
+-- A member someone else already uses that holds a staff role (FLO and up): linking
+-- yourself to it would hand you their access. An unclaimed staff record (set up for a
+-- coach to claim by code) is still linkable.
 CREATE OR REPLACE FUNCTION public.cs_member_is_staff(p_member_id bigint)
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT EXISTS (
     SELECT 1 FROM member_team_link mtl
       JOIN member_team_role_link mtrl ON mtrl.member_team_id = mtl.member_team_id
       JOIN roles r ON r.role_id = mtrl.role_id
-     WHERE mtl.member_id = p_member_id AND r.role_level >= 20);
+     WHERE mtl.member_id = p_member_id AND r.role_level >= 20)
+  AND EXISTS (
+    SELECT 1 FROM user_member_link uml
+     WHERE uml.member_id = p_member_id AND uml.user_id IS DISTINCT FROM auth.uid()
+       AND coalesce(uml.status, 'active') <> 'removed');
 $$;
 -- Team and member of a member_team_link row (role links point at it).
 CREATE OR REPLACE FUNCTION public.cs_mtl_team(p_member_team_id bigint)
