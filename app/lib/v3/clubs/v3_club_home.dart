@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 
 import '../matches/v3_matches_models.dart';
 import '../home/v3_home_cards.dart';
+import '../sponsors/v3_club_sponsors_page.dart';
 import '../sponsors/v3_sponsors.dart';
 import '../v3_crest_image.dart';
 import '../v3_theme.dart';
@@ -184,6 +185,7 @@ class V3ClubHome extends StatelessWidget {
                                 place: V3SponsorPlace.home),
                           ),
                       ],
+                    'sponsors' => _ourSponsors(context),
                     'matches' => _matches(d, live, upcoming),
                     _ => [if (sections[key] case final w?) w],
                   },
@@ -196,6 +198,25 @@ class V3ClubHome extends StatelessWidget {
         ),
       ],
     );
+  }
+
+  /// Our sponsors (Ken 2026-12-17): every club and team sponsor at the club
+  /// taking turns on one card (one image size), See all opens the list.
+  List<Widget> _ourSponsors(BuildContext context) {
+    final all = V3Sponsors.clubEvery(_sel);
+    if (all.isEmpty) return const [];
+    final c = _club(_sel);
+    return [
+      _section('Our sponsors', 'See all', () {
+        Navigator.of(context).push(MaterialPageRoute(
+            builder: (_) => V3ClubSponsorsPage(
+                clubId: _sel, clubName: c?.name ?? '', crest: c?.crest ?? '')));
+      }),
+      V3SponsorCarousel(
+          key: ValueKey('our-sponsors-$_sel'),
+          sponsors: all,
+          place: V3SponsorPlace.sponsors),
+    ];
   }
 
   List<Widget> _matches(LiveMatchesData? d, List<LiveMatchRow> live,

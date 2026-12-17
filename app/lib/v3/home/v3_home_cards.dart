@@ -567,6 +567,8 @@ class V3HomeLayouts {
 
   static const defaultOrder = <(String, bool)>[
     ('partner', true),
+    // Our sponsors carousel (Ken 2026-12-17), just under the club partner.
+    ('sponsors', true),
     ('fundraisers', true),
     ('newsletter', true),
     ('notices', true),

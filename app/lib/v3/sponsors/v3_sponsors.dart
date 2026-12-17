@@ -32,6 +32,7 @@ class V3Sponsor {
       : id = _i(j['sponsor_id']),
         clubId = _i(j['club_id']),
         teamId = j['team_id'] == null ? null : _i(j['team_id']),
+        teamName = '${j['team_name'] ?? ''}',
         name = '${j['name'] ?? ''}',
         tagline = '${j['tagline'] ?? ''}',
         linkUrl = '${j['link_url'] ?? ''}',
@@ -51,6 +52,9 @@ class V3Sponsor {
 
   /// Set for a team sponsor: only that team's events and live scores.
   final int? teamId;
+
+  /// The team's name for a team sponsor (Our sponsors page groups by it).
+  final String teamName;
   final String name, tagline, linkUrl, logoUrl;
 
   /// Full banner image (Ken 2026-12-17): when [cardStyle] is 'banner' and a
@@ -71,6 +75,8 @@ class V3Sponsor {
         V3SponsorPlace.home => onHome && teamId == null,
         V3SponsorPlace.event => onEvents,
         V3SponsorPlace.live => onLive,
+        // Our sponsors carousel and page: every sponsor at the club.
+        V3SponsorPlace.sponsors => true,
       };
 
   static int _i(Object? v) => v is num ? v.toInt() : int.tryParse('$v') ?? 0;
@@ -80,7 +86,9 @@ class V3Sponsor {
   }
 }
 
-enum V3SponsorPlace { home, event, live }
+/// sponsors = the club's "Our sponsors" carousel on club Home and the Our
+/// sponsors page (Ken 2026-12-17): every club and team sponsor at the club.
+enum V3SponsorPlace { home, event, live, sponsors }
 
 /// Loads the signed-in user's sponsors once and keeps them for the session.
 class V3Sponsors {
@@ -188,6 +196,23 @@ class V3Sponsors {
   }
 
   // Single-sponsor forms (first of the slot), kept for callers and tests.
+  /// Our sponsors (Ken 2026-12-17): every sponsor at the club, club
+  /// partners first, then each team's partners by team name.
+  static List<V3Sponsor> clubEvery(int? clubId) {
+    final xs = [
+      for (final s in _sponsors)
+        if (s.clubId == clubId) s
+    ];
+    xs.sort((a, b) {
+      if ((a.teamId == null) != (b.teamId == null)) {
+        return a.teamId == null ? -1 : 1;
+      }
+      final t = a.teamName.toLowerCase().compareTo(b.teamName.toLowerCase());
+      return t != 0 ? t : a.id.compareTo(b.id);
+    });
+    return xs;
+  }
+
   static V3Sponsor? forClub(int? clubId, V3SponsorPlace place) =>
       clubAll(clubId, place).firstOrNull;
   static V3Sponsor? teamOnly(int? teamId, V3SponsorPlace place) =>
@@ -326,9 +351,13 @@ class _V3SponsorCardState extends State<V3SponsorCard> {
 
   String get _label => widget.place == V3SponsorPlace.live
       ? 'Live scores sponsored by'
-      : widget.sponsor.teamId != null
-          ? 'Team partner'
-          : 'Club partner';
+      : widget.place == V3SponsorPlace.sponsors &&
+              widget.sponsor.teamId != null &&
+              widget.sponsor.teamName.isNotEmpty
+          ? '${widget.sponsor.teamName} partner'
+          : widget.sponsor.teamId != null
+              ? 'Team partner'
+              : 'Club partner';
 
   /// The sponsor's own finished banner as the whole card: 5:1, edge to edge,
   /// rounded like the other cards, with a small partner label above it so it
