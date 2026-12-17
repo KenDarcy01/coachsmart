@@ -9,11 +9,14 @@
     addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
   }
 
-  const standalone = () => matchMedia('(display-mode: standalone)').matches ||
-    matchMedia('(display-mode: fullscreen)').matches ||
-    matchMedia('(display-mode: minimal-ui)').matches ||
-    navigator.standalone === true;
+  const standalone = () => ['standalone', 'fullscreen', 'minimal-ui', 'window-controls-overlay', 'tabbed']
+    .some(m => matchMedia(`(display-mode: ${m})`).matches) || navigator.standalone === true;
   if (standalone()) { document.documentElement.classList.add('is-app'); return; }
+  // On a computer the diary is fine as it is (installed as a desktop app or in a
+  // tab), so the install bar is only for phones and tablets (Ken, 17 Dec).
+  const uaM = navigator.userAgent;
+  const onPhone = /iPhone|iPad|iPod|Android|Mobi/.test(uaM) || (/Macintosh/.test(uaM) && navigator.maxTouchPoints > 1);
+  if (!onPhone) return;
   // Opened inside the CoachSmart app: no install bar.
   if (new URLSearchParams(location.search).get('token')) return;
 
