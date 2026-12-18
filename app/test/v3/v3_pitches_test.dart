@@ -1596,6 +1596,28 @@ void main() {
     await _shot(t, 'pp-member-team');
   });
 
+  // Ken 2026-12-18: on a laptop the members' view works like the day
+  // board (Week | Day, location filters, date mover), read-only, with a
+  // "My teams" pill.
+  testWidgets('member on a laptop: day board, read-only', (t) async {
+    await _pump(t, const Size(1440, 1000), FakePitchApi(officer: false));
+    expect(find.text('My teams'), findsOneWidget);
+    expect(find.text('Pick a date'), findsOneWidget);
+    await t.tap(find.text('Day').first);
+    await t.pumpAndSettle();
+    expect(find.text('All locations'), findsOneWidget);
+    expect(find.text('Close a pitch'), findsNothing);
+    await _shot(t, 'pp-member-day');
+    await t.tap(find.text('›').first);
+    await t.pumpAndSettle();
+    await t.tap(find.text('All teams').first);
+    await t.pumpAndSettle();
+    expect(find.text('YOUR TEAMS THIS WEEK'), findsNothing);
+    await t.tap(find.text('My teams').first);
+    await t.pumpAndSettle();
+    expect(find.text('YOUR TEAMS THIS WEEK'), findsOneWidget);
+  });
+
   // Ken 2026-12-18: trainings sharing a pitch show side by side with a
   // "Shared" tag, and the team card names who they share with.
   testWidgets('member: shared training is tagged', (t) async {

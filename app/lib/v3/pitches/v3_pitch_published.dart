@@ -69,6 +69,11 @@ class PublishedWeek {
                 int.tryParse('${p['split']}') ?? 1
               )
         },
+        surfaces = {
+          if (j['pitches'] is List)
+            for (final p in (j['pitches'] as List).whereType<Map>())
+              int.tryParse('${p['pitch_id']}') ?? 0: '${p['surface'] ?? ''}'
+        },
         bookings = [
           if (j['bookings'] is List)
             for (final b in (j['bookings'] as List).whereType<Map>())
@@ -96,6 +101,9 @@ class PublishedWeek {
 
   final DateTime? publishedAt;
   final Map<int, (String, String, int)> pitches;
+
+  /// 'grass' or 'astro' per pitch, for the board's location filters.
+  final Map<int, String> surfaces;
   final List<PublishedBooking> bookings;
   final List<Closure> closures;
 
@@ -167,6 +175,17 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
   /// A team picked in the pill row (by group name), or null for all.
   String? _team;
 
+  /// "My teams" pill (Ken 2026-12-18): the member's own teams stand out and
+  /// get their own list. On by default for members with a team.
+  bool? _myTeams;
+
+  /// Laptop, like the day board (Ken 2026-12-18): Week = one pitch over
+  /// seven days, Day = every pitch for one day, with the board's location
+  /// filters and date mover. Read-only.
+  bool _weekMode = true;
+  late DateTime _day = dayOf(widget.today ?? DateTime.now());
+  String _venue = '';
+
   @override
   void initState() {
     super.initState();
@@ -189,37 +208,37 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
 
   void _shift(int weeks) {
     _monday = _monday.add(Duration(days: 7 * weeks));
+    _day = _day.add(Duration(days: 7 * weeks));
     _load();
   }
+
+  /// Day or week arrows, Today and Pick a date: a day in Day view, a week
+  /// in Week view, loading the week when it changes.
+  void _setDay(DateTime d) {
+    _day = dayOf(d);
+    final m = mondayOf(_day);
+    if (m != _monday) {
+      _monday = m;
+      _load();
+    } else {
+      setState(() {});
+    }
+  }
+
+  void _step(int dir) =>
+      _setDay(_day.add(Duration(days: _weekMode ? 7 * dir : dir)));
+
+  bool _mineOn(PublishedWeek w) => _myTeams ?? w.myTeams.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
     final w = _week;
-    final sunday = _monday.add(const Duration(days: 6));
-    final head = Row(children: [
-      IconButton(
-          onPressed: () => _shift(-1),
-          icon: Icon(Icons.chevron_left, color: PT.muted)),
-      Expanded(
-        child: Column(children: [
-          Text(
-              'Week of ${_monday.day} ${kMonths[_monday.month - 1].substring(0, 3)}'
-              ' – ${sunday.day} ${kMonths[sunday.month - 1].substring(0, 3)}',
-              style: PT.tight(18)),
-          if (w?.publishedAt != null)
-            Text(
-                'Published ${w!.publishedAt!.day}/${w.publishedAt!.month} at ${timeOf(w.publishedAt!)}',
-                style: PT.inter(12.5, color: PT.muted)),
-        ]),
-      ),
-      IconButton(
-          onPressed: () => _shift(1),
-          icon: Icon(Icons.chevron_right, color: PT.muted)),
-    ]);
-
     return LayoutBuilder(builder: (context, box) {
       final wide = box.maxWidth >= 760;
-      final children = <Widget>[head, const SizedBox(height: 8)];
+      final children = <Widget>[
+        wide ? _wideHead(w) : _phoneHead(w),
+        const SizedBox(height: 8)
+      ];
       if (_error != null) {
         children.add(Text(_error!, style: PT.inter(15, color: PT.muted)));
       } else if (w == null) {
@@ -235,17 +254,13 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
               style: PT.inter(15, color: PT.muted)),
         ));
       } else {
-        final mine = [
-          for (final b in w.bookings)
-            if (w.mine(b)) b
-        ]..sort((a, b) => a.start.compareTo(b.start));
         final names = {for (final b in w.bookings) b.name}.toList()
           ..sort((a, b) {
             final x = ageOf(a) ?? 99, y = ageOf(b) ?? 99;
             return x != y ? x.compareTo(y) : a.compareTo(b);
           });
         if (names.isNotEmpty) {
-          children.add(_teamPills(names));
+          children.add(_teamPills(w, names));
           children.add(const SizedBox(height: 10));
         }
         if (_team != null) {
@@ -256,16 +271,25 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
                   if (b.name == _team) b
               ]..sort((a, b) => a.start.compareTo(b.start)),
               heading: '${_team!} this week'));
-        } else if (mine.isNotEmpty) {
-          children.add(_mineCard(w, mine));
+        } else if (_mineOn(w)) {
+          children.add(_mineCard(
+              w,
+              [
+                for (final b in w.bookings)
+                  if (w.mine(b)) b
+              ]..sort((a, b) => a.start.compareTo(b.start))));
         }
         final ids = w.pitches.keys.toList();
         if (ids.isNotEmpty) {
           final pid = ids.contains(_pitchId) ? _pitchId! : ids.first;
           children.add(const SizedBox(height: 12));
-          children.add(_tabs(w, ids, pid));
-          children.add(const SizedBox(height: 10));
-          children.add(wide ? _grid(w, pid) : _dayList(w, pid));
+          if (wide) {
+            children.add(_board(w, ids, pid));
+          } else {
+            children.add(_tabs(w, ids, pid));
+            children.add(const SizedBox(height: 10));
+            children.add(_dayList(w, pid));
+          }
         }
       }
       return Center(
@@ -278,6 +302,174 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
         ),
       );
     });
+  }
+
+  String _weekLabel() {
+    final sunday = _monday.add(const Duration(days: 6));
+    return 'Week of ${_monday.day} ${kMonths[_monday.month - 1].substring(0, 3)}'
+        ' – ${sunday.day} ${kMonths[sunday.month - 1].substring(0, 3)}';
+  }
+
+  Widget? _publishedLine(PublishedWeek? w) => w?.publishedAt == null
+      ? null
+      : Text(
+          'Published ${w!.publishedAt!.day}/${w.publishedAt!.month} at ${timeOf(w.publishedAt!)}',
+          style: PT.inter(12.5, color: PT.muted));
+
+  Widget _phoneHead(PublishedWeek? w) => Row(children: [
+        IconButton(
+            onPressed: () => _shift(-1),
+            icon: Icon(Icons.chevron_left, color: PT.muted)),
+        Expanded(
+          child: Column(children: [
+            Text(_weekLabel(), style: PT.tight(18)),
+            if (_publishedLine(w) != null) _publishedLine(w)!,
+          ]),
+        ),
+        IconButton(
+            onPressed: () => _shift(1),
+            icon: Icon(Icons.chevron_right, color: PT.muted)),
+      ]);
+
+  /// Laptop header, as on the day board: the day (or week), then ‹ Today ›
+  /// and Pick a date. Nothing to change here: the view is read-only.
+  Widget _wideHead(PublishedWeek? w) {
+    Widget btn(String label, VoidCallback onTap) => OutlinedButton(
+          onPressed: onTap,
+          style: OutlinedButton.styleFrom(
+              foregroundColor: PT.text,
+              side: BorderSide(color: PT.line),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12))),
+          child: Text(label, style: PT.inter(14, weight: FontWeight.w600)),
+        );
+    return Row(children: [
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(_weekMode ? _weekLabel() : longDay(_day), style: PT.tight(26)),
+          if (_publishedLine(w) != null) _publishedLine(w)!,
+        ]),
+      ),
+      btn('‹', () => _step(-1)),
+      const SizedBox(width: 6),
+      btn('Today', () => _setDay(widget.today ?? DateTime.now())),
+      const SizedBox(width: 6),
+      btn('›', () => _step(1)),
+      const SizedBox(width: 6),
+      btn('Pick a date', () async {
+        final d = await showDatePicker(
+            context: context,
+            initialDate: _day,
+            firstDate: DateTime(_day.year - 1),
+            lastDate: DateTime(_day.year + 2));
+        if (d != null) _setDay(d);
+      }),
+    ]);
+  }
+
+  /// The board card: Week | Day, then pitch chips (Week) or the location
+  /// filters (Day), as on the officers' day board.
+  Widget _board(PublishedWeek w, List<int> ids, int pid) {
+    final accent = widget.club.accent;
+    Widget chip(String label, bool on, VoidCallback tap) => Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: GestureDetector(
+            onTap: tap,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              decoration: BoxDecoration(
+                  color:
+                      on ? accent.withValues(alpha: 0.16) : Colors.transparent,
+                  border: Border.all(color: on ? accent : PT.line),
+                  borderRadius: BorderRadius.circular(18)),
+              child: Text(label,
+                  style: PT.inter(12.5,
+                      weight: FontWeight.w600, color: on ? accent : PT.text)),
+            ),
+          ),
+        );
+    Widget divider() => Container(
+        width: 1,
+        height: 22,
+        margin: const EdgeInsets.only(right: 8, left: 2),
+        color: PT.line);
+    final venues = <String>[];
+    for (final id in ids) {
+      final v = w.pitches[id]!.$2;
+      if (v.isNotEmpty && !venues.contains(v)) venues.add(v);
+    }
+    bool grass(int id) => w.surfaces[id] == 'grass';
+    final filters = <(String, String)>[
+      ('', 'All locations'),
+      if (ids.any((id) => !grass(id))) ('@astro', 'Astros'),
+      if (ids.any(grass)) ('@grass', 'Grass pitches'),
+      if (venues.length > 1)
+        for (final v in venues) (v, v),
+    ];
+    final shown = [
+      for (final id in ids)
+        if (_venue.isEmpty ||
+            w.pitches[id]!.$2 == _venue ||
+            (_venue == '@astro' && !grass(id)) ||
+            (_venue == '@grass' && grass(id)))
+          id
+    ];
+    final bar = Padding(
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      child: Row(children: [
+        chip('Week', _weekMode, () => setState(() => _weekMode = true)),
+        chip('Day', !_weekMode, () => setState(() => _weekMode = false)),
+        Container(
+            width: 1,
+            height: 22,
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            color: PT.line),
+        Expanded(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              if (_weekMode)
+                for (final id in ids)
+                  chip(w.pitches[id]!.$1, id == pid,
+                      () => setState(() => _pitchId = id))
+              else
+                for (final (i, (v, label)) in filters.indexed) ...[
+                  if (i > 0 &&
+                      !v.startsWith('@') &&
+                      (filters[i - 1].$1.startsWith('@') ||
+                          filters[i - 1].$1.isEmpty))
+                    divider(),
+                  chip(label, _venue == v, () => setState(() => _venue = v)),
+                ]
+            ]),
+          ),
+        ),
+      ]),
+    );
+    final cols = _weekMode
+        ? [
+            for (var i = 0; i < 7; i++)
+              (
+                pid,
+                _monday.add(Duration(days: i)),
+                () {
+                  final d = _monday.add(Duration(days: i));
+                  return '${kWeekdays[d.weekday - 1]} ${d.day}';
+                }()
+              )
+          ]
+        : [for (final id in shown) (id, _day, w.pitches[id]!.$1)];
+    return _panel(Column(children: [
+      bar,
+      Divider(height: 1, thickness: 1, color: PT.line),
+      cols.isEmpty
+          ? Padding(
+              padding: const EdgeInsets.all(30),
+              child: Text('No pitches here.',
+                  style: PT.inter(15, color: PT.muted)))
+          : _grid(w, cols),
+    ]));
   }
 
   Widget _panel(Widget child, {EdgeInsets? padding}) => Container(
@@ -304,7 +496,7 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
   /// The member's own sessions and matches, one row each.
   /// One scrolling row: All teams, then every team on the week's plan
   /// (Ken, 2026-11-17), signed in or not.
-  Widget _teamPills(List<String> names) {
+  Widget _teamPills(PublishedWeek w, List<String> names) {
     final accent = widget.club.accent;
     Widget pill(String label, bool on, VoidCallback tap) => Padding(
           padding: const EdgeInsets.only(right: 6),
@@ -326,9 +518,29 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
       child: Row(children: [
-        pill('All teams', _team == null, () => setState(() => _team = null)),
+        pill(
+            'All teams',
+            _team == null && !_mineOn(w),
+            () => setState(() {
+                  _team = null;
+                  _myTeams = false;
+                })),
+        if (w.myTeams.isNotEmpty)
+          pill(
+              'My teams',
+              _team == null && _mineOn(w),
+              () => setState(() {
+                    _team = null;
+                    _myTeams = true;
+                  })),
         for (final n in names)
-          pill(n, _team == n, () => setState(() => _team = n)),
+          pill(
+              n,
+              _team == n,
+              () => setState(() {
+                    _team = n;
+                    _myTeams = false;
+                  })),
       ]),
     );
   }
@@ -457,7 +669,7 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
   Widget _block(PublishedWeek w, PublishedBooking b,
       {bool compact = false, String extra = ''}) {
     final col = codeColour(codeOf(b.code, name: b.name));
-    final focus = _team != null || w.myTeams.isNotEmpty;
+    final focus = _team != null || _mineOn(w);
     final mine = _team != null ? b.name == _team : w.mine(b);
     final shared = w.sharingWith(b).isNotEmpty;
     final name = Text(
@@ -603,18 +815,21 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
         ]),
       );
 
-  /// Laptop: the chosen pitch's week as a grid, like the admin board.
-  Widget _grid(PublishedWeek w, int pid) {
+  /// Laptop grid, like the admin board: a column per (pitch, day), either
+  /// one pitch over the week or every pitch on one day.
+  Widget _grid(PublishedWeek w, List<(int, DateTime, String)> cols) {
     const px = 0.9; // pixels per minute
     var lo = 8 * 60, hi = 22 * 60;
-    for (final b in w.bookings.where((b) => b.pitchId == pid)) {
-      lo = math.min(lo, minutesOf(b.start) ~/ 60 * 60);
-      hi = math.max(hi, (minutesOf(b.end) + 59) ~/ 60 * 60);
+    for (final (pid, day, _) in cols) {
+      for (final b in _on(w, pid, day)) {
+        lo = math.min(lo, minutesOf(b.start) ~/ 60 * 60);
+        hi = math.max(hi, (minutesOf(b.end) + 59) ~/ 60 * 60);
+      }
     }
     final height = (hi - lo) * px;
     double y(int m) => (m - lo) * px;
 
-    Widget column(DateTime day) {
+    Widget column(int pid, DateTime day) {
       final closed = _closed(w, pid, day);
       final books = _on(w, pid, day);
       final lanes = _lanes(books);
@@ -683,48 +898,62 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
       ]);
     }
 
-    final days = [for (var i = 0; i < 7; i++) _monday.add(Duration(days: i))];
-    return _panel(Column(children: [
-      Container(
-        decoration:
-            BoxDecoration(border: Border(bottom: BorderSide(color: PT.line))),
-        child: Row(children: [
-          const SizedBox(width: 52),
-          for (final d in days)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 9, 4, 9),
-                child: Text('${kWeekdays[d.weekday - 1]} ${d.day}',
-                    style: PT.inter(13, weight: FontWeight.w700)),
-              ),
-            ),
-        ]),
-      ),
-      SizedBox(
-        height: height,
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-            width: 52,
-            child: Stack(children: [
-              for (var m = lo; m < hi; m += 60)
-                Positioned(
-                    top: y(m) + 2,
-                    left: 8,
-                    child: Text(hhmm(m), style: PT.inter(11, color: PT.faint))),
+    return LayoutBuilder(builder: (context, box) {
+      // Many pitches on one day: keep columns readable and scroll sideways.
+      const minCol = 120.0;
+      final need = 52 + cols.length * minCol;
+      final width = math.max(box.maxWidth, need);
+      final grid = SizedBox(
+        width: width,
+        child: Column(children: [
+          Container(
+            decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: PT.line))),
+            child: Row(children: [
+              const SizedBox(width: 52),
+              for (final (_, _, label) in cols)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 9, 4, 9),
+                    child: Text(label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: PT.inter(13, weight: FontWeight.w700)),
+                  ),
+                ),
             ]),
           ),
-          for (final d in days)
-            Expanded(
-              child: Container(
-                height: height,
-                decoration: BoxDecoration(
-                    border: Border(left: BorderSide(color: PT.line))),
-                child: column(d),
+          SizedBox(
+            height: height,
+            child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SizedBox(
+                width: 52,
+                child: Stack(children: [
+                  for (var m = lo; m < hi; m += 60)
+                    Positioned(
+                        top: y(m) + 2,
+                        left: 8,
+                        child: Text(hhmm(m),
+                            style: PT.inter(11, color: PT.faint))),
+                ]),
               ),
-            ),
+              for (final (pid, day, _) in cols)
+                Expanded(
+                  child: Container(
+                    height: height,
+                    decoration: BoxDecoration(
+                        border: Border(left: BorderSide(color: PT.line))),
+                    child: column(pid, day),
+                  ),
+                ),
+            ]),
+          ),
         ]),
-      ),
-    ]));
+      );
+      return width > box.maxWidth
+          ? SingleChildScrollView(scrollDirection: Axis.horizontal, child: grid)
+          : grid;
+    });
   }
 }
 
