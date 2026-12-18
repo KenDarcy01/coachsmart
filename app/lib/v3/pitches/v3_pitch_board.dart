@@ -57,7 +57,7 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
   /// Week view: one pitch, Monday to Sunday (Ken, 2026-11-16).
   // Opens on the week of one pitch, the first (Clubhouse Astro at
   // Clontarf) (Ken, 2026-11-16).
-  bool _week = true;
+  bool get _week => c.boardWeek;
 
   /// Group picked in the list: its sessions stand out, the rest fade.
   int? _focus;
@@ -226,13 +226,13 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
                     label: 'Week',
                     on: _week,
                     accent: c.club.accent,
-                    onTap: () => setState(() => _week = true)),
+                    onTap: () => c.setBoardWeek(true)),
                 const SizedBox(width: 4),
                 _Chip(
                     label: 'Day',
                     on: !_week,
                     accent: c.club.accent,
-                    onTap: () => setState(() => _week = false)),
+                    onTap: () => c.setBoardWeek(false)),
                 Container(
                     width: 1,
                     height: 22,
@@ -348,7 +348,7 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
                       width: colW,
                       child: InkWell(
                         onTap: () {
-                          setState(() => _week = false);
+                          c.setBoardWeek(false);
                           c.pickDay(d);
                         },
                         child: Padding(

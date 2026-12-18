@@ -586,11 +586,11 @@ class _V3PitchesPageState extends State<_PitchesBody> {
               style: PT.inter(13.5, color: PT.muted)),
         ]),
       ),
-      _hBtn('‹', () => c.shiftDays(-1)),
+      _hBtn('‹', () => c.step(-1)),
       const SizedBox(width: 6),
       _hBtn('Today', () => c.pickDay(c.today)),
       const SizedBox(width: 6),
-      _hBtn('›', () => c.shiftDays(1)),
+      _hBtn('›', () => c.step(1)),
       const SizedBox(width: 6),
       _hBtn('Pick a date', () async {
         final d = await showDatePicker(

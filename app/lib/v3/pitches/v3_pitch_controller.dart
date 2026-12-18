@@ -19,6 +19,11 @@ class PitchController extends ChangeNotifier {
   DateTime? _loadedMonday;
   String? error;
   bool loading = false;
+
+  /// Day board shows one pitch's week (true) or every pitch for one day.
+  /// Kept here so the header arrows step a week or a day to match (Ken
+  /// 2026-12-18).
+  bool boardWeek = true;
   bool busy = false;
 
   /// Shown once after the week was filled from the week before.
@@ -98,6 +103,15 @@ class PitchController extends ChangeNotifier {
   }
 
   void shiftDays(int n) => pickDay(day.add(Duration(days: n)));
+
+  /// The board's ‹ › arrows: a week in Week view, a day in Day view.
+  void step(int dir) => shiftDays(boardWeek ? 7 * dir : dir);
+
+  void setBoardWeek(bool on) {
+    if (boardWeek == on) return;
+    boardWeek = on;
+    notifyListeners();
+  }
 
   /// Runs a change, then reloads the week. Returns the error text, if any.
   Future<String?> run(Future<void> Function() call) async {
