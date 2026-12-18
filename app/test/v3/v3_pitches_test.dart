@@ -1531,6 +1531,19 @@ void main() {
     expect(find.text('U8 BOYS THIS WEEK'), findsOneWidget);
     await _shot(t, 'pp-member-team');
   });
+
+  // Ken 2026-12-18: trainings sharing a pitch show side by side with a
+  // "Shared" tag, and the team card names who they share with.
+  testWidgets('member: shared training is tagged', (t) async {
+    final api = _SharedApi();
+    await _pump(t, const Size(390, 1400), api);
+    expect(find.text('Shared'), findsWidgets);
+    expect(find.textContaining('Shared with Visitors'), findsWidgets);
+    await _shot(t, 'pp-member-shared');
+    await _pump(t, const Size(1440, 1000), api);
+    expect(find.text('Shared'), findsWidgets);
+    await _shot(t, 'pp-member-shared-wide');
+  });
 }
 
 /// Friendlies and requests the admin entered (Ken 2026-12-03): a home
@@ -1719,5 +1732,23 @@ class _WeekdayGrassApi extends FakePitchApi {
         bk(910, 3, 18, '17:30', '18:30', 'U14 Girls', female: true),
       ],
     });
+  }
+}
+
+class _SharedApi extends FakePitchApi {
+  _SharedApi() : super(officer: false);
+  @override
+  Future<Map> publishedWeek(int clubId, DateTime monday) async {
+    final w = await super.publishedWeek(clubId, monday);
+    final mine = (w['bookings'] as List)
+        .cast<Map>()
+        .firstWhere((b) => b['team_id'] == 7 && b['kind'] != 'match');
+    return {
+      ...w,
+      'bookings': [
+        ...w['bookings'] as List,
+        {...mine, 'team_id': 999, 'name': 'Visitors', 'group_id': null},
+      ],
+    };
   }
 }
