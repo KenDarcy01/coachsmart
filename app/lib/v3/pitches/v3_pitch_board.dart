@@ -703,7 +703,18 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
       ));
     }
 
+    // Training sharing a shareable pitch gets a "Shared" tag; two trainings
+    // on a pitch that can't be shared are amber (Ken 2026-12-18).
+    final doubledBy = <DateTime, Set<int>>{};
+    final sharedBy = <DateTime, Set<int>>{};
     for (final b in booked) {
+      final d = dayOf(b.start);
+      final doubled = doubledBy
+          .putIfAbsent(d, () => board.doubledIds(d))
+          .contains(b.bookingId);
+      final isShared = sharedBy
+          .putIfAbsent(d, () => board.sharedIds(d))
+          .contains(b.bookingId);
       final (li, ln) = lane['b${b.bookingId}'] ?? (0, 1);
       final (a, z) = PitchPart.span(p.split == 1 ? PitchPart.full : b.part);
       final col = codeColour(bookingCode(c, b));
@@ -725,18 +736,22 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
             ? BoxDecoration(
                 border: Border.all(color: PT.red, width: 2),
                 borderRadius: BorderRadius.circular(8))
-            : _focus != null && b.groupId == _focus
+            : doubled
                 ? BoxDecoration(
-                    border: Border.all(color: c.club.accent, width: 2.5),
+                    border: Border.all(color: PT.amberText, width: 2),
                     borderRadius: BorderRadius.circular(8))
-                : null,
+                : _focus != null && b.groupId == _focus
+                    ? BoxDecoration(
+                        border: Border.all(color: c.club.accent, width: 2.5),
+                        borderRadius: BorderRadius.circular(8))
+                    : null,
         child: _blockText(
             c.titleOf(b),
             [
               '${timeOf(b.start)}–${timeOf(b.end)}',
               if (b.kind == 'match') 'Match',
-              if (p.split > 1 && b.part != PitchPart.full)
-                PitchPart.label(b.part, p.split),
+              if (isShared) 'Shared',
+              if (doubled) 'Not shareable',
               if (b.eventId != null) '✓ event',
             ].join(' · ')),
       );
@@ -846,6 +861,10 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
       if (b.dressingRooms.isNotEmpty) 'Dressing rooms: ${b.dressingRooms}',
       if (b.note.isNotEmpty) 'Note: ${b.note}',
       if (clash) 'Clashes with another booking',
+      if (board.doubledIds(dayOf(b.start)).contains(b.bookingId))
+        'Another training at the same time; this pitch can\'t be shared',
+      if (board.sharedIds(dayOf(b.start)).contains(b.bookingId))
+        'Shared with another group',
     ];
     return TextSpan(children: [
       TextSpan(

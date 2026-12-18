@@ -797,6 +797,28 @@ void main() {
       expect(pickAccent(['#ffffff', '#000000']), const Color(0xFF3F7D0B));
     });
 
+    test('shareable pitches: training shares, else flagged; match clashes', () {
+      Map<String, dynamic> board(bool share, String kind2) => {
+            ...sampleBoard(),
+            'bookings': [
+              _b(1, 1, '17:00', '18:00', 'A'),
+              _b(2, 1, '17:00', '18:00', 'B', kind: kind2),
+            ],
+            'shareable': {'1': share},
+          };
+      final day = DateTime(2026, 11, 21);
+      final shared = PitchBoard.fromJson(board(true, 'training'));
+      expect(shared.clashesOn(day), isEmpty);
+      expect(shared.sharedIds(day), {1, 2});
+      expect(shared.doubledOn(day), isEmpty);
+      final notShared = PitchBoard.fromJson(board(false, 'training'));
+      expect(notShared.clashesOn(day), isEmpty);
+      expect(notShared.doubledIds(day), {1, 2});
+      final match = PitchBoard.fromJson(board(true, 'match'));
+      expect(match.clashesOn(day).length, 1);
+      expect(match.sharedIds(day), isEmpty);
+    });
+
     test('clashes need the same part of a pitch at the same time', () {
       final b = PitchBoard.fromJson(boardWithGroups());
       final c = b.clashesOn(_today);

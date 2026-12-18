@@ -626,16 +626,17 @@ class _PitchEditorState extends State<_PitchEditor> {
             (s) => p.surface == s,
             (s) => p = p.copyWith(surface: s)),
         const SizedBox(height: 8),
-        chips<int>(
-            const [1, 2, 4],
-            (s) => s == 1
-                ? 'Whole pitch only'
-                : s == 2
-                    ? 'Halves'
-                    : 'Quarters',
-            (s) => p.split == s,
-            (s) => p = p.copyWith(split: s)),
-        const SizedBox(height: 4),
+        // "Can be shared" replaces halves (Ken 2026-12-18).
+        SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: p.shareable,
+            activeThumbColor: accent,
+            title: Text('Can be shared', style: PT.inter(15)),
+            subtitle: Text(
+                'Several training groups can use one slot together. '
+                'Matches never share.',
+                style: PT.inter(13, color: PT.muted)),
+            onChanged: (x) => setState(() => p = p.copyWith(shareable: x))),
         SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: p.floodlit,

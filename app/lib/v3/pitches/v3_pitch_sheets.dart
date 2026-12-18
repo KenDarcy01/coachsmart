@@ -61,8 +61,8 @@ Future<bool> pitchFutureOk(BuildContext context, PitchController c,
   } catch (_) {
     return true; // The check is a help; never block a save on it.
   }
-  // Training can share with training (Ken 2026-12-18).
-  if (kind == 'training') {
+  // Training can share with training on a shareable pitch (Ken 2026-12-18).
+  if (kind == 'training' && (c.board?.pitch(pitchId)?.shareable ?? false)) {
     hits = [
       for (final h in hits)
         if (h['kind'] != 'training') h
@@ -877,6 +877,36 @@ class _BookingSheetState extends State<BookingSheet> {
       ],
       children: [
         if (!linked) ...[
+          // Shared slot: another group in the same pitch and time (Ken
+          // 2026-12-18).
+          if (!isNew &&
+              b!.kind == 'training' &&
+              (_pitch?.shareable ?? false)) ...[
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                  onPressed: c.busy
+                      ? null
+                      : () async {
+                          final ok = await showPitchSheet<bool>(
+                              context,
+                              BookingSheet(
+                                  c: c,
+                                  pitch: _pitch,
+                                  at: b!.start,
+                                  minutes:
+                                      b!.end.difference(b!.start).inMinutes));
+                          if (ok == true && context.mounted) {
+                            Navigator.pop(context, true);
+                          }
+                        },
+                  icon: Icon(Icons.group_add_outlined, color: accent, size: 18),
+                  label: Text('Add another group here',
+                      style: PT.inter(14.5,
+                          weight: FontWeight.w600, color: accent))),
+            ),
+            const SizedBox(height: 8),
+          ],
           // Type to narrow the list (Ken 2026-12-18).
           PitchGroupPicker(
               groups: groups,

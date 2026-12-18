@@ -318,10 +318,11 @@ class Pitch {
       this.surface = 'grass',
       this.floodlit = false,
       this.split = 1,
+      this.shareable = true,
       this.aliases = const [],
       this.slots = const []});
 
-  factory Pitch.fromJson(Map j) => Pitch(
+  factory Pitch.fromJson(Map j, {bool? shareable}) => Pitch(
           pitchId: _int(j['pitch_id']),
           venueId: _int(j['venue_id']),
           name: _s(j['name']),
@@ -331,6 +332,8 @@ class Pitch {
           surface: _s(j['surface']).isEmpty ? 'grass' : _s(j['surface']),
           floodlit: _b(j['floodlit']),
           split: _int(j['split']) == 0 ? 1 : _int(j['split']),
+          shareable: shareable ??
+              (j['shareable'] is bool ? j['shareable'] as bool : true),
           aliases: [
             if (j['aliases'] is List)
               for (final a in j['aliases'] as List) '$a'
@@ -350,6 +353,10 @@ class Pitch {
 
   /// 1 = whole pitch only, 2 = halves, 4 = quarters.
   final int split;
+
+  /// Several training groups can use one slot together (Ken 2026-12-18:
+  /// replaces halves). A match never shares.
+  final bool shareable;
   final List<String> aliases;
 
   /// The slots the club holds; empty = open 08:00–22:00 every day.
@@ -371,7 +378,7 @@ class Pitch {
   String get subtitle => [
         surfaceLabel,
         if (floodlit) 'lights',
-        if (split > 1) splitLabel,
+        if (shareable) 'can be shared',
       ].join(' · ');
 
   /// Slots on a weekday, earliest first.
@@ -398,6 +405,7 @@ class Pitch {
         'surface': surface,
         'floodlit': floodlit,
         'split': split,
+        'shareable': shareable,
         'aliases': aliases,
         'hours': [for (final s in slots) s.toJson()],
       };
@@ -408,6 +416,7 @@ class Pitch {
           String? surface,
           bool? floodlit,
           int? split,
+          bool? shareable,
           List<String>? aliases,
           List<PitchSlot>? slots}) =>
       Pitch(
@@ -420,6 +429,7 @@ class Pitch {
           surface: surface ?? this.surface,
           floodlit: floodlit ?? this.floodlit,
           split: split ?? this.split,
+          shareable: shareable ?? this.shareable,
           aliases: aliases ?? this.aliases,
           slots: slots ?? this.slots);
 }
@@ -937,8 +947,15 @@ class PitchBoard {
     final week = j['week'] is Map ? j['week'] as Map : const {};
     final extras =
         j['booking_extras'] is Map ? j['booking_extras'] as Map : const {};
+    final share = j['shareable'] is Map ? j['shareable'] as Map : const {};
     return PitchBoard(
-        pitches: [for (final p in _list(j['pitches'])) Pitch.fromJson(p)],
+        pitches: [
+          for (final p in _list(j['pitches']))
+            Pitch.fromJson(p,
+                shareable: share['${p['pitch_id']}'] is bool
+                    ? share['${p['pitch_id']}'] as bool
+                    : null)
+        ],
         closures: [for (final c in _list(j['closures'])) Closure.fromJson(c)],
         bookings: [
           for (final b in _list(j['bookings']))
@@ -1114,9 +1131,11 @@ class PitchBoard {
     ]..sort((a, b) => a.start.compareTo(b.start));
   }
 
-  /// Pairs of confirmed bookings sharing a part of a pitch at the same time.
-  List<(Booking, Booking)> clashesOn(DateTime day) {
-    final out = <(Booking, Booking)>[];
+  /// Pairs of confirmed bookings using the same space at the same time
+  /// (same part of a pitch, or pitches on one ground), with whether that
+  /// space can be shared.
+  List<(Booking, Booking, bool)> _overlapsOn(DateTime day) {
+    final out = <(Booking, Booking, bool)>[];
     for (final p in pitches) {
       final list = [
         for (final b in bookingsOn(day, pitchId: p.pitchId))
@@ -1124,22 +1143,22 @@ class PitchBoard {
       ];
       for (var i = 0; i < list.length; i++) {
         for (var j = i + 1; j < list.length; j++) {
-          if (list[i].overlaps(list[j]) && !list[i].canShareWith(list[j])) {
-            out.add((list[i], list[j]));
+          if (list[i].overlaps(list[j])) {
+            out.add((list[i], list[j], p.shareable));
           }
         }
       }
     }
-    // Pitches on the same ground: any overlap in time is a clash.
     for (final (pa, pb) in shared) {
+      final both =
+          (pitch(pa)?.shareable ?? false) && (pitch(pb)?.shareable ?? false);
       for (final a in bookingsOn(day, pitchId: pa)) {
         for (final b in bookingsOn(day, pitchId: pb)) {
           if (a.confirmed &&
               b.confirmed &&
-              !a.canShareWith(b) &&
               a.start.isBefore(b.end) &&
               b.start.isBefore(a.end)) {
-            out.add((a, b));
+            out.add((a, b, both));
           }
         }
       }
@@ -1147,8 +1166,32 @@ class PitchBoard {
     return out;
   }
 
+  /// Real clashes: anything with a match or other booking in it (Ken
+  /// 2026-12-18: a match never shares).
+  List<(Booking, Booking)> clashesOn(DateTime day) => [
+        for (final (a, b, _) in _overlapsOn(day))
+          if (!a.canShareWith(b)) (a, b)
+      ];
+
   Set<int> clashIds(DateTime day) => {
         for (final (a, b) in clashesOn(day)) ...[a.bookingId, b.bookingId]
+      };
+
+  /// Two trainings at once on a pitch that can't be shared: allowed, but
+  /// flagged (amber on the board, "Worth a look" at publish).
+  List<(Booking, Booking)> doubledOn(DateTime day) => [
+        for (final (a, b, ok) in _overlapsOn(day))
+          if (a.canShareWith(b) && !ok) (a, b)
+      ];
+
+  Set<int> doubledIds(DateTime day) => {
+        for (final (a, b) in doubledOn(day)) ...[a.bookingId, b.bookingId]
+      };
+
+  /// Trainings sharing a shareable pitch on purpose ("Shared" tag).
+  Set<int> sharedIds(DateTime day) => {
+        for (final (a, b, ok) in _overlapsOn(day))
+          if (a.canShareWith(b) && ok) ...[a.bookingId, b.bookingId]
       };
 
   /// Things that still need a pitch in the loaded range: events and home
@@ -1227,7 +1270,8 @@ class PitchBoard {
   bool isFree(Pitch pitch, DateTime start, DateTime end, int part,
       {int? except, String? kind}) {
     if (closureOn(pitch.pitchId, start) != null) return false;
-    final shares = kind == 'training';
+    // Training can join training on a shareable pitch (Ken 2026-12-18).
+    final shares = kind == 'training' && pitch.shareable;
     for (final b in bookingsOn(start, pitchId: pitch.pitchId)) {
       if (b.bookingId == except || !b.confirmed) continue;
       if (shares && b.kind == 'training') continue;

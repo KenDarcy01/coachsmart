@@ -49,6 +49,18 @@ List<PitchIssue> pitchWeekIssues(PitchController c) {
     }
   }
 
+  // Two trainings at once on a pitch that can't be shared.
+  for (final d in days) {
+    for (final (a, b) in board.doubledOn(d)) {
+      add(
+          false,
+          '${c.titleOf(a)} and ${c.titleOf(b)} are both on ${where(a)}, '
+          'which can\'t be shared, '
+          '${_when(a.start.isBefore(b.start) ? b.start : a.start)}',
+          a.start);
+    }
+  }
+
   final confirmed = [
     for (final b in board.bookings)
       if (b.confirmed && !b.offsite && b.pitchId != null && inWeek(b.start)) b
