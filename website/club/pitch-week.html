@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Pitches this week</title>
+<!--
+  Pitch planner on a club's own website (Ken, 2026-12-18). Embed in an
+  iframe: coachsmart.app/club/pitch-week.html?club=ID
+  Options: team=<name> (open on one team), accent=<hex> (club colour),
+  week=YYYY-MM-DD. Signed out, read-only; the club switches it on
+  (pitch_club_settings.public_week). Posts its height to the parent page
+  so the iframe can grow ({type:'coachsmart-pitch-height', height}).
+  Trainings on the same pitch at the same time show side by side with a
+  "Shared" tag (option A, Ken 2026-12-18).
+-->
+<style>
+  :root { --accent: #d71920; --text: #14181b; --muted: #5f6670; --faint: #9aa0a8;
+          --line: #e3e6eb; --card2: #f0f2f5; --amberT: #8a5a00; --amberBg: #fff4dd;
+          --redT: #c62828; --redBg: #fdecec; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: transparent; color: var(--text);
+    font: 14px/1.35 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif; }
+  #app { padding: 4px 2px 8px; }
+  .wk { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .wk h2 { flex: 1; margin: 0; text-align: center; font-size: 18px; }
+  .wk button { border: 1px solid var(--line); background: #fff; border-radius: 50%; width: 34px; height: 34px;
+    font-size: 18px; cursor: pointer; color: var(--muted); }
+  .wk button:disabled { opacity: .35; cursor: default; }
+  .pills { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px; scrollbar-width: thin; }
+  .pill { flex: none; padding: 7px 12px; border: 1px solid var(--line); background: #fff; border-radius: 18px;
+    font: 600 13.5px/1 inherit; font-family: inherit; color: var(--text); cursor: pointer; white-space: nowrap; }
+  .pill.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tab.on { background: color-mix(in srgb, var(--accent) 12%, #fff); color: var(--accent); border-color: var(--accent); }
+  .panel { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .mine { margin-bottom: 14px; }
+  .mine .h { padding: 12px 14px 4px; font-size: 12.5px; font-weight: 700; color: var(--accent); letter-spacing: .6px; text-transform: uppercase; }
+  .mr { display: flex; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line); }
+  .mr:first-of-type { border-top: 0; }
+  .bar { width: 4px; border-radius: 2px; flex: none; }
+  .when { width: 100px; flex: none; }
+  .when b { display: block; font-size: 13.5px; }
+  .when span, .what span { color: var(--muted); font-size: 12.5px; }
+  .what b { display: block; font-size: 14.5px; }
+  .empty { padding: 4px 14px 12px; color: var(--muted); }
+  .day { background: var(--card2); padding: 7px 14px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+  .tr { display: flex; align-items: center; padding: 5px 14px; gap: 6px; }
+  .tm { width: 92px; flex: none; color: var(--muted); font-size: 13px; }
+  .blk { flex: 1; min-width: 0; border-left: 4px solid; border-radius: 6px; padding: 6px 8px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .blk.me { font-weight: 700; }
+  .fade { opacity: .35; }
+  .chip { display: inline-block; font-size: 11px; font-weight: 700; padding: 1px 6px; border-radius: 5px;
+    background: var(--amberBg); color: var(--amberT); margin-left: 6px; vertical-align: 1px; }
+  .chip.m { background: var(--redBg); color: var(--redT); }
+  .note { color: var(--faint); }
+  .closed { color: var(--redT); }
+  .key { margin-top: 10px; font-size: 12px; color: var(--muted); }
+  .key .chip { margin: 0 4px 0 0; }
+  .msg { padding: 28px 10px; text-align: center; color: var(--muted); }
+  /* week grid (wide frames) */
+  .gh { display: flex; border-bottom: 1px solid var(--line); }
+  .gh div { flex: 1; padding: 9px 8px; font-size: 13px; font-weight: 700; }
+  .gb { display: flex; position: relative; }
+  .gt { width: 52px; flex: none; position: relative; }
+  .gt span { position: absolute; left: 8px; font-size: 11px; color: var(--faint); }
+  .gc { flex: 1; position: relative; border-left: 1px solid var(--line); min-width: 0; }
+  .gl { position: absolute; left: 0; right: 0; height: 1px; background: var(--line); }
+  .gk { position: absolute; display: flex; }
+  .gk .blk { white-space: normal; font-size: 12px; padding: 3px 6px; line-height: 1.25; }
+  .gk .chip { margin: 2px 0 0; display: table; }
+  .gx { position: absolute; inset: 0; background: color-mix(in srgb, var(--redBg) 70%, transparent);
+    color: var(--redT); text-align: center; padding-top: 6px; font-size: 12.5px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="app"><div class="msg">Loading…</div></div>
+<script>
+const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+const q = new URLSearchParams(location.search);
+const CLUB = parseInt(q.get('club') || '0', 10);
+const TEAM_KEY = 'cs_pitch_team_' + CLUB;
+const BOYS = '#4d8ef0', GIRLS = '#f06aa8', MIXED = '#34b27b';
+const DAYS = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+const LONG = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+let week = null, team = null, pitchId = null;
+try { team = q.get('team') || localStorage.getItem(TEAM_KEY) || null; } catch { team = q.get('team'); }
+
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// starts_at is local (Irish) clock time with no zone.
+const parse = s => { const [d, t = '00:00'] = String(s).split('T'); const [y, m, dd] = d.split('-').map(Number);
+  const [h, mi] = t.split(':').map(Number); return new Date(y, m - 1, dd, h, mi); };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const hm = d => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+const mins = d => d.getHours() * 60 + d.getMinutes();
+const wd = d => (d.getDay() + 6) % 7;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+
+function colour(b) {
+  const n = (b.name || '').toLowerCase();
+  if (/girl|ladies|women|camog|lgfa/.test(n)) return GIRLS;
+  const boys = /\bboys?\b|\bmen\b|\bmens\b|hurlers|footballers/.test(n);
+  if (!boys && /nursery|all ?stars|social|mixed|academy|belgrove|school/.test(n)) return MIXED;
+  if (boys) return BOYS;
+  const c = (b.code || '').toLowerCase();
+  if (/camogie|ladies|lgfa/.test(c)) return GIRLS;
+  if (/hurling|football/.test(c)) return BOYS;
+  return MIXED;
+}
+function age(s) {
+  const y = /(19|20)\d{2}/.exec(s); if (y) return new Date().getFullYear() - +y[0];
+  const u = /U\s?(\d{1,2})/i.exec(s); if (u) return +u[1];
+  return /minor/i.test(s) ? 18 : 99;
+}
+const tint = (hex, a) => { const n = parseInt(hex.slice(1), 16);
+  return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; };
+const title = b => b.kind === 'match' && b.opposition ? `${b.name} v ${b.opposition}` : b.name;
+const overlaps = (a, b) => a !== b && a.pitch_id === b.pitch_id && a.s < b.e && b.s < a.e;
+const sharing = b => b.kind === 'match' ? [] : week.bookings.filter(o => o.kind !== 'match' && overlaps(b, o));
+
+async function load(monday) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/pitch_public_week`, {
+    method: 'POST',
+    headers: { apikey: SUPABASE_ANON_KEY, Authorization: `Bearer ${SUPABASE_ANON_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ p_club: CLUB, p_monday: monday || null }),
+  });
+  if (!r.ok) {
+    document.getElementById('app').innerHTML = `<div class="msg">This club's pitch plan isn't available here.</div>`;
+    return sendHeight();
+  }
+  week = await r.json();
+  week.bookings = (week.bookings || []).map(b => ({ ...b, s: parse(b.starts_at), e: parse(b.ends_at) }));
+  week.monday = parse(week.week_start);
+  const brand = week.club || {};
+  const accent = q.get('accent') ? '#' + q.get('accent').replace('#', '') : brand.primary_colour;
+  if (accent && /^#?[0-9a-f]{6}$/i.test(accent.replace('#', '')))
+    document.documentElement.style.setProperty('--accent', accent.startsWith('#') ? accent : '#' + accent);
+  render();
+}
+
+function pickTeam(n) {
+  team = n;
+  try { n ? localStorage.setItem(TEAM_KEY, n) : localStorage.removeItem(TEAM_KEY); } catch {}
+  render();
+}
+
+function render() {
+  const w = week, mon = w.monday, sun = addDays(mon, 6);
+  const fmt = d => `${d.getDate()} ${MONTHS[d.getMonth()].slice(0, 3)}`;
+  let h = `<div class="wk"><button id="prev" aria-label="Previous week">‹</button><h2>Week of ${fmt(mon)} – ${fmt(sun)}</h2><button id="next" aria-label="Next week">›</button></div>`;
+  if (!w.published_at) {
+    const later = (w.weeks || []).find(x => x > w.week_start);
+    h += `<div class="panel msg">This week's pitches aren't published yet.${later ? `<br><br><button class="pill" data-week="${later}">See week of ${fmt(parse(later))}</button>` : ''}</div>`;
+    return paint(h);
+  }
+  const names = [...new Set(w.bookings.map(b => b.name))].sort((a, b) => age(a) - age(b) || a.localeCompare(b));
+  if (team && !names.includes(team)) team = null;
+  h += `<div class="pills"><button class="pill${team ? '' : ' on'}" data-team="">All teams</button>` +
+    names.map(n => `<button class="pill${n === team ? ' on' : ''}" data-team="${esc(n)}">${esc(n)}</button>`).join('') + '</div>';
+  if (team) {
+    const mine = w.bookings.filter(b => b.name === team).sort((a, b) => a.s - b.s);
+    h += `<div class="panel mine"><div class="h">${esc(team)} this week</div>` +
+      (mine.length ? mine.map(b => `<div class="mr"><div class="bar" style="background:${colour(b)}"></div>
+        <div class="when"><b>${DAYS[wd(b.s)]} ${b.s.getDate()}</b><span>${hm(b.s)}–${hm(b.e)}</span></div>
+        <div class="what"><b>${esc(b.kind === 'match' ? title(b) : b.name + ' training')}${b.kind === 'match' ? '<span class="chip m">Match</span>' : ''}</b><span>${esc(place(b))}</span></div></div>`).join('')
+        : '<div class="empty">No pitch slots this week.</div>') + '</div>';
+  }
+  const pitches = (w.pitches || []).filter(p => w.bookings.some(b => b.pitch_id === p.pitch_id) ||
+    (w.closures || []).some(c => c.pitch_id === p.pitch_id));
+  if (!pitches.length) { h += '<div class="panel msg">No pitch bookings this week.</div>'; return paint(h); }
+  if (!pitches.some(p => p.pitch_id === pitchId)) {
+    const own = team && w.bookings.find(b => b.name === team);
+    pitchId = own ? own.pitch_id : pitches[0].pitch_id;
+  }
+  h += '<div class="pills">' + pitches.map(p => `<button class="pill tab${p.pitch_id === pitchId ? ' on' : ''}" data-pitch="${p.pitch_id}">${esc(p.name)}</button>`).join('') + '</div>';
+  h += document.documentElement.clientWidth >= 760 ? grid() : list();
+  if (w.bookings.some(b => b.pitch_id === pitchId && sharing(b).length))
+    h += '<div class="key"><span class="chip">Shared</span>two or more teams training on the pitch at the same time</div>';
+  paint(h);
+}
+
+function place(b) {
+  const p = (week.pitches || []).find(p => p.pitch_id === b.pitch_id);
+  const sh = [...new Set(sharing(b).map(o => o.name))];
+  return [p && p.name, p && p.venue && p.venue !== p.name ? p.venue : null,
+    sh.length ? 'Shared with ' + sh.join(' & ') : null,
+    b.dressing_rooms ? 'Rooms ' + b.dressing_rooms : null].filter(Boolean).join(' · ');
+}
+
+function closedOn(day) {
+  const d = ymd(day);
+  return (week.closures || []).find(c => c.pitch_id === pitchId && String(c.starts_on).slice(0, 10) <= d && d <= String(c.ends_on).slice(0, 10));
+}
+
+function block(b, grid) {
+  const c = colour(b), me = team && b.name === team;
+  const fade = team && !me;
+  const shared = sharing(b).length > 0;
+  const tag = shared ? '<span class="chip">Shared</span>' : b.kind === 'match' ? '<span class="chip m">Match</span>' : '';
+  const label = grid ? esc(title(b)) : esc(b.kind === 'match' ? title(b) : b.name + ' training');
+  return `<div class="blk${me ? ' me' : ''}${fade ? ' fade' : ''}" title="${esc(title(b))} ${hm(b.s)}–${hm(b.e)}" style="border-color:${c};background:${tint(c, me ? .3 : .16)}">${label}${tag}</div>`;
+}
+
+function list() {
+  let h = '<div class="panel">';
+  for (let i = 0; i < 7; i++) {
+    const day = addDays(week.monday, i);
+    const books = week.bookings.filter(b => b.pitch_id === pitchId && ymd(b.s) === ymd(day)).sort((a, b) => a.s - b.s || a.name.localeCompare(b.name));
+    const closed = closedOn(day);
+    if (!books.length && !closed) continue;
+    h += `<div class="day">${LONG[i]} ${day.getDate()} ${MONTHS[day.getMonth()]}</div>`;
+    if (closed) h += `<div class="tr"><div class="tm">All day</div><div class="closed">Closed${closed.reason ? ': ' + esc(closed.reason) : ''}</div></div>`;
+    let last = '';
+    for (const b of books) {
+      const t = `${hm(b.s)}–${hm(b.e)}`;
+      h += `<div class="tr"><div class="tm">${t === last ? '' : t}</div>${block(b, false)}</div>`;
+      last = t;
+    }
+  }
+  return h + '</div>';
+}
+
+// Side-by-side lanes for bookings that overlap.
+function lanes(books) {
+  const out = new Map(); let cluster = [], ends = [], cEnd = 0;
+  const close = () => { cluster.forEach(b => out.get(b).of = ends.length); cluster = []; ends = []; };
+  for (const b of [...books].sort((a, b) => a.s - b.s)) {
+    if (cluster.length && b.s >= cEnd) close();
+    let lane = ends.findIndex(e => e <= b.s);
+    if (lane < 0) { lane = ends.length; ends.push(b.e); } else ends[lane] = b.e;
+    out.set(b, { lane, of: 1 }); cluster.push(b);
+    if (cluster.length === 1 || b.e > cEnd) cEnd = b.e;
+  }
+  if (cluster.length) close();
+  return out;
+}
+
+function grid() {
+  const px = 1.15, books = week.bookings.filter(b => b.pitch_id === pitchId);
+  let lo = 24 * 60, hi = 0;
+  for (const b of books) { lo = Math.min(lo, Math.floor(mins(b.s) / 60) * 60); hi = Math.max(hi, Math.ceil(mins(b.e) / 60) * 60); }
+  if (!books.length) { lo = 17 * 60; hi = 21 * 60; }
+  lo = Math.max(0, lo - 30); hi = Math.min(24 * 60, hi + 30);
+  const y = m => (m - lo) * px, H = (hi - lo) * px;
+  const days = [...Array(7)].map((_, i) => addDays(week.monday, i));
+  let h = '<div class="panel"><div class="gh"><div style="flex:none;width:52px;padding:0"></div>' +
+    days.map(d => `<div>${DAYS[wd(d)]} ${d.getDate()}</div>`).join('') + `</div><div class="gb" style="height:${H}px"><div class="gt">`;
+  for (let m = Math.ceil(lo / 60) * 60; m < hi; m += 60) h += `<span style="top:${y(m) + 2}px">${String(m / 60).padStart(2, '0')}:00</span>`;
+  h += '</div>';
+  for (const d of days) {
+    h += '<div class="gc">';
+    for (let m = Math.ceil(lo / 60) * 60; m < hi; m += 60) h += `<div class="gl" style="top:${y(m)}px"></div>`;
+    const dayBooks = books.filter(b => ymd(b.s) === ymd(d)), L = lanes(dayBooks);
+    for (const b of dayBooks) {
+      const { lane, of } = L.get(b);
+      h += `<div class="gk" style="top:${y(mins(b.s)) + 1}px;height:${Math.max(18, (mins(b.e) - mins(b.s)) * px - 2)}px;left:calc(${lane * 100 / of}% + 3px);width:calc(${100 / of}% - 6px)">${block(b, true)}</div>`;
+    }
+    const c = closedOn(d);
+    if (c) h += `<div class="gx">Closed${c.reason ? '<br>' + esc(c.reason) : ''}</div>`;
+    h += '</div>';
+  }
+  return h + '</div></div>';
+}
+
+function paint(h) {
+  const app = document.getElementById('app');
+  app.innerHTML = h;
+  const weeks = week.weeks || [];
+  const prev = app.querySelector('#prev'), next = app.querySelector('#next');
+  const step = n => load(ymd(addDays(week.monday, 7 * n)));
+  prev.onclick = () => step(-1); next.onclick = () => step(1);
+  // Only step into published weeks or this week.
+  prev.disabled = !weeks.some(x => x < week.week_start);
+  next.disabled = !weeks.some(x => x > week.week_start);
+  if (next.disabled === false) next.onclick = () => load(weeks.find(x => x > week.week_start));
+  if (prev.disabled === false) prev.onclick = () => load([...weeks].reverse().find(x => x < week.week_start));
+  app.querySelectorAll('[data-team]').forEach(el => el.onclick = () => pickTeam(el.dataset.team || null));
+  app.querySelectorAll('[data-pitch]').forEach(el => el.onclick = () => { pitchId = +el.dataset.pitch; render(); });
+  app.querySelectorAll('[data-week]').forEach(el => el.onclick = () => load(el.dataset.week));
+  const on = app.querySelector('.pill.on[data-team]');
+  if (on && on.dataset.team) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  sendHeight();
+}
+
+function sendHeight() {
+  try { parent.postMessage({ type: 'coachsmart-pitch-height', height: document.documentElement.scrollHeight }, '*'); } catch {}
+}
+let lastW = 0;
+new ResizeObserver(() => {
+  const w = document.documentElement.clientWidth;
+  if (week && week.published_at && (w >= 760) !== (lastW >= 760)) render();
+  lastW = w; sendHeight();
+}).observe(document.body);
+
+if (!CLUB) document.getElementById('app').innerHTML = '<div class="msg">Add ?club= to the link.</div>';
+else load(q.get('week'));
+</script>
+</body>
+</html>
