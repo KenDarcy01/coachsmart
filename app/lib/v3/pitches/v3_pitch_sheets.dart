@@ -133,7 +133,8 @@ Future<bool> pitchFutureOk(BuildContext context, PitchController c,
     required DateTime end,
     int? bookingId,
     int? groupId,
-    String kind = 'training'}) async {
+    String kind = 'training',
+    int every = 1}) async {
   List<Map> hits;
   try {
     hits = await c.api.futureClashes(c.club.clubId, pitchId, part, start, end,
@@ -146,6 +147,16 @@ Future<bool> pitchFutureOk(BuildContext context, PitchController c,
     hits = [
       for (final h in hits)
         if (h['kind'] != 'training') h
+    ];
+  }
+  // Every 2 weeks: only the weeks it actually runs (Ken 2026-12-18).
+  if (every > 1) {
+    final from = dayOf(start);
+    hits = [
+      for (final h in hits)
+        if (DateTime.tryParse('${h['starts_at']}') case final s?
+            when (dayOf(s).difference(from).inDays / 7).round() % every == 0)
+          h
     ];
   }
   if (hits.isEmpty || !context.mounted) return true;
@@ -174,7 +185,7 @@ Future<bool> pitchFutureOk(BuildContext context, PitchController c,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                        'This training repeats every week, and the slot is '
+                        'This training repeats ${every == 1 ? 'every week' : 'every $every weeks'}, and the slot is '
                         'already booked on ${hits.length == 1 ? 'this date' : 'these dates'}:',
                         style: PT.inter(14, color: PT.muted)),
                     const SizedBox(height: 12),
@@ -829,11 +840,16 @@ class _BookingSheetState extends State<BookingSheet> {
 
   /// Repeats every week from this booking's date (Ken 2026-12-07), to
   /// [_until] or with no end.
-  late bool _weekly = b?.repeats ?? true;
+  /// 0 = this week only, 1 = every week, 2 = every 2 weeks (Ken 2026-12-18).
+  late int _repeat = (b?.repeats ?? true) ? (b?.repeatEvery ?? 1) : 0;
+  bool get _weekly => _repeat > 0;
   late DateTime? _until = b?.repeatUntil;
 
   bool get _repeatChanged =>
-      b == null || _weekly != b!.repeats || _until != b!.repeatUntil;
+      b == null ||
+      _weekly != b!.repeats ||
+      (_weekly && _repeat != b!.repeatEvery) ||
+      _until != b!.repeatUntil;
 
   Future<void> _pickUntil() async {
     final first = dayOf(_start);
@@ -894,9 +910,8 @@ class _BookingSheetState extends State<BookingSheet> {
                   : linked
                       ? 'Linked to the team event'
                       : b!.repeats
-                          ? (b!.repeatUntil == null
-                              ? 'Every week'
-                              : 'Every week to ${b!.repeatUntil!.day} ${kMonths[b!.repeatUntil!.month - 1].substring(0, 3)}')
+                          ? '${b!.repeatEvery == 1 ? 'Every week' : 'Every ${b!.repeatEvery} weeks'}'
+                              '${b!.repeatUntil == null ? '' : ' to ${b!.repeatUntil!.day} ${kMonths[b!.repeatUntil!.month - 1].substring(0, 3)}'}'
                           : b!.kind == 'match'
                               ? 'Match'
                               : 'Booking',
@@ -965,13 +980,15 @@ class _BookingSheetState extends State<BookingSheet> {
                             end: end,
                             bookingId: b?.bookingId,
                             groupId: linked ? null : _groupId,
-                            kind: _kind)) {
+                            kind: _kind,
+                            every: _repeat)) {
                       return;
                     }
                     if (!context.mounted) return;
                     final err = await c.saveBookingRepeat(p,
                         weekly: linked || !_repeatChanged ? null : _weekly,
-                        until: _until);
+                        until: _until,
+                        every: _weekly ? _repeat : 1);
                     if (!context.mounted) return;
                     if (err != null) return pitchSnack(context, err);
                     Navigator.pop(context, true);
@@ -1028,7 +1045,7 @@ class _BookingSheetState extends State<BookingSheet> {
               onPick: (k) => setState(() {
                     _kind = k;
                     _minutes = board.durations.minutesFor(k, null);
-                    _weekly = k == 'training';
+                    _repeat = k == 'training' ? 1 : 0;
                   })),
           const SizedBox(height: 16),
         ],
@@ -1145,12 +1162,16 @@ class _BookingSheetState extends State<BookingSheet> {
           const SizedBox(height: 20),
           Text('Repeats', style: PT.inter(14, color: PT.muted)),
           const SizedBox(height: 10),
-          _Chips<bool>(
-              values: const [false, true],
-              label: (v) => v ? 'Every week' : 'This week only',
-              selected: _weekly,
+          _Chips<int>(
+              values: const [0, 1, 2],
+              label: (v) => switch (v) {
+                    0 => 'This week only',
+                    1 => 'Every week',
+                    _ => 'Every 2 weeks',
+                  },
+              selected: _repeat,
               accent: accent,
-              onPick: (v) => setState(() => _weekly = v)),
+              onPick: (v) => setState(() => _repeat = v)),
           if (_weekly) ...[
             const SizedBox(height: 16),
             Row(children: [
@@ -1197,10 +1218,17 @@ class _BookingSheetState extends State<BookingSheet> {
             const SizedBox(height: 8),
             Text(
                 _until == null
-                    ? 'Carries on each week until you stop it.'
-                    : 'Added to every week up to that date now, so later '
+                    ? 'Carries on ${_repeat == 1 ? 'each week' : 'every $_repeat weeks'} until you stop it.'
+                    : 'Added to ${_repeat == 1 ? 'every week' : 'every $_repeat weeks'} up to that date now, so later '
                         'weeks show it straight away.',
                 style: PT.inter(12.5, color: PT.muted)),
+            if (_repeat == 2) ...[
+              const SizedBox(height: 6),
+              Text(
+                  'To swap a slot with another group, book them every 2 '
+                  'weeks starting the week after.',
+                  style: PT.inter(12.5, color: PT.text)),
+            ],
           ],
         ],
         if (!isNew && b!.repeats && _weekly) ...[

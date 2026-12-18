@@ -356,8 +356,9 @@ class FakePitchApi extends PitchApi {
   final repeats = <Map<String, dynamic>>[];
   @override
   Future<void> setRepeat(int clubId, int bookingId,
-          {required bool weekly, DateTime? until}) async =>
-      repeats.add({'id': bookingId, 'weekly': weekly, 'until': until});
+          {required bool weekly, DateTime? until, int every = 1}) async =>
+      repeats.add(
+          {'id': bookingId, 'weekly': weekly, 'until': until, 'every': every});
   @override
   Future<Map?> clubHome(int clubId) async => {
         'club': {
@@ -1522,10 +1523,12 @@ void main() {
     await t.pumpAndSettle();
     // Other bookings start as this week only.
     expect(find.text('No end date'), findsNothing);
-    await t.ensureVisible(find.text('Every week').last);
+    await t.ensureVisible(find.text('Every 2 weeks').last);
     await t.pumpAndSettle();
-    await t.tap(find.text('Every week').last);
+    await t.tap(find.text('Every 2 weeks').last);
     await t.pumpAndSettle();
+    expect(find.textContaining('swap a slot with another group'),
+        findsOneWidget);
     await t.ensureVisible(find.text('No end date').last);
     await t.pumpAndSettle();
     await t.tap(find.text('No end date').last);
@@ -1543,6 +1546,7 @@ void main() {
     await t.pumpAndSettle();
     expect(api.repeats.single['weekly'], true);
     expect(api.repeats.single['until'], isNotNull);
+    expect(api.repeats.single['every'], 2);
   });
 
   testWidgets('laptop: tap an empty part of a pitch to add a booking',

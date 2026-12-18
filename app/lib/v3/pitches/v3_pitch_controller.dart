@@ -187,12 +187,13 @@ class PitchController extends ChangeNotifier {
 
   /// Saves a booking, then how it repeats when that is given.
   Future<String?> saveBookingRepeat(Map<String, dynamic> p,
-          {bool? weekly, DateTime? until}) =>
+          {bool? weekly, DateTime? until, int every = 1}) =>
       run(() async {
         final id =
             await api.saveBooking(club.clubId, p) ?? (p['booking_id'] as int?);
         if (weekly != null && id != null) {
-          await api.setRepeat(club.clubId, id, weekly: weekly, until: until);
+          await api.setRepeat(club.clubId, id,
+              weekly: weekly, until: until, every: every);
         }
       });
 

@@ -235,8 +235,9 @@ class PitchApi {
   /// Sets how a booking repeats from its week on (Ken 2026-12-07): every
   /// week to [until] (null = no end), or this week only.
   Future<void> setRepeat(int clubId, int bookingId,
-          {required bool weekly, DateTime? until}) =>
+          {required bool weekly, DateTime? until, int every = 1}) =>
       _rpc('pitch_booking_repeat', {
+        'p_every': every,
         'p_club': clubId,
         'p_booking': bookingId,
         'p_weekly': weekly,
