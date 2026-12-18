@@ -271,3 +271,28 @@ html, body, #gate, .ih-in, .days { scrollbar-width: none; -ms-overflow-style: no
 .card > .watch { display: inline-block; margin: 0 0 8px 30px; }
 .row.k-wait .ic { background: #EEF1F7; color: var(--muted); }
 .wl .k-wait { color: var(--muted); font-style: italic; }
+
+/* Header on phones (Ken, 18 Dec): same navy theme, spread out so the left
+   column isn't crowded. Crest beside the full-width title; underneath, the
+   Football/Camogie pills with the phase pill below them on the left, and the
+   countdowns on the right. */
+@media (max-width: 599px) {
+  .hero { padding: 16px 16px 16px; }
+  .hero-in {
+    display: grid; grid-template-columns: 56px 1fr auto; column-gap: 12px; row-gap: 0;
+    grid-template-areas: "crest club club" "crest title title" "codes codes counts";
+    align-items: center;
+  }
+  .hero img { grid-area: crest; }
+  .ht { display: contents; }
+  .club { grid-area: club; align-self: end; }
+  .hero h1 { grid-area: title; align-self: start; margin: 2px 0 0; white-space: nowrap; }
+  .codes { grid-area: codes; display: grid; grid-template-columns: auto auto; justify-content: start; gap: 6px; margin-top: 14px; }
+  .codes span { padding: 2px 11px; font-size: 11.5px; text-align: center; }
+  .codes span:last-child { grid-column: 1 / -1; justify-self: start; }
+  .counts { grid-area: counts; margin: 14px 0 0; align-self: center; }
+}
+@media (max-width: 374px) {
+  .codes span { font-size: 10.5px; letter-spacing: .04em; padding: 2px 9px; }
+  .hero-in { column-gap: 10px; }
+}
