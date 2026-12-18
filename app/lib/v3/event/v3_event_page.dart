@@ -148,6 +148,9 @@ class _V3EventPageState extends State<V3EventPage> {
   final Map<int, int> _busy = {};
   bool _paying = false;
   bool _teamAllowsLineup = false;
+  // teams.car_pooling_allowed: the event Car pooling switch shows only when
+  // the team has car pooling on (or the event already has it on).
+  bool _teamAllowsCarPool = false;
   // Opposition card crest: theirs when the name matches a club we know,
   // otherwise ours (Ken, 2026-11-13).
   String _oppCrest = '';
@@ -305,13 +308,14 @@ class _V3EventPageState extends State<V3EventPage> {
     try {
       final row = await SupaFlow.client
           .from('teams')
-          .select('allow_lineup,club_id,team_female')
+          .select('allow_lineup,club_id,team_female,car_pooling_allowed')
           .eq('team_id', teamId)
           .maybeSingle();
       if (!mounted || row == null) return;
       V3TeamGender.remember(teamId, row['team_female']);
       setState(() {
         _teamAllowsLineup = row['allow_lineup'] == true;
+        _teamAllowsCarPool = row['car_pooling_allowed'] == true;
       });
       final opp = _ev?.opposition.trim() ?? '';
       if (!_isMatch || opp.isEmpty) return;
@@ -1994,9 +1998,10 @@ class _V3EventPageState extends State<V3EventPage> {
                       'Alert admins on every reply', '',
                       trailing: sw(cur.notifyAdminsAll,
                           (v) => _setFlag('notify_admins_all', v))),
-                  item(Icons.directions_car_outlined, 'Car pooling', '',
-                      trailing: sw(cur.carPoolingEnabled,
-                          (v) => _setFlag('car_pooling', v))),
+                  if (_teamAllowsCarPool || cur.carPoolingEnabled)
+                    item(Icons.directions_car_outlined, 'Car pooling', '',
+                        trailing: sw(cur.carPoolingEnabled,
+                            (v) => _setFlag('car_pooling', v))),
                   if (cur.paymentRequired)
                     item(Icons.shopping_cart_outlined, 'Payments',
                         '${_euro(cur.newGrossAmount)} collected · ${cur.newNumPayments} of ${cur.acceptedPlayerCount} paid',
