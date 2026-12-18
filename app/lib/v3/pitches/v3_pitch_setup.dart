@@ -993,7 +993,10 @@ class _PitchGroupsViewState extends State<PitchGroupsView> {
       for (final g in all)
         if (!g.active) g
     ];
-    final list = _showOff ? off : on;
+    // A to Z by the name shown, numbers by value so U8 comes before U10
+    // (Ken 2026-12-18).
+    final list = [...(_showOff ? off : on)]
+      ..sort((a, b) => _naturalCompare(a.label, b.label));
     final linked = {for (final g in all) g.teamId};
     final missing = board.teams
         .where((t) =>
@@ -1109,3 +1112,18 @@ String homeLabel(PitchBoard board, GroupHome h) => [
         if (h.time != null) hhmm(h.time!)
       ].join(' '),
     ].where((x) => x.isNotEmpty).join(' · ');
+
+/// Compares names A to Z, ignoring case, with runs of digits compared as
+/// numbers ("U8 Boys" before "U10 Boys").
+int _naturalCompare(String a, String b) {
+  final re = RegExp(r'(\d+)|(\D+)');
+  final x = re.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = re.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]), ny = int.tryParse(y[i]);
+    final c =
+        nx != null && ny != null ? nx.compareTo(ny) : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}
