@@ -8,15 +8,11 @@ void main() {
     int? picked = -1;
     await t.pumpWidget(MaterialApp(
         home: Scaffold(
-            body: PitchGroupPicker(
-                groups: const [
-          PitchGroup(groupId: 1, name: 'U10 Boys'),
-          PitchGroup(groupId: 2, name: 'U8 Girls'),
-          PitchGroup(groupId: 3, name: 'Adult Camogie'),
-        ],
-                selected: null,
-                noneLabel: 'No group',
-                onPick: (v) => picked = v))));
+            body: PitchGroupPicker(groups: const [
+      PitchGroup(groupId: 1, name: 'U10 Boys'),
+      PitchGroup(groupId: 2, name: 'U8 Girls'),
+      PitchGroup(groupId: 3, name: 'Adult Camogie'),
+    ], selected: null, noneLabel: 'No group', onPick: (v) => picked = v))));
     await t.tap(find.byType(TextField));
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), 'girl');
