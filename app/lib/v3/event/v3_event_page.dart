@@ -147,7 +147,6 @@ class _V3EventPageState extends State<V3EventPage> {
   // member id -> the reply being saved, so only the tapped button spins.
   final Map<int, int> _busy = {};
   bool _paying = false;
-  bool _teamAllowsLineup = false;
   // teams.car_pooling_allowed: the event Car pooling switch shows only when
   // the team has car pooling on (or the event already has it on).
   bool _teamAllowsCarPool = false;
@@ -303,18 +302,19 @@ class _V3EventPageState extends State<V3EventPage> {
     } catch (_) {}
   }
 
-  // Team feature switches that gate the Lineup and Session plan tools.
+  // Team switches the event page needs (car pooling). Lineup is not
+  // gated by any switch: every admin gets it (Ken, 2026-12-18); the
+  // teams.teamsheet switch gates only the Teamsheet PDF on the lineup page.
   Future<void> _loadTeamFlags(int teamId) async {
     try {
       final row = await SupaFlow.client
           .from('teams')
-          .select('allow_lineup,club_id,team_female,car_pooling_allowed')
+          .select('club_id,team_female,car_pooling_allowed')
           .eq('team_id', teamId)
           .maybeSingle();
       if (!mounted || row == null) return;
       V3TeamGender.remember(teamId, row['team_female']);
       setState(() {
-        _teamAllowsLineup = row['allow_lineup'] == true;
         _teamAllowsCarPool = row['car_pooling_allowed'] == true;
       });
       final opp = _ev?.opposition.trim() ?? '';
@@ -1411,7 +1411,7 @@ class _V3EventPageState extends State<V3EventPage> {
                 settings: const RouteSettings(name: 'V3MatchReportPage'),
                 builder: (_) => V3MatchReportPage(eventId: _eventId)))));
       }
-      if (_admin && _teamAllowsLineup) {
+      if (_admin) {
         out.add(_Tool('Lineup', Icons.grid_view_outlined, _openLineup));
       }
     } else if (_role >= 30) {
