@@ -26,6 +26,7 @@ import 'v3_pitch_insights.dart';
 import 'v3_pitch_weekend.dart';
 import 'v3_pitch_sheets.dart';
 import 'v3_pitch_club_header.dart';
+import 'v3_pitch_checks.dart';
 
 /// Opened from the ClubSmart menu (coachsmart.app/club/pitches.html sends
 /// shell=1): show the ClubSmart header. A plain link opens the planner on
@@ -255,7 +256,62 @@ class _V3PitchesPageState extends State<_PitchesBody> {
     );
   }
 
+  /// Publish asks first whether to check for problems (Ken 2026-12-18):
+  /// Check lists them (rules only, no AI), with Publish anyway and Close;
+  /// Publish anyway skips straight to the usual confirm.
   Future<void> _publish() async {
+    final c = _c!;
+    final check = await showPitchSheet<bool>(
+        context,
+        Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Check for problems first?', style: PT.tight(20)),
+                SizedBox(height: 6),
+                Text(
+                    'Looks for clashes, closed pitches, home matches with no pitch, '
+                    'missing referees and more in this week.',
+                    style: PT.inter(15, color: PT.muted)),
+                SizedBox(height: 16),
+                Row(children: [
+                  Expanded(
+                      child: PitchButton('Publish anyway',
+                          onTap: () => Navigator.pop(context, false))),
+                  SizedBox(width: 8),
+                  Expanded(
+                      child: PitchButton('Check',
+                          accent: c.club.accent,
+                          onTap: () => Navigator.pop(context, true))),
+                ]),
+              ]),
+        ));
+    if (check == null || !mounted) return;
+    if (check) {
+      V3Track.event('pitches_publish_check');
+      final pick = await showPitchSheet<PitchCheckChoice>(
+          context,
+          PitchCheckSheet(
+              c: c,
+              issues: pitchWeekIssues(c),
+              onShow: (d) {
+                setState(() => _tab = PitchTab.board);
+                c.setBoardWeek(false);
+                c.pickDay(d);
+              }));
+      if (pick != PitchCheckChoice.publish || !mounted) return;
+      final err = await c.publish();
+      if (!mounted) return;
+      pitchSnack(context, err ?? 'Published. Members can see the week now.');
+      if (err == null) V3Track.event('pitches_published');
+      return;
+    }
+    await _publishConfirm();
+  }
+
+  Future<void> _publishConfirm() async {
     final c = _c!;
     final m = c.monday;
     final yes = await showPitchSheet<bool>(

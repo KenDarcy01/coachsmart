@@ -876,6 +876,24 @@ void main() {
     });
   });
 
+  testWidgets('publish: check for problems first (rules, no AI)', (t) async {
+    final api = FakePitchApi();
+    await _pumpBoard(t, const Size(1440, 900), api);
+    await t.tap(find.text('Publish changes'));
+    await t.pumpAndSettle();
+    expect(find.text('Check for problems first?'), findsOneWidget);
+    await t.tap(find.text('Check'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('to look at'), findsOneWidget);
+    expect(find.text('Email me this list'), findsOneWidget);
+    expect(find.text('Publish anyway'), findsOneWidget);
+    expect(find.textContaining('has no pitch yet'), findsWidgets);
+    await _shot(t, 'pp-publish-check', whole: true);
+    await t.tap(find.text('Close'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('to look at'), findsNothing);
+  });
+
   testWidgets('laptop: day board with inbox, groups, clash and closed pitch',
       (t) async {
     final api = FakePitchApi();
