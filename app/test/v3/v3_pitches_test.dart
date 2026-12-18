@@ -1575,13 +1575,13 @@ void main() {
     await _pump(t, const Size(390, 1100), FakePitchApi(officer: false));
     expect(find.textContaining('Published'), findsOneWidget);
     expect(find.text('Close a pitch'), findsNothing);
-    expect(find.text('YOUR TEAMS THIS WEEK'), findsOneWidget);
+    expect(find.text('YOUR TEAMS THIS WEEK'), findsNothing);
     await _shot(t, 'pp-member');
   });
 
   testWidgets('member on a laptop: week grid per pitch', (t) async {
     await _pump(t, const Size(1440, 1000), FakePitchApi(officer: false));
-    expect(find.text('YOUR TEAMS THIS WEEK'), findsOneWidget);
+    expect(find.text('YOUR TEAMS THIS WEEK'), findsNothing);
     expect(find.text('Sat 21'), findsWidgets);
     await t.tap(find.text('Pitch 21').last);
     await t.pumpAndSettle();
@@ -1608,6 +1608,15 @@ void main() {
     expect(find.text('All locations'), findsOneWidget);
     expect(find.text('Close a pitch'), findsNothing);
     await _shot(t, 'pp-member-day');
+    // Grass: every grass pitch, Saturday then Sunday.
+    await t.tap(find.text('Grass').last);
+    await t.pumpAndSettle();
+    expect(find.textContaining('Grass, weekend of'), findsOneWidget);
+    expect(find.textContaining('Saturday'), findsWidgets);
+    expect(find.textContaining('Sunday'), findsWidgets);
+    await _shot(t, 'pp-member-grass');
+    await t.tap(find.text('Day').first);
+    await t.pumpAndSettle();
     await t.tap(find.text('›').first);
     await t.pumpAndSettle();
     await t.tap(find.text('All teams').first);
@@ -1624,6 +1633,8 @@ void main() {
     final api = _SharedApi();
     await _pump(t, const Size(390, 1400), api);
     expect(find.text('Shared'), findsWidgets);
+    await t.tap(find.text('My teams').first);
+    await t.pumpAndSettle();
     expect(find.textContaining('Shared with Visitors'), findsWidgets);
     await _shot(t, 'pp-member-shared');
     await _pump(t, const Size(1440, 1000), api);

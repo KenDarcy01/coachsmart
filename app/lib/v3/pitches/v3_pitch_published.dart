@@ -176,13 +176,17 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
   String? _team;
 
   /// "My teams" pill (Ken 2026-12-18): the member's own teams stand out and
-  /// get their own list. On by default for members with a team.
-  bool? _myTeams;
+  /// get their own list. Opens on All teams (Ken 2026-12-18 15:29).
+  bool _myTeams = false;
 
   /// Laptop, like the day board (Ken 2026-12-18): Week = one pitch over
   /// seven days, Day = every pitch for one day, with the board's location
   /// filters and date mover. Read-only.
   bool _weekMode = true;
+
+  /// Grass (Ken 2026-12-18): every grass pitch on Saturday and Sunday, like
+  /// the officers' Grass tab. Arrows step a week.
+  bool _grassMode = false;
   late DateTime _day = dayOf(widget.today ?? DateTime.now());
   String _venue = '';
 
@@ -225,10 +229,10 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     }
   }
 
-  void _step(int dir) =>
-      _setDay(_day.add(Duration(days: _weekMode ? 7 * dir : dir)));
+  void _step(int dir) => _setDay(
+      _day.add(Duration(days: _weekMode || _grassMode ? 7 * dir : dir)));
 
-  bool _mineOn(PublishedWeek w) => _myTeams ?? w.myTeams.isNotEmpty;
+  bool _mineOn(PublishedWeek w) => _myTeams && w.myTeams.isNotEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -259,6 +263,9 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
             final x = ageOf(a) ?? 99, y = ageOf(b) ?? 99;
             return x != y ? x.compareTo(y) : a.compareTo(b);
           });
+        // Pills are only the teams on this week's published plan (Ken
+        // 2026-12-18); a team picked in another week falls back to All.
+        if (_team != null && !names.contains(_team)) _team = null;
         if (names.isNotEmpty) {
           children.add(_teamPills(w, names));
           children.add(const SizedBox(height: 10));
@@ -310,6 +317,14 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
         ' – ${sunday.day} ${kMonths[sunday.month - 1].substring(0, 3)}';
   }
 
+  String _weekendLabel() {
+    final sat = _monday.add(const Duration(days: 5));
+    final sun = _monday.add(const Duration(days: 6));
+    return 'Grass, weekend of ${sat.day}'
+        '${sat.month == sun.month ? '' : ' ${kMonths[sat.month - 1].substring(0, 3)}'}'
+        '–${sun.day} ${kMonths[sun.month - 1].substring(0, 3)}';
+  }
+
   Widget? _publishedLine(PublishedWeek? w) => w?.publishedAt == null
       ? null
       : Text(
@@ -347,7 +362,13 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     return Row(children: [
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(_weekMode ? _weekLabel() : longDay(_day), style: PT.tight(26)),
+          Text(
+              _grassMode
+                  ? _weekendLabel()
+                  : _weekMode
+                      ? _weekLabel()
+                      : longDay(_day),
+              style: PT.tight(26)),
           if (_publishedLine(w) != null) _publishedLine(w)!,
         ]),
       ),
@@ -418,8 +439,22 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     final bar = Padding(
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       child: Row(children: [
-        chip('Week', _weekMode, () => setState(() => _weekMode = true)),
-        chip('Day', !_weekMode, () => setState(() => _weekMode = false)),
+        chip(
+            'Week',
+            _weekMode && !_grassMode,
+            () => setState(() {
+                  _weekMode = true;
+                  _grassMode = false;
+                })),
+        chip(
+            'Day',
+            !_weekMode && !_grassMode,
+            () => setState(() {
+                  _weekMode = false;
+                  _grassMode = false;
+                })),
+        if (ids.any(grass))
+          chip('Grass', _grassMode, () => setState(() => _grassMode = true)),
         Container(
             width: 1,
             height: 22,
@@ -429,7 +464,9 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(children: [
-              if (_weekMode)
+              if (_grassMode)
+                const SizedBox.shrink()
+              else if (_weekMode)
                 for (final id in ids)
                   chip(w.pitches[id]!.$1, id == pid,
                       () => setState(() => _pitchId = id))
@@ -460,6 +497,33 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
               )
           ]
         : [for (final id in shown) (id, _day, w.pitches[id]!.$1)];
+    if (_grassMode) {
+      final grassIds = [
+        for (final id in ids)
+          if (grass(id)) id
+      ];
+      Widget dayGrid(int offset) {
+        final d = _monday.add(Duration(days: offset));
+        return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                color: PT.card2,
+                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
+                child: Text(longDay(d),
+                    style: PT.inter(13.5, weight: FontWeight.w700)),
+              ),
+              _grid(w, [for (final id in grassIds) (id, d, w.pitches[id]!.$1)]),
+            ]);
+      }
+
+      return _panel(Column(children: [
+        bar,
+        Divider(height: 1, thickness: 1, color: PT.line),
+        dayGrid(5),
+        dayGrid(6),
+      ]));
+    }
     return _panel(Column(children: [
       bar,
       Divider(height: 1, thickness: 1, color: PT.line),
