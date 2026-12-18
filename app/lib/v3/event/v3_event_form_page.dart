@@ -1168,8 +1168,9 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
         constraints: const BoxConstraints(minHeight: 30),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           if (!noKey)
-            SizedBox(
-                width: 96,
+            Container(
+                width: 108,
+                padding: const EdgeInsets.only(right: 12),
                 child: Text.rich(TextSpan(children: [
                   TextSpan(
                       text: key,
@@ -1292,7 +1293,7 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
         GestureDetector(
           onTap: () => setState(() => _typeId = t.id),
           child: Container(
-            width: 108,
+            width: types.length <= 3 ? null : 108,
             padding: const EdgeInsets.fromLTRB(4, 12, 4, 10),
             decoration: BoxDecoration(
                 color: V3.card,
@@ -1314,8 +1315,27 @@ class _V3EventFormPageState extends State<V3EventFormPage> {
           ),
         ),
     ];
-    return SizedBox(
+    // Up to three types fill the row edge to edge like the cards below;
+    // more scroll sideways. A gap below keeps them off the match card.
+    if (tiles.length <= 3) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: SizedBox(
+          height: 76,
+          child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < tiles.length; i++) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  Expanded(child: tiles[i]),
+                ],
+              ]),
+        ),
+      );
+    }
+    return Container(
       height: 76,
+      margin: const EdgeInsets.only(bottom: 10),
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: tiles.length,
