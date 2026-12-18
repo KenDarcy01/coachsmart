@@ -1404,7 +1404,8 @@ void main() {
     await t.tap(find.text('OK'));
     await t.pumpAndSettle();
     expect(find.text('No end date'), findsNothing);
-    await t.enterText(find.widgetWithText(TextField, 'Name'), 'Schools blitz');
+    await t.enterText(
+        find.widgetWithText(TextField, 'One-off'), 'Schools blitz');
     await t.pumpAndSettle();
     await _shot(t, 'pp-repeat', whole: true);
     await t.ensureVisible(find.text('Add booking'));

@@ -826,7 +826,7 @@ class _BookingSheetState extends State<BookingSheet> {
                         _groupId == null &&
                         _title.text.trim().isEmpty) {
                       return pitchSnack(
-                          context, 'Pick a group or type a name.');
+                          context, 'Pick a group, or fill in One-off.');
                     }
                     final p = <String, dynamic>{
                       if (!isNew) 'booking_id': b!.bookingId,
@@ -871,7 +871,7 @@ class _BookingSheetState extends State<BookingSheet> {
           PitchGroupPicker(
               groups: groups,
               selected: _groupId,
-              noneLabel: 'No group (type a name)',
+              noneLabel: 'No group (one-off)',
               onPick: (v) => setState(() => _groupId = v)),
           const SizedBox(height: 16),
         ],
@@ -894,9 +894,12 @@ class _BookingSheetState extends State<BookingSheet> {
           TextField(
               controller: _title,
               style: PT.inter(15),
-              decoration: pitchInput(
-                  _groupId == null ? 'Name' : 'Extra label (optional)',
-                  hint: 'Nursery, All Stars, Schools…')),
+              // "One-off" makes clear it isn't for teams, which belong in
+              // Group (Ken 2026-12-18).
+              decoration: _groupId == null
+                  ? pitchInput('One-off', hint: 'Birthday parties etc')
+                  : pitchInput('Extra label (optional)',
+                      hint: 'Blitz, trial game…')),
         const SizedBox(height: 16),
         DropdownButtonFormField<int>(
           initialValue: _pitch?.pitchId,
