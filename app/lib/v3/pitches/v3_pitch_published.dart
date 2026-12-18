@@ -2,6 +2,7 @@
 // officer last published it, read-only. "Your teams this week" lists the
 // member's own sessions and matches; below, a tab per pitch shows its week
 // (a grid on a laptop, a day-by-day list on a phone). Their team is outlined.
+// Laptop: full window width, no cap (ClubSmart rule, Ken 2026-12-18).
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -269,7 +270,7 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
       }
       return Center(
         child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: wide ? 1200 : 720),
+          constraints: BoxConstraints(maxWidth: wide ? double.infinity : 720),
           child: ListView(
               padding:
                   widget.padding ?? const EdgeInsets.fromLTRB(16, 8, 16, 24),
