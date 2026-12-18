@@ -200,9 +200,11 @@ class PlanShareTrayState extends State<PlanShareTray> {
                   ? 'Making the PDF…'
                   : _failed
                       ? 'Try again'
-                      : 'Share PDF',
+                      : V3Share.isDesktopWeb
+                          ? 'Download PDF'
+                          : 'Share PDF',
               key: const ValueKey('pdf-share'),
-              icon: Icons.ios_share,
+              icon: V3Share.isDesktopWeb ? Icons.download : Icons.ios_share,
               busy: busy,
               onPressed: _failed ? _prepare : _share),
         ),

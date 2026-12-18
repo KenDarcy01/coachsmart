@@ -25,9 +25,19 @@ import 'web/v3_web_share.dart';
 class V3Share {
   V3Share._();
 
+  /// A browser on a computer: files download and messages copy, because the
+  /// desktop share sheet (Windows) does nothing useful (Ken 2026-12-18).
+  static bool get isDesktopWeb => kIsWeb && webIsDesktop();
+
   /// Shares a message (an invite, a link). [subject] is the email subject.
+  /// On a computer it is copied instead: [desktopCopy] (default [text]) with
+  /// the note [copiedNote].
   static Future<void> text(BuildContext context, String text,
-      {String? subject}) async {
+      {String? subject, String? desktopCopy, String? copiedNote}) async {
+    if (isDesktopWeb) {
+      await _copy(context, desktopCopy ?? text, note: copiedNote);
+      return;
+    }
     if (kIsWeb) {
       // Called before anything waits, so the tap is still fresh.
       final r = await webShare(text: text, title: subject);
@@ -125,10 +135,13 @@ class V3Share {
     return box.localToGlobal(Offset.zero) & box.size;
   }
 
-  static Future<void> _copy(BuildContext context, String text) async {
+  static Future<void> _copy(BuildContext context, String text,
+      {String? note}) async {
     try {
       await Clipboard.setData(ClipboardData(text: text));
-      if (context.mounted) _snack(context, 'Copied. Paste it into a message.');
+      if (context.mounted) {
+        _snack(context, note ?? 'Copied. Paste it into a message.');
+      }
     } catch (_) {
       if (context.mounted) _snack(context, 'Could not share', warn: true);
     }

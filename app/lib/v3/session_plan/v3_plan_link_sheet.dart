@@ -215,7 +215,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
       final link = PlanLink.fromJson(share);
       V3Track.event('plan_link_share', {'audience': _audience});
       await V3Share.text(context, '${widget.title}\n${link.url}',
-          subject: widget.title);
+          subject: widget.title,
+          desktopCopy: link.url,
+          copiedNote: 'Link copied');
       await _loadLinks();
     } catch (_) {
       if (mounted) _snack('Network error');
@@ -410,9 +412,10 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
                 const SizedBox(height: 4),
                 SizedBox(
                   width: double.infinity,
-                  child: SpButton('Share link',
+                  child: SpButton(
+                      V3Share.isDesktopWeb ? 'Copy link' : 'Share link',
                       key: const ValueKey('plan-link-share'),
-                      icon: Icons.ios_share,
+                      icon: V3Share.isDesktopWeb ? Icons.link : Icons.ios_share,
                       busy: _busy,
                       onPressed: _busy ? null : _share),
                 ),
