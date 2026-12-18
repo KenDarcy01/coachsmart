@@ -502,26 +502,10 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
         for (final id in ids)
           if (grass(id)) id
       ];
-      Widget dayGrid(int offset) {
-        final d = _monday.add(Duration(days: offset));
-        return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                color: PT.card2,
-                padding: const EdgeInsets.fromLTRB(14, 8, 14, 8),
-                child: Text(longDay(d),
-                    style: PT.inter(13.5, weight: FontWeight.w700)),
-              ),
-              _grid(w, [for (final id in grassIds) (id, d, w.pitches[id]!.$1)]),
-            ]);
-      }
-
       return _panel(Column(children: [
         bar,
         Divider(height: 1, thickness: 1, color: PT.line),
-        dayGrid(5),
-        dayGrid(6),
+        _grassTable(w, grassIds),
       ]));
     }
     return _panel(Column(children: [
@@ -534,6 +518,184 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
                   style: PT.inter(15, color: PT.muted)))
           : _grid(w, cols),
     ]));
+  }
+
+  /// Grass, like the officers' Grass tab (Ken 2026-12-18): a row per grass
+  /// pitch, Saturday and Sunday side by side, each held slot showing its
+  /// team or "Free". Read-only.
+  Widget _grassTable(PublishedWeek w, List<int> grassIds) {
+    final days = [
+      _monday.add(const Duration(days: 5)),
+      _monday.add(const Duration(days: 6))
+    ];
+    String dm(DateTime d) => '${d.day} ${kMonths[d.month - 1].substring(0, 3)}';
+    final focus = _team != null || _mineOn(w);
+
+    // (minute, row) per line on one pitch's day: bookings, then free slots.
+    List<(int, Widget)> lines(int pid, DateTime day) {
+      final books = _on(w, pid, day);
+      return [
+        for (final b in books)
+          (
+            minutesOf(b.start),
+            () {
+              final col = codeColour(codeOf(b.code, name: b.name));
+              final mine = _team != null ? b.name == _team : w.mine(b);
+              final row = Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                    color: col.withValues(
+                        alpha:
+                            b.kind == 'match' || (focus && mine) ? 0.28 : 0.13),
+                    border: Border(left: BorderSide(color: col, width: 3)),
+                    borderRadius: BorderRadius.circular(8)),
+                child: Row(children: [
+                  SizedBox(
+                      width: 96,
+                      child: Text('${timeOf(b.start)}–${timeOf(b.end)}',
+                          style: PT.inter(13, color: PT.muted))),
+                  Expanded(
+                      child: Text(b.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PT.inter(13.5,
+                              weight: focus && mine
+                                  ? FontWeight.w700
+                                  : FontWeight.w500))),
+                  if (w.sharingWith(b).isNotEmpty) sharedTag(),
+                ]),
+              );
+              return focus && !mine ? Opacity(opacity: 0.35, child: row) : row;
+            }()
+          ),
+        for (final sl in w.slotsOn(pid, day.weekday))
+          if (!books.any((b) =>
+              minutesOf(b.start) < sl.closes && sl.opens < minutesOf(b.end)))
+            (
+              sl.opens,
+              Container(
+                margin: const EdgeInsets.only(bottom: 4),
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                decoration: BoxDecoration(
+                    color: PT.slot,
+                    border: Border.all(color: PT.slotLine),
+                    borderRadius: BorderRadius.circular(6)),
+                child: Row(children: [
+                  SizedBox(
+                      width: 96,
+                      child:
+                          Text(sl.label, style: PT.inter(13, color: PT.muted))),
+                  Text('Free', style: PT.inter(13.5, color: PT.faint)),
+                ]),
+              )
+            ),
+      ]..sort((a, b) => a.$1.compareTo(b.$1));
+    }
+
+    int freeOn(DateTime day) => grassIds.fold(
+        0,
+        (n, pid) => _closed(w, pid, day) != null
+            ? n
+            : n +
+                w
+                    .slotsOn(pid, day.weekday)
+                    .where((sl) => !_on(w, pid, day).any((b) =>
+                        minutesOf(b.start) < sl.closes &&
+                        sl.opens < minutesOf(b.end)))
+                    .length);
+
+    Widget cell(int pid, DateTime day) {
+      final closed = _closed(w, pid, day);
+      if (closed != null) {
+        return Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+          decoration: BoxDecoration(
+              color: PT.redTint, borderRadius: BorderRadius.circular(8)),
+          child: Text(
+              'Closed${closed.reason.isEmpty ? '' : ' · ${closed.reason}'}',
+              style:
+                  PT.inter(13.5, weight: FontWeight.w600, color: PT.redText)),
+        );
+      }
+      final ls = lines(pid, day);
+      if (ls.isEmpty) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: CustomPaint(
+            painter: const _Hatch(),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              child:
+                  Text('Unavailable', style: PT.inter(12.5, color: PT.faint)),
+            ),
+          ),
+        );
+      }
+      return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final l in ls) l.$2]);
+    }
+
+    Widget head(String label) => Padding(
+          padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+          child: Text(label,
+              style: PT.inter(13, weight: FontWeight.w700, color: PT.muted)),
+        );
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+        child: Wrap(spacing: 8, runSpacing: 6, children: [
+          for (final d in days)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                  color: freeOn(d) > 0 ? PT.greenTint : PT.card2,
+                  borderRadius: BorderRadius.circular(20)),
+              child: Text('${kDayNames[d.weekday - 1]}: ${freeOn(d)} free',
+                  style: PT.inter(13,
+                      weight: FontWeight.w600,
+                      color: freeOn(d) > 0 ? PT.green : PT.muted)),
+            ),
+        ]),
+      ),
+      Table(
+        columnWidths: const {
+          0: FixedColumnWidth(170),
+          1: FlexColumnWidth(),
+          2: FlexColumnWidth(),
+        },
+        border: TableBorder(
+            top: BorderSide(color: PT.line),
+            horizontalInside: BorderSide(color: PT.line),
+            verticalInside: BorderSide(color: PT.line)),
+        children: [
+          TableRow(decoration: BoxDecoration(color: PT.card2), children: [
+            head('PITCH'),
+            for (final d in days)
+              head('${kDayNames[d.weekday - 1].toUpperCase()} '
+                  '${dm(d).toUpperCase()}'),
+          ]),
+          for (final pid in grassIds)
+            TableRow(children: [
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(w.pitches[pid]!.$1,
+                          style: PT.inter(15, weight: FontWeight.w700)),
+                      Text(w.pitches[pid]!.$2,
+                          style: PT.inter(12, color: PT.muted)),
+                    ]),
+              ),
+              for (final d in days)
+                Padding(padding: const EdgeInsets.all(8), child: cell(pid, d)),
+            ]),
+        ],
+      ),
+    ]);
   }
 
   Widget _panel(Widget child, {EdgeInsets? padding}) => Container(
