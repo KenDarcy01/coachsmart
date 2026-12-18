@@ -1069,7 +1069,7 @@ class PitchInbox extends StatelessWidget {
     final today = items.where(now).toList();
     final later = items.where((i) => !now(i)).toList();
     final groups = [...board.groups]
-      ..sort((a, b) => (a.short ? 0 : 1).compareTo(b.short ? 0 : 1));
+      ..sort((a, b) => pitchNameCompare(a.label, b.label));
     final accent = c.club.accent;
 
     Widget head(String t, int n) => Padding(
