@@ -935,7 +935,7 @@ void main() {
     expect(api.emailed.single, isNotEmpty);
     expect(api.emailed.single.any((i) => '${i['text']}'.contains('session')),
         isFalse);
-    expect(find.text('List emailed to admin@club.ie.'), findsOneWidget);
+    expect(find.textContaining('Emailed to admin@club.ie'), findsOneWidget);
     await t.tap(find.text('Close'));
     await t.pumpAndSettle();
     expect(find.textContaining('to look at'), findsNothing);
@@ -1440,6 +1440,35 @@ void main() {
     expect(find.text('Turn off'), findsOneWidget);
     expect(find.text('Remove group'), findsOneWidget);
     await _shot(t, 'pp-groups-edit', whole: true);
+  });
+
+  testWidgets('add a pitch: needs a name, Save adds slots not yet added',
+      (t) async {
+    final api = FakePitchApi();
+    await _pump(t, const Size(1440, 900), api);
+    await t.tap(find.text('Pitches and venues').last);
+    await t.pumpAndSettle();
+    await t.tap(find.text('+ Add a pitch').first);
+    await t.pumpAndSettle();
+    // Sunday 11:00-13:00 in one slot, without tapping "Add these slots".
+    for (final d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sun']) {
+      await t.tap(find.text(d).last);
+    }
+    await t.enterText(find.widgetWithText(TextField, 'From'), '11:00');
+    await t.enterText(find.widgetWithText(TextField, 'To'), '13:00');
+    await t.enterText(find.widgetWithText(TextField, 'Each (min)'), '120');
+    await t.tap(find.text('Save').last);
+    await t.pumpAndSettle();
+    expect(find.text('Give the pitch a name'), findsOneWidget);
+    expect(api.savedPitches, isEmpty);
+    await t.enterText(find.widgetWithText(TextField, 'Name'), 'UCD Astro');
+    await t.tap(find.text('Save').last);
+    await t.pumpAndSettle();
+    expect(api.savedPitches.single['name'], 'UCD Astro');
+    final slots = api.savedPitches.single['hours'] as List;
+    expect(slots, [
+      {'weekday': 7, 'opens': '11:00', 'closes': '13:00'}
+    ]);
   });
 
   testWidgets('new booking: every week from its date to an end date',

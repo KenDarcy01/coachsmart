@@ -562,6 +562,28 @@ class _PitchEditorState extends State<_PitchEditor> {
   final _from = TextEditingController(text: '17:00');
   final _to = TextEditingController(text: '21:10');
   final _each = TextEditingController(text: '50');
+  // Slots filled in but not yet added; Save adds them (Ken 2026-12-18:
+  // UCD slots were lost because "Add these slots" wasn't tapped).
+  bool _makerTouched = false;
+  String? _nameError;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final t in [_from, _to, _each]) {
+      t.addListener(() => _makerTouched = true);
+    }
+  }
+
+  void _save() {
+    final name = _name.text.trim();
+    if (name.isEmpty) {
+      setState(() => _nameError = 'Give the pitch a name');
+      return;
+    }
+    if (_makerTouched) _addSlots();
+    Navigator.pop(context, p.copyWith(name: name));
+  }
 
   void _addSlots() {
     final a = parseHhmm(_from.text), b = parseHhmm(_to.text);
@@ -583,6 +605,7 @@ class _PitchEditorState extends State<_PitchEditor> {
             n.weekday == s.weekday && n.opens < s.closes && s.opens < n.closes))
           s
     ];
+    _makerTouched = false;
     setState(() => p = p.copyWith(slots: [...keep, ...add]));
   }
 
@@ -613,12 +636,16 @@ class _PitchEditorState extends State<_PitchEditor> {
     return _SimpleSheet(
       title: widget.title,
       accent: accent,
-      onSave: () => Navigator.pop(context, p.copyWith(name: _name.text.trim())),
+      onSave: _save,
       children: [
         TextField(
             controller: _name,
             style: PT.inter(15),
-            decoration: pitchInput('Name', hint: 'Pitch 34, Club Astro')),
+            onChanged: (_) {
+              if (_nameError != null) setState(() => _nameError = null);
+            },
+            decoration: pitchInput('Name', hint: 'Pitch 34, Club Astro')
+                .copyWith(errorText: _nameError)),
         const SizedBox(height: 12),
         chips<String>(
             const ['grass', 'astro', 'indoor', 'other'],
@@ -711,10 +738,11 @@ class _PitchEditorState extends State<_PitchEditor> {
             Text('Add slots', style: PT.inter(14, weight: FontWeight.w600)),
             const SizedBox(height: 8),
             chips<int>(
-                [1, 2, 3, 4, 5, 6, 7],
-                (d) => kWeekdays[d - 1],
-                _days.contains,
-                (d) => _days.contains(d) ? _days.remove(d) : _days.add(d)),
+                [1, 2, 3, 4, 5, 6, 7], (d) => kWeekdays[d - 1], _days.contains,
+                (d) {
+              _makerTouched = true;
+              _days.contains(d) ? _days.remove(d) : _days.add(d);
+            }),
             const SizedBox(height: 8),
             Row(children: [
               Expanded(

@@ -145,20 +145,39 @@ enum PitchCheckChoice { publish, close, show }
 
 /// The list of problems, with Email me this list, Publish anyway and Close.
 /// "Show" on a row pops with [PitchCheckChoice.show] and the day in [shown].
-class PitchCheckSheet extends StatelessWidget {
+class PitchCheckSheet extends StatefulWidget {
   const PitchCheckSheet(
       {super.key, required this.c, required this.issues, required this.onShow});
   final PitchController c;
   final List<PitchIssue> issues;
   final ValueChanged<DateTime> onShow;
 
+  @override
+  State<PitchCheckSheet> createState() => _PitchCheckSheetState();
+}
+
+class _PitchCheckSheetState extends State<PitchCheckSheet> {
+  PitchController get c => widget.c;
+  List<PitchIssue> get issues => widget.issues;
+  ValueChanged<DateTime> get onShow => widget.onShow;
+
+  /// Email button: null = not sent, '' = sending, else the address it went
+  /// to. One send per list, so it can't be pressed five times (Ken
+  /// 2026-12-18).
+  String? _sentTo;
+  String? _emailError;
+
   String get _weekLabel {
     final m = c.monday;
     return '${m.day} ${kMonths[m.month - 1]}';
   }
 
-  Future<void> _email(BuildContext context) async {
-    String msg;
+  Future<void> _email() async {
+    if (_sentTo != null) return;
+    setState(() {
+      _sentTo = '';
+      _emailError = null;
+    });
     try {
       final to = await c.api.emailCheck(c.club.clubId, c.monday, [
         for (final i in issues)
@@ -170,11 +189,62 @@ class PitchCheckSheet extends StatelessWidget {
                   '${i.day!.year}-${i.day!.month.toString().padLeft(2, '0')}-${i.day!.day.toString().padLeft(2, '0')}',
           }
       ]);
-      msg = to.isEmpty ? 'List emailed to you.' : 'List emailed to $to.';
-    } catch (e) {
-      msg = "The email didn't send. Try again.";
+      if (mounted) setState(() => _sentTo = to.isEmpty ? 'you' : to);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _sentTo = null;
+          _emailError = "The email didn't send. Try again.";
+        });
+      }
     }
-    if (context.mounted) pitchSnack(context, msg);
+  }
+
+  Widget _emailButton() {
+    final sent = _sentTo;
+    if (sent == null) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        PitchButton('Email me this list',
+            outline: c.club.accent, onTap: _email),
+        if (_emailError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(_emailError!, style: PT.inter(13.5, color: PT.redText)),
+          ),
+      ]);
+    }
+    if (sent.isEmpty) {
+      return Container(
+        padding: const EdgeInsets.symmetric(vertical: 14),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: PT.line)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          SizedBox(
+              width: 16,
+              height: 16,
+              child: CircularProgressIndicator(
+                  strokeWidth: 2, color: c.club.accent)),
+          const SizedBox(width: 10),
+          Text('Sending…', style: PT.inter(15, color: PT.muted)),
+        ]),
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+      decoration: BoxDecoration(
+          color: PT.green.withValues(alpha: 0.10),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: PT.green)),
+      child: Row(children: [
+        Icon(Icons.check_circle, color: PT.green, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+            child: Text('Emailed to $sent',
+                style: PT.inter(15, weight: FontWeight.w600))),
+      ]),
+    );
   }
 
   Widget _section(String title, Color colour, List<PitchIssue> list,
@@ -251,8 +321,7 @@ class PitchCheckSheet extends StatelessWidget {
               ),
             const SizedBox(height: 16),
             if (issues.isNotEmpty) ...[
-              PitchButton('Email me this list',
-                  outline: c.club.accent, onTap: () => _email(context)),
+              _emailButton(),
               const SizedBox(height: 8),
             ],
             Row(children: [
