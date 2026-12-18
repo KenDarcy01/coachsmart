@@ -740,6 +740,10 @@ class Booking {
 
   bool overlaps(Booking o) =>
       start.isBefore(o.end) && o.start.isBefore(end) && (part & o.part) != 0;
+
+  /// Two training sessions may share a space; a match never shares (Ken
+  /// 2026-12-18).
+  bool canShareWith(Booking o) => kind == 'training' && o.kind == 'training';
 }
 
 class BoardEvent {
@@ -1120,7 +1124,9 @@ class PitchBoard {
       ];
       for (var i = 0; i < list.length; i++) {
         for (var j = i + 1; j < list.length; j++) {
-          if (list[i].overlaps(list[j])) out.add((list[i], list[j]));
+          if (list[i].overlaps(list[j]) && !list[i].canShareWith(list[j])) {
+            out.add((list[i], list[j]));
+          }
         }
       }
     }
@@ -1130,6 +1136,7 @@ class PitchBoard {
         for (final b in bookingsOn(day, pitchId: pb)) {
           if (a.confirmed &&
               b.confirmed &&
+              !a.canShareWith(b) &&
               a.start.isBefore(b.end) &&
               b.start.isBefore(a.end)) {
             out.add((a, b));
@@ -1215,11 +1222,15 @@ class PitchBoard {
       matchedPitchId: f.matchedPitchId);
 
   /// Is [part] of [pitch] free from [start] to [end] (ignoring [except])?
+  /// A training [kind] can share with other training (Ken 2026-12-18), so
+  /// only matches and other bookings count as in use for it.
   bool isFree(Pitch pitch, DateTime start, DateTime end, int part,
-      {int? except}) {
+      {int? except, String? kind}) {
     if (closureOn(pitch.pitchId, start) != null) return false;
+    final shares = kind == 'training';
     for (final b in bookingsOn(start, pitchId: pitch.pitchId)) {
       if (b.bookingId == except || !b.confirmed) continue;
+      if (shares && b.kind == 'training') continue;
       if (b.start.isBefore(end) &&
           start.isBefore(b.end) &&
           (b.part & part) != 0) {
@@ -1228,6 +1239,7 @@ class PitchBoard {
     }
     for (final b in sharedBookingsOn(start, pitch.pitchId)) {
       if (b.bookingId == except) continue;
+      if (shares && b.kind == 'training') continue;
       if (b.start.isBefore(end) && start.isBefore(b.end)) return false;
     }
     return true;

@@ -108,7 +108,7 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
                 .clamp(15, board.durations.training * 2);
         final end = start.add(Duration(minutes: len));
         final part = PitchPart.options(pitch.split).firstWhere(
-            (p) => board.isFree(pitch, start, end, p),
+            (p) => board.isFree(pitch, start, end, p, kind: 'training'),
             orElse: () => 0);
         if (part == 0 || slot == null) {
           await _open(
@@ -131,9 +131,11 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
         var part = booking.part;
         if (!PitchPart.options(pitch.split).contains(part))
           part = PitchPart.full;
-        if (!board.isFree(pitch, s, e, part, except: booking.bookingId)) {
+        if (!board.isFree(pitch, s, e, part,
+            except: booking.bookingId, kind: booking.kind)) {
           final alt = PitchPart.options(pitch.split).firstWhere(
-              (p) => board.isFree(pitch, s, e, p, except: booking.bookingId),
+              (p) => board.isFree(pitch, s, e, p,
+                  except: booking.bookingId, kind: booking.kind),
               orElse: () => 0);
           if (alt == 0) {
             pitchSnack(context, '${pitch.name} is in use then.');

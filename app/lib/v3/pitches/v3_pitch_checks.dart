@@ -40,13 +40,11 @@ List<PitchIssue> pitchWeekIssues(PitchController c) {
   // Clashes: the same part of a pitch, or pitches on one ground.
   for (final d in days) {
     for (final (a, b) in board.clashesOn(d)) {
-      // Two training sessions may be sharing on purpose (Ken 2026-12-18);
-      // a match is never shared.
-      final match = a.kind == 'match' || b.kind == 'match';
+      // Training sharing with training is not a clash (Ken 2026-12-18),
+      // so every pair here involves a match or other booking.
       add(
-          match,
-          '${match ? 'Clash' : 'Two sessions at once'} on ${where(a)}: '
-          '${c.titleOf(a)} and ${c.titleOf(b)}, '
+          true,
+          'Clash on ${where(a)}: ${c.titleOf(a)} and ${c.titleOf(b)}, '
           '${_when(a.start.isBefore(b.start) ? b.start : a.start)}',
           a.start);
     }

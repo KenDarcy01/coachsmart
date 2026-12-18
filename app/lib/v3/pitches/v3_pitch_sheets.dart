@@ -52,13 +52,21 @@ Future<bool> pitchFutureOk(BuildContext context, PitchController c,
     required DateTime start,
     required DateTime end,
     int? bookingId,
-    int? groupId}) async {
+    int? groupId,
+    String kind = 'training'}) async {
   List<Map> hits;
   try {
     hits = await c.api.futureClashes(c.club.clubId, pitchId, part, start, end,
         bookingId: bookingId, groupId: groupId);
   } catch (_) {
     return true; // The check is a help; never block a save on it.
+  }
+  // Training can share with training (Ken 2026-12-18).
+  if (kind == 'training') {
+    hits = [
+      for (final h in hits)
+        if (h['kind'] != 'training') h
+    ];
   }
   if (hits.isEmpty || !context.mounted) return true;
   String when(Map h) {
@@ -781,7 +789,8 @@ class _BookingSheetState extends State<BookingSheet> {
     final isNew = b == null;
     final end = _start.add(Duration(minutes: _minutes));
     final clash = _pitch != null &&
-        !board.isFree(_pitch!, _start, end, _part, except: b?.bookingId);
+        !board.isFree(_pitch!, _start, end, _part,
+            except: b?.bookingId, kind: _kind);
     final groups = board.groups;
     final title = isNew ? 'New booking' : c.titleOf(b!);
 
@@ -853,7 +862,8 @@ class _BookingSheetState extends State<BookingSheet> {
                             start: _start,
                             end: end,
                             bookingId: b?.bookingId,
-                            groupId: linked ? null : _groupId)) {
+                            groupId: linked ? null : _groupId,
+                            kind: _kind)) {
                       return;
                     }
                     if (!context.mounted) return;

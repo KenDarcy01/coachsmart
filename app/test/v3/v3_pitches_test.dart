@@ -138,7 +138,8 @@ Map<String, dynamic> sampleBoard() => {
         _b(9, 5, '12:30', '14:00', 'U12 Girls v Naomh Barróg',
             kind: 'match', female: true),
         _b(10, 5, '17:00', '18:00', '', group: 6, part: 3),
-        _b(11, 5, '17:00', '18:00', '', group: 7, part: 3, code: 'Hurling'),
+        _b(11, 5, '17:00', '18:00', '',
+            group: 7, part: 3, code: 'Hurling', kind: 'other'),
         _b(12, 7, '09:00', '10:45', '', group: 1),
       ],
       'booking_groups': {},
@@ -793,6 +794,16 @@ void main() {
       final c = b.clashesOn(_today);
       expect(c.length, 1);
       expect({c.first.$1.bookingId, c.first.$2.bookingId}, {10, 11});
+      // Two training sessions may share a space; a match never shares
+      // (Ken 2026-12-18).
+      Booking at(int id, String kind) => Booking(
+          bookingId: id,
+          start: _today,
+          end: _today.add(const Duration(hours: 1)),
+          kind: kind,
+          pitchId: 1);
+      expect(at(1, 'training').canShareWith(at(2, 'training')), isTrue);
+      expect(at(1, 'training').canShareWith(at(2, 'match')), isFalse);
       // Left half and right half do not clash.
       final l = Booking(
           bookingId: 1,
