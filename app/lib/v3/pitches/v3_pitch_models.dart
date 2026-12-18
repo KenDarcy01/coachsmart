@@ -1268,25 +1268,32 @@ class PitchBoard {
   /// A training [kind] can share with other training (Ken 2026-12-18), so
   /// only matches and other bookings count as in use for it.
   bool isFree(Pitch pitch, DateTime start, DateTime end, int part,
+          {int? except, String? kind}) =>
+      closureOn(pitch.pitchId, start) == null &&
+      inUseBy(pitch, start, end, part, except: except, kind: kind).isEmpty;
+
+  /// The bookings that already use [part] of [pitch] from [start] to [end]
+  /// (ignoring [except]), shared ground included. Training on a shareable
+  /// pitch doesn't count against training (Ken 2026-12-18).
+  List<Booking> inUseBy(Pitch pitch, DateTime start, DateTime end, int part,
       {int? except, String? kind}) {
-    if (closureOn(pitch.pitchId, start) != null) return false;
-    // Training can join training on a shareable pitch (Ken 2026-12-18).
     final shares = kind == 'training' && pitch.shareable;
-    for (final b in bookingsOn(start, pitchId: pitch.pitchId)) {
-      if (b.bookingId == except || !b.confirmed) continue;
-      if (shares && b.kind == 'training') continue;
-      if (b.start.isBefore(end) &&
-          start.isBefore(b.end) &&
-          (b.part & part) != 0) {
-        return false;
-      }
-    }
-    for (final b in sharedBookingsOn(start, pitch.pitchId)) {
-      if (b.bookingId == except) continue;
-      if (shares && b.kind == 'training') continue;
-      if (b.start.isBefore(end) && start.isBefore(b.end)) return false;
-    }
-    return true;
+    return [
+      for (final b in bookingsOn(start, pitchId: pitch.pitchId))
+        if (b.bookingId != except &&
+            b.confirmed &&
+            !(shares && b.kind == 'training') &&
+            b.start.isBefore(end) &&
+            start.isBefore(b.end) &&
+            (b.part & part) != 0)
+          b,
+      for (final b in sharedBookingsOn(start, pitch.pitchId))
+        if (b.bookingId != except &&
+            !(shares && b.kind == 'training') &&
+            b.start.isBefore(end) &&
+            start.isBefore(b.end))
+          b,
+    ];
   }
 
   /// Where an item could go: for each pitch, the slot holding the start

@@ -137,11 +137,17 @@ class _PitchDayBoardState extends State<PitchDayBoard> {
               (p) => board.isFree(pitch, s, e, p,
                   except: booking.bookingId, kind: booking.kind),
               orElse: () => 0);
-          if (alt == 0) {
-            pitchSnack(context, '${pitch.name} is in use then.');
+          if (alt != 0) {
+            part = alt;
+          } else if (!await pitchInUseOk(context, c,
+              pitch: pitch,
+              start: s,
+              end: e,
+              part: part,
+              except: booking.bookingId,
+              kind: booking.kind)) {
             return;
           }
-          part = alt;
         }
         if (booking.kind == 'training' &&
             !await pitchFutureOk(context, c,

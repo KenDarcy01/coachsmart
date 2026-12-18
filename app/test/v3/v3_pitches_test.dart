@@ -1442,6 +1442,41 @@ void main() {
     await _shot(t, 'pp-groups-edit', whole: true);
   });
 
+  testWidgets('a pitch that can\'t be shared warns, then books anyway',
+      (t) async {
+    final c = PitchController(FakePitchApi.clontarf,
+        api: _NotShareableApi(), today: _today);
+    await c.load();
+    final pitch = c.board!.pitches.firstWhere((p) => p.pitchId == 1);
+    final day = c.board!.bookings.single.start;
+    bool? ok;
+    Future<void> ask(WidgetTester t, String kind) async {
+      await t.pumpWidget(MaterialApp(
+          home: Builder(
+              builder: (ctx) => TextButton(
+                  onPressed: () async => ok = await pitchInUseOk(ctx, c,
+                      pitch: pitch,
+                      start: day,
+                      end: day.add(const Duration(hours: 1)),
+                      part: PitchPart.full,
+                      kind: kind),
+                  child: const Text('go')))));
+      await t.tap(find.text('go'));
+      await t.pumpAndSettle();
+    }
+
+    await ask(t, 'training');
+    expect(find.text('${pitch.name} can\'t be shared'), findsOneWidget);
+    await t.tap(find.text('Pick another slot'));
+    await t.pumpAndSettle();
+    expect(ok, isFalse);
+    await ask(t, 'match');
+    expect(find.text('${pitch.name} is already booked then'), findsOneWidget);
+    await t.tap(find.text('Book it anyway'));
+    await t.pumpAndSettle();
+    expect(ok, isTrue);
+  });
+
   testWidgets('add a pitch: needs a name, Save adds slots not yet added',
       (t) async {
     final api = FakePitchApi();
@@ -1780,4 +1815,14 @@ class _SharedApi extends FakePitchApi {
       ],
     };
   }
+}
+
+class _NotShareableApi extends FakePitchApi {
+  @override
+  Future<PitchBoard> board(int clubId, DateTime from, DateTime to) async =>
+      PitchBoard.fromJson({
+        ...sampleBoard(),
+        'bookings': [_b(1, 1, '17:00', '18:00', 'Nursery')],
+        'shareable': {'1': false},
+      });
 }

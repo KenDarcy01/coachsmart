@@ -43,6 +43,86 @@ void pitchSnack(BuildContext context, String text) =>
         backgroundColor: PT.card2,
         content: Text(text, style: PT.inter(15, weight: FontWeight.w500))));
 
+/// Booking onto a pitch that is already in use: never refused, but the
+/// admin has to click through a clear warning (Ken 2026-12-18). True = go.
+Future<bool> pitchInUseOk(BuildContext context, PitchController c,
+    {required Pitch pitch,
+    required DateTime start,
+    required DateTime end,
+    required int part,
+    int? except,
+    String? kind}) async {
+  final board = c.board;
+  if (board == null) return true;
+  final closed = board.closureOn(pitch.pitchId, start) != null;
+  final hits =
+      board.inUseBy(pitch, start, end, part, except: except, kind: kind);
+  if (!closed && hits.isEmpty) return true;
+  final trainingOnly = kind == 'training' &&
+      hits.isNotEmpty &&
+      hits.every((b) => b.kind == 'training');
+  final title = closed
+      ? '${pitch.name} is closed that day'
+      : trainingOnly
+          ? '${pitch.name} can\'t be shared'
+          : '${pitch.name} is already booked then';
+  final why = closed
+      ? 'It is marked closed on ${kWeekdays[start.weekday - 1]} ${start.day} '
+          '${kMonths[start.month - 1].substring(0, 3)}.'
+      : trainingOnly
+          ? 'Another group is already training here at that time, and this '
+              'pitch is set as not shareable.'
+          : 'This would clash with:';
+  final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+            backgroundColor: PT.card,
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: Row(children: [
+              Icon(Icons.warning_amber_rounded, color: PT.redText),
+              const SizedBox(width: 8),
+              Expanded(
+                  child: Text(title,
+                      style: PT.inter(18, weight: FontWeight.w700))),
+            ]),
+            content: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(why, style: PT.inter(14, color: PT.muted)),
+                    const SizedBox(height: 10),
+                    for (final b in hits.take(4))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: Text(
+                            '${c.titleOf(b)} · ${timeOf(b.start)}–${timeOf(b.end)}',
+                            style: PT.inter(15, weight: FontWeight.w600)),
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                        'You can still book it. It will be flagged to look at '
+                        'before you publish.',
+                        style: PT.inter(13, color: PT.muted)),
+                  ]),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: Text('Pick another slot',
+                      style: PT.inter(15, weight: FontWeight.w600))),
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: Text('Book it anyway',
+                      style: PT.inter(15,
+                          weight: FontWeight.w600, color: PT.redText))),
+            ],
+          ));
+  return ok == true;
+}
+
 /// Training rolls into the following weeks: before saving a weekly slot,
 /// warn if it clashes with something already booked in a later week, e.g.
 /// a match booked well ahead (Ken 2026-11-23). True = go ahead.
@@ -502,6 +582,17 @@ class _PlaceSheetState extends State<PlaceSheet> {
             onTap: pick == null || c.busy
                 ? null
                 : () async {
+                    if (busy &&
+                        !await pitchInUseOk(context, c,
+                            pitch: pick.pitch,
+                            start: pick.start,
+                            end: pick.end,
+                            part: pick.part,
+                            except: item.request?.bookingId,
+                            kind: item.kind)) {
+                      return;
+                    }
+                    if (!context.mounted) return;
                     if (item.kind == 'training' &&
                         !await pitchFutureOk(context, c,
                             pitchId: pick.pitch.pitchId,
@@ -853,6 +944,17 @@ class _BookingSheetState extends State<BookingSheet> {
                         'dressing_rooms': _rooms.text.trim(),
                       'following': _following,
                     };
+                    if (clash &&
+                        !await pitchInUseOk(context, c,
+                            pitch: _pitch!,
+                            start: _start,
+                            end: end,
+                            part: _part,
+                            except: b?.bookingId,
+                            kind: _kind)) {
+                      return;
+                    }
+                    if (!context.mounted) return;
                     if (_weekly &&
                         _pitch != null &&
                         (isNew || _following) &&
