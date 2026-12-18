@@ -1311,8 +1311,14 @@ void main() {
     await t.tap(find.text('Away friendly'));
     await t.pumpAndSettle();
     expect(find.text('Venue'), findsOneWidget);
-    await t.tap(find.text('Group'));
+    // Group box: type to narrow the list, then pick (Ken 2026-12-18).
+    final groupBox = find.descendant(
+        of: find.byType(PitchGroupPicker), matching: find.byType(TextField));
+    await t.tap(groupBox);
     await t.pumpAndSettle();
+    await t.enterText(groupBox, 'u13');
+    await t.pumpAndSettle();
+    expect(find.text('U8 Boys'), findsNothing);
     await t.tap(find.text('U13 Boys').last);
     await t.pumpAndSettle();
     await t.enterText(find.widgetWithText(TextField, 'Opposition'), 'Raheny');

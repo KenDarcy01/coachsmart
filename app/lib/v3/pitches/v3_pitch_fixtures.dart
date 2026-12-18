@@ -1754,20 +1754,10 @@ class _FriendlySheetState extends State<FriendlySheet> {
                     () => setState(() => _purpose = 'training')),
               ]),
               const SizedBox(height: 12),
-              DropdownButtonFormField<int?>(
-                initialValue: _group,
-                isExpanded: true,
-                dropdownColor: PT.card2,
-                style: PT.inter(15),
-                decoration: pitchInput('Group'),
-                items: [
-                  for (final g in groups)
-                    DropdownMenuItem<int?>(
-                        value: g.groupId,
-                        child: Text(g.label, overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) => setState(() => _group = v),
-              ),
+              PitchGroupPicker(
+                  groups: groups,
+                  selected: _group,
+                  onPick: (v) => setState(() => _group = v)),
               if (_purpose != 'training') ...[
                 const SizedBox(height: 10),
                 TextField(

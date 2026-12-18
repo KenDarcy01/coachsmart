@@ -1297,3 +1297,18 @@ class PlaceOption {
   /// True when it fits at the asked time; false = a later slot that day.
   final bool exact;
 }
+
+/// Compares names A to Z, ignoring case, with runs of digits compared as
+/// numbers ("U8 Boys" before "U10 Boys").
+int pitchNameCompare(String a, String b) {
+  final re = RegExp(r'(\d+)|(\D+)');
+  final x = re.allMatches(a.toLowerCase()).map((m) => m[0]!).toList();
+  final y = re.allMatches(b.toLowerCase()).map((m) => m[0]!).toList();
+  for (var i = 0; i < x.length && i < y.length; i++) {
+    final nx = int.tryParse(x[i]), ny = int.tryParse(y[i]);
+    final c =
+        nx != null && ny != null ? nx.compareTo(ny) : x[i].compareTo(y[i]);
+    if (c != 0) return c;
+  }
+  return x.length.compareTo(y.length);
+}

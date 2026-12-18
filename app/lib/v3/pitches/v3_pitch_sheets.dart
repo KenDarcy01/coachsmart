@@ -867,26 +867,12 @@ class _BookingSheetState extends State<BookingSheet> {
       ],
       children: [
         if (!linked) ...[
-          DropdownButtonFormField<int?>(
-            initialValue: _groupId,
-            isExpanded: true,
-            dropdownColor: PT.card2,
-            style: PT.inter(15),
-            decoration: pitchInput('Group'),
-            items: [
-              DropdownMenuItem<int?>(
-                  value: null,
-                  child: Text('No group (type a name)',
-                      style: PT.inter(15, color: PT.muted))),
-              for (final g in groups)
-                DropdownMenuItem<int?>(
-                    value: g.groupId,
-                    // One name per group (Ken 2026-12-03: the team name
-                    // repeated it).
-                    child: Text(g.label, overflow: TextOverflow.ellipsis)),
-            ],
-            onChanged: (v) => setState(() => _groupId = v),
-          ),
+          // Type to narrow the list (Ken 2026-12-18).
+          PitchGroupPicker(
+              groups: groups,
+              selected: _groupId,
+              noneLabel: 'No group (type a name)',
+              onPick: (v) => setState(() => _groupId = v)),
           const SizedBox(height: 16),
         ],
         if (isNew) ...[
@@ -1238,6 +1224,66 @@ class _ClosePitchSheetState extends State<ClosePitchSheet> {
             style:
                 PT.inter(14, color: affected == 0 ? PT.muted : PT.amberText)),
       ],
+    );
+  }
+}
+
+/// Group box for booking sheets: a drop-down you can also type in, which
+/// narrows the list to groups whose name contains what is typed (Ken
+/// 2026-12-18). Groups are listed A to Z.
+class PitchGroupPicker extends StatelessWidget {
+  const PitchGroupPicker(
+      {super.key,
+      required this.groups,
+      required this.selected,
+      required this.onPick,
+      this.noneLabel});
+
+  final List<PitchGroup> groups;
+  final int? selected;
+  final ValueChanged<int?> onPick;
+
+  /// Label of a "no group" choice; none is offered when null.
+  final String? noneLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final sorted = [...groups]
+      ..sort((a, b) => pitchNameCompare(a.label, b.label));
+    final d = pitchInput('Group');
+    return DropdownMenu<int?>(
+      key: ValueKey(selected),
+      initialSelection: selected,
+      expandedInsets: EdgeInsets.zero,
+      enableFilter: true,
+      enableSearch: true,
+      requestFocusOnTap: true,
+      label: Text('Group', style: PT.inter(14, color: PT.muted)),
+      hintText: 'Type to search',
+      textStyle: PT.inter(15),
+      menuHeight: 320,
+      inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: PT.bg,
+          isDense: true,
+          contentPadding: d.contentPadding,
+          hintStyle: PT.inter(14, color: PT.muted),
+          border: d.border,
+          enabledBorder: d.enabledBorder),
+      menuStyle: MenuStyle(backgroundColor: WidgetStatePropertyAll(PT.card2)),
+      dropdownMenuEntries: [
+        if (noneLabel != null)
+          DropdownMenuEntry<int?>(
+              value: null,
+              label: noneLabel!,
+              style: MenuItemButton.styleFrom(foregroundColor: PT.muted)),
+        for (final g in sorted)
+          DropdownMenuEntry<int?>(
+              value: g.groupId,
+              label: g.label,
+              style: MenuItemButton.styleFrom(foregroundColor: PT.text)),
+      ],
+      onSelected: onPick,
     );
   }
 }
