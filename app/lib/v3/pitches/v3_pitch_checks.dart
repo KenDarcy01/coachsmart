@@ -2,7 +2,6 @@
 // only, no AI: everything here comes from the board already loaded.
 
 import 'package:flutter/material.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'v3_pitch_controller.dart';
 import 'v3_pitch_models.dart';
 import 'v3_pitch_sheets.dart';
@@ -116,24 +115,6 @@ List<PitchIssue> pitchWeekIssues(PitchController c) {
         i.start);
   }
 
-  // Groups booked fewer times than their weekly sessions.
-  for (final g in board.groups) {
-    if (g.sessions <= 0) continue;
-    final n = confirmed
-        .where((b) =>
-            b.kind == 'training' &&
-            (b.groupId == g.groupId ||
-                (g.teamId != null && b.teamId == g.teamId)))
-        .length;
-    if (n < g.sessions) {
-      out.add((
-        monday.add(const Duration(days: 8)),
-        PitchIssue(false,
-            '${g.label} has $n of ${g.sessions} training session${g.sessions == 1 ? '' : 's'} this week')
-      ));
-    }
-  }
-
   if (c.unreadChanges > 0) {
     out.add((
       monday.add(const Duration(days: 9)),
@@ -164,27 +145,24 @@ class PitchCheckSheet extends StatelessWidget {
     return '${m.day} ${kMonths[m.month - 1]}';
   }
 
-  Future<void> _email() async {
-    final must = issues.where((i) => i.must).toList();
-    final worth = issues.where((i) => !i.must).toList();
-    final body = [
-      'Pitch check for ${c.club.name}, week of $_weekLabel',
-      '',
-      if (must.isNotEmpty) ...[
-        'MUST LOOK AT',
-        for (final i in must) '- ${i.text}',
-        '',
-      ],
-      if (worth.isNotEmpty) ...[
-        'WORTH A LOOK',
-        for (final i in worth) '- ${i.text}',
-      ],
-    ].join('\n');
-    await launchUrl(Uri(
-        scheme: 'mailto',
-        query:
-            'subject=${Uri.encodeComponent('Pitch check, week of $_weekLabel')}'
-            '&body=${Uri.encodeComponent(body)}'));
+  Future<void> _email(BuildContext context) async {
+    String msg;
+    try {
+      final to = await c.api.emailCheck(c.club.clubId, c.monday, [
+        for (final i in issues)
+          {
+            'must': i.must,
+            'text': i.text,
+            if (i.day != null)
+              'day':
+                  '${i.day!.year}-${i.day!.month.toString().padLeft(2, '0')}-${i.day!.day.toString().padLeft(2, '0')}',
+          }
+      ]);
+      msg = to.isEmpty ? 'List emailed to you.' : 'List emailed to $to.';
+    } catch (e) {
+      msg = "The email didn't send. Try again.";
+    }
+    if (context.mounted) pitchSnack(context, msg);
   }
 
   Widget _section(String title, Color colour, List<PitchIssue> list,
@@ -262,7 +240,7 @@ class PitchCheckSheet extends StatelessWidget {
             const SizedBox(height: 16),
             if (issues.isNotEmpty) ...[
               PitchButton('Email me this list',
-                  outline: c.club.accent, onTap: _email),
+                  outline: c.club.accent, onTap: () => _email(context)),
               const SizedBox(height: 8),
             ],
             Row(children: [

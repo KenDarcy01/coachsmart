@@ -307,6 +307,14 @@ class SlowPitchApi extends FakePitchApi {
 }
 
 class FakePitchApi extends PitchApi {
+  final emailed = <List<Map<String, dynamic>>>[];
+  @override
+  Future<String> emailCheck(
+      int clubId, DateTime monday, List<Map<String, dynamic>> issues) async {
+    emailed.add(issues);
+    return 'admin@club.ie';
+  }
+
   FakePitchApi({this.officer = true, this.loggedIn = true});
   final bool officer;
   bool loggedIn;
@@ -900,6 +908,12 @@ void main() {
     expect(find.text('Publish anyway'), findsOneWidget);
     expect(find.textContaining('has no pitch yet'), findsWidgets);
     await _shot(t, 'pp-publish-check', whole: true);
+    await t.tap(find.text('Email me this list'));
+    await t.pumpAndSettle();
+    expect(api.emailed.single, isNotEmpty);
+    expect(api.emailed.single.any((i) => '${i['text']}'.contains('session')),
+        isFalse);
+    expect(find.text('List emailed to admin@club.ie.'), findsOneWidget);
     await t.tap(find.text('Close'));
     await t.pumpAndSettle();
     expect(find.textContaining('to look at'), findsNothing);

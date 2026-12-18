@@ -12,6 +12,18 @@ class PitchApi {
   Future<dynamic> _rpc(String fn, Map<String, dynamic> params) =>
       SupaFlow.client.rpc(fn, params: params);
 
+  /// Emails the pre-publish problem list to the signed-in admin (Ken
+  /// 2026-12-18). Returns the address it went to.
+  Future<String> emailCheck(
+      int clubId, DateTime monday, List<Map<String, dynamic>> issues) async {
+    final res = await SupaFlow.client.functions.invoke('pitch-check-email',
+        body: {'club_id': clubId, 'week': _d(monday), 'issues': issues});
+    final data = res.data;
+    if (data is Map && data['ok'] == true) return '${data['to'] ?? ''}';
+    throw Exception(
+        data is Map ? '${data['error'] ?? 'Email failed'}' : 'Email failed');
+  }
+
   /// Signed in to CoachSmart (the club's own sign-in screen shows if not).
   bool get signedIn => SupaFlow.client.auth.currentUser != null;
 
