@@ -106,6 +106,25 @@ class PublishedWeek {
   bool mine(PublishedBooking b) =>
       b.teamId != null && myTeams.contains(b.teamId);
 
+  /// Other bookings on the same pitch at the same time (Ken, 2026-12-18:
+  /// trainings can share a pitch; the members' view says so).
+  List<PublishedBooking> overlapping(PublishedBooking b) => [
+        for (final o in bookings)
+          if (!identical(o, b) &&
+              o.pitchId == b.pitchId &&
+              o.start.isBefore(b.end) &&
+              b.start.isBefore(o.end))
+            o
+      ];
+
+  /// Teams training alongside [b] (only training shares; a match never does).
+  List<PublishedBooking> sharingWith(PublishedBooking b) => b.kind == 'match'
+      ? const []
+      : [
+          for (final o in overlapping(b))
+            if (o.kind != 'match') o
+        ];
+
   List<PitchSlot> slotsOn(int pitchId, int weekday) => [
         for (final (id, s) in hours)
           if (id == pitchId && s.weekday == weekday) s
@@ -275,8 +294,8 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     return [
       if (p != null) p.$1,
       if (p != null && p.$2.isNotEmpty) p.$2,
-      if (p != null && p.$3 > 1 && b.part != PitchPart.full)
-        PitchPart.label(b.part, p.$3),
+      if (w.sharingWith(b).isNotEmpty)
+        'Shared with ${{for (final o in w.sharingWith(b)) o.name}.join(' & ')}',
       if (b.rooms.isNotEmpty) 'Rooms ${b.rooms}',
     ].join(' · ');
   }
@@ -439,6 +458,13 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     final col = codeColour(codeOf(b.code, name: b.name));
     final focus = _team != null || w.myTeams.isNotEmpty;
     final mine = _team != null ? b.name == _team : w.mine(b);
+    final shared = w.sharingWith(b).isNotEmpty;
+    final name = Text(
+        '${b.title}$extra${mine && _team == null ? ' · your team' : ''}',
+        maxLines: compact && !shared ? 2 : 1,
+        overflow: TextOverflow.ellipsis,
+        style: PT.inter(compact ? 12 : 14,
+            weight: focus && mine ? FontWeight.w700 : FontWeight.w600));
     final box = Container(
       padding: EdgeInsets.fromLTRB(8, compact ? 3 : 6, 6, compact ? 3 : 6),
       decoration: BoxDecoration(
@@ -446,14 +472,76 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
               col.withValues(alpha: focus && mine ? 0.3 : 0.16), PT.card),
           border: Border(left: BorderSide(color: col, width: 4)),
           borderRadius: BorderRadius.circular(6)),
-      child: Text(
-          '${b.title}$extra${mine && _team == null ? ' · your team' : ''}',
-          maxLines: compact ? 2 : 1,
-          overflow: TextOverflow.ellipsis,
-          style: PT.inter(compact ? 12 : 14,
-              weight: focus && mine ? FontWeight.w700 : FontWeight.w600)),
+      child: !shared
+          ? name
+          : compact
+              // Short slots: clip rather than overflow.
+              ? ClipRect(
+                  child: OverflowBox(
+                      alignment: Alignment.topLeft,
+                      maxHeight: double.infinity,
+                      child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            name,
+                            Text('Shared',
+                                maxLines: 1,
+                                style: PT.inter(11,
+                                    weight: FontWeight.w700,
+                                    color: PT.amberText)),
+                          ])))
+              : Row(children: [
+                  Flexible(child: name),
+                  const SizedBox(width: 6),
+                  sharedTag(),
+                ]),
     );
     return focus && !mine ? Opacity(opacity: 0.35, child: box) : box;
+  }
+
+  /// The amber "Shared" chip: two or more teams train on the pitch at once.
+  static Widget sharedTag() => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+        decoration: BoxDecoration(
+            color: PT.amberTint, borderRadius: BorderRadius.circular(5)),
+        child: Text('Shared',
+            style: PT.inter(11, weight: FontWeight.w700, color: PT.amberText)),
+      );
+
+  /// Side-by-side lanes for bookings that overlap on one pitch and day:
+  /// booking -> (lane, lanes in its cluster).
+  Map<PublishedBooking, (int, int)> _lanes(List<PublishedBooking> books) {
+    final out = <PublishedBooking, (int, int)>{};
+    final sorted = [...books]..sort((a, b) => a.start.compareTo(b.start));
+    var cluster = <PublishedBooking>[];
+    var laneEnds = <DateTime>[];
+    var clusterEnd = DateTime(0);
+    void close() {
+      for (final b in cluster) {
+        out[b] = (out[b]!.$1, laneEnds.length);
+      }
+      cluster = [];
+      laneEnds = [];
+    }
+
+    for (final b in sorted) {
+      if (cluster.isNotEmpty && !b.start.isBefore(clusterEnd)) close();
+      var lane = laneEnds.indexWhere((e) => !e.isAfter(b.start));
+      if (lane < 0) {
+        lane = laneEnds.length;
+        laneEnds.add(b.end);
+      } else {
+        laneEnds[lane] = b.end;
+      }
+      out[b] = (lane, 1);
+      cluster.add(b);
+      if (cluster.length == 1 || b.end.isAfter(clusterEnd)) {
+        clusterEnd = b.end;
+      }
+    }
+    if (cluster.isNotEmpty) close();
+    return out;
   }
 
   /// Phone: the chosen pitch day by day, bookings and free slots in order.
@@ -528,6 +616,7 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
     Widget column(DateTime day) {
       final closed = _closed(w, pid, day);
       final books = _on(w, pid, day);
+      final lanes = _lanes(books);
       return Stack(children: [
         for (var m = lo; m < hi; m += 60)
           Positioned(
@@ -555,17 +644,25 @@ class _PitchPublishedViewState extends State<PitchPublishedView> {
               child: Text('Free', style: PT.inter(11.5, color: PT.faint)),
             ),
         for (final b in books)
-          Positioned(
-            top: y(minutesOf(b.start)) + 1,
-            height:
-                math.max(18, (minutesOf(b.end) - minutesOf(b.start)) * px - 2),
-            left: 3,
-            right: 3,
-            child: Tooltip(
-              message:
-                  '${b.title}\n${timeOf(b.start)}–${timeOf(b.end)} · ${_place(w, b)}',
-              child: _block(w, b, compact: true),
-            ),
+          Positioned.fill(
+            child: LayoutBuilder(builder: (context, box) {
+              final (lane, of) = lanes[b] ?? (0, 1);
+              final width = (box.maxWidth - 6) / of;
+              return Stack(children: [
+                Positioned(
+                  top: y(minutesOf(b.start)) + 1,
+                  height: math.max(
+                      18, (minutesOf(b.end) - minutesOf(b.start)) * px - 2),
+                  left: 3 + lane * width,
+                  width: width - (of > 1 ? 3 : 0),
+                  child: Tooltip(
+                    message:
+                        '${b.title}\n${timeOf(b.start)}–${timeOf(b.end)} · ${_place(w, b)}',
+                    child: _block(w, b, compact: true),
+                  ),
+                ),
+              ]);
+            }),
           ),
         if (closed != null)
           Positioned.fill(
