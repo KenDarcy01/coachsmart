@@ -440,3 +440,7 @@ verify_jwt = false
 # ("anyone" links); the function checks the user's JWT itself for club/team links
 [functions.plan-share]
 verify_jwt = false
+
+# Password-protected report pages (coachsmart.app/r/<slug>): no login, the function checks the password
+[functions.report-view]
+verify_jwt = false

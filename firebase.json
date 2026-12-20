@@ -7,7 +7,8 @@
       "rewrites": [
         { "source": "/lotto/**", "destination": "/lotto/index.html" },
         { "source": "/g/**", "destination": "/g/index.html" },
-        { "source": "/s/**", "destination": "/s/index.html" }
+        { "source": "/s/**", "destination": "/s/index.html" },
+        { "source": "/r/**", "destination": "/r/index.html" }
       ],
       "headers": [
         {
@@ -17,7 +18,7 @@
           ]
         },
         {
-          "regex": "^/club/.*|^/lotto/admin\\.html.*|^/s/.*",
+          "regex": "^/club/.*|^/lotto/admin\\.html.*|^/s/.*|^/r/.*",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
           ]
@@ -35,7 +36,7 @@
           ]
         },
         {
-          "regex": "^/(webviews|pwa|auth|web|scouting)/.*|^/(tech-overview|diagram-converter)\\.html.*",
+          "regex": "^/(webviews|pwa|auth|web|scouting|r)/.*|^/(tech-overview|diagram-converter)\\.html.*",
           "headers": [
             { "key": "X-Robots-Tag", "value": "noindex" }
           ]

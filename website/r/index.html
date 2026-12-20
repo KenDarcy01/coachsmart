@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Report</title>
+<style>
+@font-face{font-family:Inter;src:url(/r/fonts/inter-latin-400-normal.woff2);font-weight:400}
+@font-face{font-family:Inter;src:url(/r/fonts/inter-latin-600-normal.woff2);font-weight:600}
+@font-face{font-family:Inter;src:url(/r/fonts/inter-latin-700-normal.woff2);font-weight:700}
+@font-face{font-family:InterTight;src:url(/r/fonts/inter-tight-latin-700-normal.woff2);font-weight:700}
+html,body{margin:0;background:#e9eef4;font-family:Inter,system-ui,sans-serif;color:#15223A}
+#gate{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#022E64}
+#gate form{background:#fff;border-radius:16px;padding:28px 26px 24px;width:100%;max-width:360px;box-shadow:0 20px 60px rgba(0,0,0,.25);text-align:center;box-sizing:border-box}
+#gate img{width:72px;height:72px;margin-bottom:10px}
+#gate h1{font-family:InterTight,Inter;font-size:21px;margin:0 0 4px;color:#022E64}
+#gate p{font-size:14px;color:#5d6876;margin:0 0 18px}
+#gate input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:12px 14px;border:1.5px solid #cfd8e3;border-radius:10px;outline:none}
+#gate input:focus{border-color:#71B3E1}
+#gate button{margin-top:12px;width:100%;font:inherit;font-weight:700;font-size:16px;padding:12px;border:0;border-radius:10px;background:#022E64;color:#fff;cursor:pointer}
+#gate button:disabled{opacity:.6}
+#gate .err{color:#b3261e;font-size:13.5px;min-height:18px;margin-top:10px}
+#bar{position:sticky;top:0;z-index:20;background:#022E64;color:#fff;display:none;align-items:center;gap:10px;padding:9px 16px;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+#bar .t{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+#bar select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:0;max-width:52vw}
+#bar button{font:inherit;font-size:13px;background:transparent;color:#cfe0f1;border:1px solid #4a6a95;border-radius:8px;padding:5px 9px;cursor:pointer;display:none}
+#bar .hint{font-size:12px;color:#cfe0f1;white-space:nowrap}
+#report{padding:18px 0 40px}
+/* web layout for the A4 pages */
+#report .page{height:auto!important;min-height:0;margin:0 auto 18px;max-width:210mm;width:auto;background:#fff;border-radius:6px;box-shadow:0 4px 24px rgba(2,46,100,.10);overflow:visible;padding-bottom:6mm;page-break-after:auto}
+#report .foot{position:static!important;margin-top:7mm}
+#report .cv .top{border-radius:6px 6px 0 0}
+#report .strip{border-radius:6px 6px 0 0}
+[data-tip]{cursor:pointer}
+.hm tr[data-club]{cursor:pointer}
+#tip{position:fixed;z-index:50;pointer-events:none;background:#15223A;color:#fff;font-size:12.5px;line-height:1.35;padding:6px 9px;border-radius:7px;max-width:260px;display:none;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+/* club picker */
+.picking [data-club]:not(.hl){opacity:.18;transition:opacity .2s}
+.picking circle[data-club].hl{fill:#E0A030!important;r:6.5}
+.picking tr[data-club].hl td,.picking tr[data-club].hl th{outline:2px solid #E0A030;outline-offset:-1px}
+.picking span[data-club].hl{background:#E0A030;color:#fff;border-radius:3px;padding:0 3px}
+.picking span[data-club].hl b{color:#fff}
+table.sortable th{cursor:pointer;user-select:none}
+table.sortable th:after{content:" ↕";color:#b7c2cf;font-size:.85em}
+table.sortable th.asc:after{content:" ↑";color:#022E64}
+table.sortable th.desc:after{content:" ↓";color:#022E64}
+@media (max-width:820px){
+  #report{padding:0 0 30px}
+  #report .page{border-radius:0;margin:0 0 10px;padding-left:16px!important;padding-right:16px!important}
+  #report .strip,#report .hero{margin-left:-16px!important;margin-right:-16px!important;padding-left:16px;padding-right:16px}
+  #report .cv{padding:0!important}
+  #report .cv .top,#report .cv .for{padding-left:16px;padding-right:16px}
+  #report .cv .ct{grid-template-columns:1fr 1fr!important;padding:12px 16px 0}
+  #report .cv .toc{margin:16px;grid-template-columns:1fr 1fr}
+  #report .cv h1{font-size:34pt}
+  #report .cv .top img{position:static!important;display:block;width:64px;height:64px;margin:0 0 10px}
+  #report .legend{flex-wrap:wrap;row-gap:4px;white-space:normal!important}
+  #report .legend>span{white-space:nowrap}
+  #report .grid2,#report .swot,#report .swot2,#report .q2w{grid-template-columns:1fr!important}
+  #report .tiles{grid-template-columns:1fr 1fr!important}
+  #report [style*="grid-template-columns:minmax(0,1fr) minmax(0,1fr)"]{grid-template-columns:1fr!important}
+  #report .hm,#report .scwrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  #report .hm table{min-width:640px}
+  #report table.th{min-width:520px}
+  #report .card:has(table.th){overflow-x:auto}
+  #report table.sc{min-width:560px}
+  #bar .hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="gate">
+  <form id="f" autocomplete="off">
+    <img src="/r/dublin-crest.png" alt="" id="gcrest">
+    <h1 id="gt">Private report</h1>
+    <p>Enter the password to open this report.</p>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" autofocus>
+    <button id="go" type="submit">Open report</button>
+    <div class="err" id="err"></div>
+  </form>
+</div>
+<div id="bar"><span class="t" id="bt"></span><span class="hint">Tap or hover any chart for figures</span>
+  <select id="club"><option value="">Find a club…</option></select><button id="clr" type="button">Clear</button></div>
+<div id="report"></div>
+<div id="tip"></div>
+<script>
+(function () {
+  var FN = "https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/report-view";
+  var slug = (location.pathname.replace(/^\/r\/?/, "").split("/")[0] || "").toLowerCase();
+  var KEY = "rpw_" + slug;
+  var $ = function (id) { return document.getElementById(id); };
+  if (!slug) { $("gt").textContent = "Report not found"; $("f").querySelector("p").textContent = ""; $("pw").style.display = $("go").style.display = "none"; return; }
+
+  function open(pw, quiet) {
+    $("go").disabled = true; $("err").textContent = quiet ? "" : "Opening…";
+    fetch(FN, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "view", slug: slug, password: pw }) })
+      .then(function (r) { return r.json().then(function (j) { return { s: r.status, j: j }; }); })
+      .then(function (x) {
+        $("go").disabled = false;
+        if (x.s === 200 && x.j.html) { try { sessionStorage.setItem(KEY, pw); } catch (e) {} show(x.j); return; }
+        try { sessionStorage.removeItem(KEY); } catch (e) {}
+        $("err").textContent = x.j.error === "wrong" ? "That password isn't right." : x.j.error === "locked" ? "Too many tries. Please wait an hour." : "This report is no longer available.";
+      })
+      .catch(function () { $("go").disabled = false; $("err").textContent = "Couldn't reach the server. Check your connection."; });
+  }
+  $("f").addEventListener("submit", function (e) { e.preventDefault(); open($("pw").value, false); });
+  try { var saved = sessionStorage.getItem(KEY); if (saved) open(saved, true); } catch (e) {}
+
+  function show(j) {
+    var html = j.html;
+    var m = html.match(/<body[^>]*>([\s\S]*)<\/body>/i);
+    var styles = (html.match(/<style[\s\S]*?<\/style>/gi) || []).join("");
+    var root = $("report");
+    root.innerHTML = styles + (m ? m[1] : html);
+    root.querySelectorAll("script").forEach(function (s) { s.remove(); });
+    document.title = j.title || "Report";
+    $("gate").style.display = "none"; $("bar").style.display = "flex"; $("bt").textContent = j.title || "";
+    wire(root);
+  }
+
+  function wire(root) {
+    // tooltips
+    var tip = $("tip"), hideT;
+    function place(e) {
+      var x = e.clientX + 14, y = e.clientY + 14, w = tip.offsetWidth, h = tip.offsetHeight;
+      if (x + w > innerWidth - 8) x = e.clientX - w - 14;
+      if (y + h > innerHeight - 8) y = e.clientY - h - 14;
+      tip.style.left = x + "px"; tip.style.top = y + "px";
+    }
+    root.addEventListener("mousemove", function (e) {
+      var t = e.target.closest("[data-tip]");
+      if (!t) { tip.style.display = "none"; return; }
+      tip.textContent = t.getAttribute("data-tip"); tip.style.display = "block"; place(e);
+    });
+    root.addEventListener("mouseleave", function () { tip.style.display = "none"; });
+    root.addEventListener("click", function (e) {
+      var t = e.target.closest("[data-tip]");
+      if (t && matchMedia("(hover: none)").matches) {
+        tip.textContent = t.getAttribute("data-tip"); tip.style.display = "block"; place(e);
+        clearTimeout(hideT); hideT = setTimeout(function () { tip.style.display = "none"; }, 2600);
+      }
+      var c = e.target.closest("[data-club]");
+      if (c && e.target.closest("tr,circle,span[data-club]")) pick(c.getAttribute("data-club"));
+    });
+    // club picker
+    var names = {};
+    root.querySelectorAll("[data-club]").forEach(function (el) { names[el.getAttribute("data-club")] = 1; });
+    var sel = $("club");
+    Object.keys(names).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (n) {
+      var o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o);
+    });
+    function pick(n) {
+      root.querySelectorAll(".hl").forEach(function (el) { el.classList.remove("hl"); });
+      sel.value = n || "";
+      if (!n) { document.body.classList.remove("picking"); $("clr").style.display = "none"; return; }
+      root.querySelectorAll("[data-club]").forEach(function (el) { if (el.getAttribute("data-club") === n) el.classList.add("hl"); });
+      root.querySelectorAll("svg circle.hl").forEach(function (c) { c.parentNode.appendChild(c); });
+      document.body.classList.add("picking"); $("clr").style.display = "inline-block";
+    }
+    sel.addEventListener("change", function () { pick(sel.value); });
+    $("clr").addEventListener("click", function () { pick(""); });
+    // sortable tables
+    root.querySelectorAll("table.sortable").forEach(function (tb) {
+      var head = tb.querySelector("tr");
+      var rows = function () { return Array.prototype.slice.call(tb.querySelectorAll("tr")).slice(1); };
+      head.querySelectorAll("th").forEach(function (th, i) {
+        th.addEventListener("click", function () {
+          var asc = !th.classList.contains("desc") && th.classList.contains("asc") ? false : !th.classList.contains("asc");
+          if (!th.classList.contains("asc") && !th.classList.contains("desc")) asc = i === 0;
+          head.querySelectorAll("th").forEach(function (h) { h.classList.remove("asc", "desc"); });
+          th.classList.add(asc ? "asc" : "desc");
+          var val = function (tr) {
+            var t = (tr.children[i] && tr.children[i].textContent || "").trim();
+            if (i === 0) return t.toLowerCase();
+            if (t === "●") return 1; if (t === "" || t === "–") return -1e9;
+            var v = parseFloat(t.replace(/[%+,]/g, "")); return isNaN(v) ? -1e9 : v;
+          };
+          var parent = rows()[0].parentNode;
+          rows().sort(function (a, b) { var x = val(a), y = val(b); return (x > y ? 1 : x < y ? -1 : 0) * (asc ? 1 : -1); })
+            .forEach(function (r) { parent.appendChild(r); });
+        });
+      });
+    });
+  }
+})();
+</script>
+</body>
+</html>
