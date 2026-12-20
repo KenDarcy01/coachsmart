@@ -66,8 +66,12 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
   #report table.th{min-width:520px}
   #report .card:has(table.th){overflow-x:auto}
   #report table.sc{min-width:560px}
-  #tabs{display:flex;gap:4px}#tabs button{display:inline-block!important;font:inherit;font-size:13px;font-weight:600;background:transparent;color:#cfe0f1;border:1px solid #4a6a95;border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}#tabs button.on{background:#fff;color:#022E64;border-color:#fff}
-#bar .hint{display:none}
+  #bar .hint{display:none}
+  #bar{flex-wrap:wrap;padding:8px 10px}
+  #bar .t{display:none}
+  #tabs{order:-1;flex:1 1 100%;overflow-x:auto}
+  #bar select{flex:1 1 auto;max-width:none}
+
 }
 </style>
 </head>
