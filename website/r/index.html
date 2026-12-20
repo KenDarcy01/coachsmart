@@ -25,6 +25,7 @@ html,body{margin:0;background:#e9eef4;font-family:Inter,system-ui,sans-serif;col
 #bar .t{font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
 #bar select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:0;max-width:52vw}
 #bar button{font:inherit;font-size:13px;background:transparent;color:#cfe0f1;border:1px solid #4a6a95;border-radius:8px;padding:5px 9px;cursor:pointer;display:none}
+#tabs{display:flex;gap:4px}#tabs button{display:inline-block!important;font:inherit;font-size:13px;font-weight:600;background:transparent;color:#cfe0f1;border:1px solid #4a6a95;border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}#tabs button.on{background:#fff;color:#022E64;border-color:#fff}
 #bar .hint{font-size:12px;color:#cfe0f1;white-space:nowrap}
 #report{padding:18px 0 40px}
 /* web layout for the A4 pages */
@@ -65,7 +66,8 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
   #report table.th{min-width:520px}
   #report .card:has(table.th){overflow-x:auto}
   #report table.sc{min-width:560px}
-  #bar .hint{display:none}
+  #tabs{display:flex;gap:4px}#tabs button{display:inline-block!important;font:inherit;font-size:13px;font-weight:600;background:transparent;color:#cfe0f1;border:1px solid #4a6a95;border-radius:999px;padding:5px 12px;cursor:pointer;white-space:nowrap}#tabs button.on{background:#fff;color:#022E64;border-color:#fff}
+#bar .hint{display:none}
 }
 </style>
 </head>
@@ -80,7 +82,7 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
     <div class="err" id="err"></div>
   </form>
 </div>
-<div id="bar"><span class="t" id="bt"></span><span class="hint">Tap or hover any chart for figures</span>
+<div id="bar"><span class="t" id="bt"></span><span id="tabs"></span><span class="hint">Tap or hover any chart for figures</span>
   <select id="club"><option value="">Find a club…</option></select><button id="clr" type="button">Clear</button></div>
 <div id="report"></div>
 <div id="tip"></div>
@@ -120,6 +122,23 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
   }
 
   function wire(root) {
+    // tabs: pages marked data-tab are extra tabs; the rest is the main report
+    var extra = root.querySelectorAll("section[data-tab]");
+    if (extra.length) {
+      var tabs = $("tabs"), all = root.querySelectorAll("section.page");
+      var mk = function (label, key) {
+        var b = document.createElement("button"); b.type = "button"; b.textContent = label;
+        b.onclick = function () {
+          tabs.querySelectorAll("button").forEach(function (x) { x.classList.remove("on"); }); b.classList.add("on");
+          all.forEach(function (sec) { sec.style.display = ((sec.getAttribute("data-tab") || "") === key) ? "" : "none"; });
+          scrollTo(0, 0);
+        };
+        tabs.appendChild(b); return b;
+      };
+      var first = mk("Season report", "");
+      extra.forEach(function (sec) { var k = sec.getAttribute("data-tab"); mk(k, k); });
+      first.click();
+    }
     // tooltips
     var tip = $("tip"), hideT;
     function place(e) {
