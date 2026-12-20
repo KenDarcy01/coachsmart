@@ -86,8 +86,7 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
     <div class="err" id="err"></div>
   </form>
 </div>
-<div id="bar"><span class="t" id="bt"></span><span id="tabs"></span><span class="hint">Tap or hover any chart for figures</span>
-  <select id="club"><option value="">Find a club…</option></select><button id="clr" type="button">Clear</button></div>
+<div id="bar"><span class="t" id="bt"></span><span id="tabs"></span><span class="hint">Tap or hover any chart for figures</span></div>
 <div id="report"></div>
 <div id="tip"></div>
 <script>
@@ -163,26 +162,7 @@ table.sortable th.desc:after{content:" ↓";color:#022E64}
         tip.textContent = t.getAttribute("data-tip"); tip.style.display = "block"; place(e);
         clearTimeout(hideT); hideT = setTimeout(function () { tip.style.display = "none"; }, 2600);
       }
-      var c = e.target.closest("[data-club]");
-      if (c && e.target.closest("tr,circle,span[data-club]")) pick(c.getAttribute("data-club"));
     });
-    // club picker
-    var names = {};
-    root.querySelectorAll("[data-club]").forEach(function (el) { names[el.getAttribute("data-club")] = 1; });
-    var sel = $("club");
-    Object.keys(names).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (n) {
-      var o = document.createElement("option"); o.value = n; o.textContent = n; sel.appendChild(o);
-    });
-    function pick(n) {
-      root.querySelectorAll(".hl").forEach(function (el) { el.classList.remove("hl"); });
-      sel.value = n || "";
-      if (!n) { document.body.classList.remove("picking"); $("clr").style.display = "none"; return; }
-      root.querySelectorAll("[data-club]").forEach(function (el) { if (el.getAttribute("data-club") === n) el.classList.add("hl"); });
-      root.querySelectorAll("svg circle.hl").forEach(function (c) { c.parentNode.appendChild(c); });
-      document.body.classList.add("picking"); $("clr").style.display = "inline-block";
-    }
-    sel.addEventListener("change", function () { pick(sel.value); });
-    $("clr").addEventListener("click", function () { pick(""); });
     // sortable tables
     root.querySelectorAll("table.sortable").forEach(function (tb) {
       var head = tb.querySelector("tr");
