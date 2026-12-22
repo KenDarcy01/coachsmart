@@ -154,10 +154,13 @@ class V3AuthService {
     }
   }
 
-  static Future<String?> sendRecoveryCode(String email) async {
+  /// [redirectTo] overrides where the email link lands (the pitch planner
+  /// sends club officers to the ClubSmart reset page, 2026-12-22).
+  static Future<String?> sendRecoveryCode(String email,
+      {String? redirectTo}) async {
     try {
       await _auth.resetPasswordForEmail(email.trim(),
-          redirectTo: kResetPasswordUrl);
+          redirectTo: redirectTo ?? kResetPasswordUrl);
       return null;
     } on AuthException catch (e) {
       return e.message;

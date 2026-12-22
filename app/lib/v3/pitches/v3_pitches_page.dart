@@ -894,7 +894,8 @@ class _PitchSignInState extends State<PitchSignIn> {
       return setState(
           () => _msg = 'Enter your email first, then tap Forgot password.');
     }
-    final err = await widget.api.sendReset(_email.text);
+    final err =
+        await widget.api.sendReset(_email.text, clubId: widget.club?.clubId);
     if (!mounted) return;
     setState(() =>
         _msg = err ?? 'We\'ve emailed you a link to choose a new password.');

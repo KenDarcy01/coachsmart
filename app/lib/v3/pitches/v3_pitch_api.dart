@@ -30,8 +30,13 @@ class PitchApi {
   Future<String?> signIn(String email, String password) =>
       V3AuthService.signIn(email, password);
 
-  Future<String?> sendReset(String email) =>
-      V3AuthService.sendRecoveryCode(email);
+  /// The reset link lands on the ClubSmart reset page, which sets the new
+  /// password and comes back through the club's planner link (2026-12-22;
+  /// the app's own reset page opened the old app instead).
+  Future<String?> sendReset(String email, {int? clubId}) =>
+      V3AuthService.sendRecoveryCode(email,
+          redirectTo: 'https://coachsmart.app/club/reset.html'
+              '?club=${clubId ?? ''}&to=%2Fclub%2Fpitches.html');
 
   Future<void> signOut() => SupaFlow.client.auth.signOut();
 

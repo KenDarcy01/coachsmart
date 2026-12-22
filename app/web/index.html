@@ -16,6 +16,18 @@
   -->
   <base href="$FLUTTER_BASE_HREF">
 
+  <!-- Sign-in handover from the club pages (2026-12-22): take the login out
+       of the address bar at once, before Flutter loads, so a link copied
+       while the page starts never carries it. v3_handover_web.dart reads it. -->
+  <script>
+    (function () {
+      var h = location.hash;
+      if (h.indexOf('#cs_rt=') !== 0) return;
+      try { sessionStorage.setItem('cs_rt', decodeURIComponent(h.slice(7))); } catch (e) { return; }
+      history.replaceState(null, '', location.pathname + location.search);
+    })();
+  </script>
+
   <meta charset="UTF-8">
   <!-- Without this the splash renders at desktop scale until Flutter loads. -->
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
