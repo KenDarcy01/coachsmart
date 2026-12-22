@@ -499,11 +499,11 @@
           ${Array.from({ length: W }, (_, w) => `<td class="wk"><input type="text" data-bind="sections.${si}.rows.${ri}.doses.${w}" data-live="dose" value="${esc(r.doses[w] || '')}" placeholder="${esc(w ? carried(r.doses, w) : '')}"></td>`).join('')}
           <td class="acts"><button type="button" data-rowup="${si}.${ri}" title="Move up">↑</button><button type="button" data-rowdn="${si}.${ri}" title="Move down">↓</button><button type="button" data-rowdel="${si}.${ri}" title="Remove">✕</button></td></tr>`;
       }).join('');
-      return head + rows + `<tr><td class="ex" colspan="${W + 3}"><button type="button" class="link" data-addrow="${si}">+ Add exercise${sec.title ? ` to ${esc(sec.title)}` : ''}</button></td></tr>`;
+      return head + rows + `<tr><td class="ex" colspan="${W + 3}"><button type="button" class="addpill" data-addrow="${si}">+ Add exercise${sec.title ? ` to ${esc(sec.title)}` : ''}</button></td></tr>`;
     }).join('');
     const cards = F.sections.map((sec, si) => `<div class="sechead">${esc(sec.title || 'Session')}</div>${sec.note ? `<p class="small muted">${esc(sec.note)}</p>` : ''}
       ${sec.rows.map((r, ri) => `<button type="button" class="cardrow" data-editrow="${si}.${ri}"><span><b>${esc(r.exercise || 'New exercise')}</b><small>${esc(r.doses[0] || '–')}${W > 1 ? ` → Wk ${W}: ${esc(carried(r.doses, W) || '–')}` : ''}${r.rest ? ` · rest ${esc(r.rest)}` : ''}</small></span>›</button>`).join('')}
-      <button type="button" class="link" data-addrowpop="${si}">+ Add exercise</button>`).join('');
+      <button type="button" class="addpill" data-addrowpop="${si}">+ Add exercise</button>`).join('');
     return `<div class="ch"><h2>${esc(F.name || 'New session')}</h2><span class="muted small">${esc(b.name)} · ${W} weeks</span></div>
       <div class="grid3">
         <label class="f">Session name<input type="text" data-bind="name" value="${esc(F.name)}" maxlength="60" placeholder="e.g. Gym 1"></label>

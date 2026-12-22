@@ -73,6 +73,8 @@ a { color: var(--navy); }
 .btn.big { padding: 12px 22px; font-size: 16px; }
 .link { background: none; border: 0; color: var(--navy); text-decoration: underline; padding: 0; font-size: 13px; }
 .link.danger { color: var(--red-dark); }
+.addpill { display: inline-flex; align-items: center; gap: 4px; margin: 4px 0; padding: 5px 14px; border: 1px solid var(--navy); border-radius: 999px; background: var(--navy-soft); color: var(--navy); font-size: 13px; font-weight: 600; text-decoration: none; }
+.addpill:hover { background: var(--navy); color: #fff; }
 .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .row.end { justify-content: flex-end; }
 .spacer { flex: 1; }
@@ -110,10 +112,11 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--red); outli
 /* ---- weekly pattern: session library + a column per day (drag and drop, or tap then tap) ---- */
 .kind-gym { --c: var(--gym); } .kind-speed { --c: var(--speed); } .kind-run { --c: var(--run); } .kind-test { --c: #7a4bc2; }
 .pboard { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
-.plib { position: sticky; top: 120px; background: var(--paper); border-radius: 12px; padding: 10px; }
-.plib h3 { margin: 0 0 4px; }
-.plib h3 small { text-transform: none; letter-spacing: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; }
-.plib .help { font-size: 13px; margin-bottom: 6px; }
+.plib { position: sticky; top: 120px; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px; }
+.plib h3 { margin: 0 0 4px; color: #fff; }
+.plib h3 small { text-transform: none; letter-spacing: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; color: rgba(255,255,255,.7); }
+.plib .help { font-size: 13px; margin-bottom: 6px; color: rgba(255,255,255,.75); }
+.plib .lchip { color: var(--ink); border-color: transparent; border-left-color: var(--c); }
 .lchip { --c: var(--gym); display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--rule); border-left: 6px solid var(--c); border-radius: 10px; padding: 8px 9px; margin: 6px 0; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .lchip:hover { border-color: var(--c); box-shadow: 0 2px 8px rgba(27,58,107,.12); }
 .lchip:focus-visible { outline: 3px solid var(--navy); outline-offset: 1px; }
@@ -125,15 +128,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--red); outli
 .lchip .n { margin-left: auto; font-size: 11px; color: var(--muted); white-space: nowrap; }
 .tag { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 1px; }
 .tag.nr { background: var(--warn-bg); color: var(--warn); }
-.newbtn { width: 100%; border: 1px dashed var(--navy); background: var(--navy-soft); color: var(--navy); border-radius: 10px; padding: 8px; font-weight: 600; margin-top: 6px; }
+.newbtn { width: 100%; border: 1px dashed rgba(255,255,255,.7); background: rgba(255,255,255,.1); color: #fff; border-radius: 10px; padding: 8px; font-weight: 600; margin-top: 6px; }
+.newbtn:hover { background: rgba(255,255,255,.2); }
 .psum { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; }
-.psum span { background: var(--paper); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
+.psum span { background: var(--navy-soft); color: var(--navy); border-radius: 999px; padding: 4px 12px; font-size: 13px; }
 .psum i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--c); margin-right: 6px; }
 .pdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; }
-.dz { background: var(--paper); border: 2px solid transparent; border-radius: 12px; padding: 8px; min-height: 240px; display: flex; flex-direction: column; transition: background .12s, border-color .12s; }
-.dz h4 { margin: 2px 2px 0; font-family: var(--heading-font); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--navy); display: flex; justify-content: space-between; align-items: baseline; }
+.dz { background: #fff; border: 2px solid var(--rule); border-radius: 12px; padding: 0 8px 8px; min-height: 240px; overflow: hidden; display: flex; flex-direction: column; transition: background .12s, border-color .12s; }
+.dz h4 { margin: 0 -8px; padding: 8px 10px 6px; background: var(--paper); border-bottom: 1px solid var(--rule); font-family: var(--heading-font); font-size: 14px; text-transform: uppercase; letter-spacing: .05em; color: var(--navy); display: flex; justify-content: space-between; align-items: baseline; }
 .dz h4 em { font: 400 11px -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--muted); text-transform: none; letter-spacing: 0; font-style: normal; }
-.dz .load { height: 5px; border-radius: 3px; background: #e4e8f1; margin: 4px 2px 8px; overflow: hidden; }
+.dz .load { height: 4px; border-radius: 0; background: #e4e8f1; margin: 0 -8px 8px; overflow: hidden; }
 .dz .load b { display: block; height: 100%; background: var(--navy); }
 .dz.over { background: var(--navy-soft); border-color: var(--navy); border-style: dashed; }
 .dz.target { border-color: var(--red); border-style: dashed; background: var(--red-soft); cursor: pointer; }
@@ -246,7 +250,7 @@ table.t td input, table.t td select, table.t td textarea { width: 100%; }
   .dz .drop { margin-top: 2px; }
   /* the session library becomes a tray along the bottom: tap a session, then tap a day */
   body:has(#blockform .plib) .wrap { padding-bottom: 170px; }
-  .plib { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 15; margin: 0; border-radius: 16px 16px 0 0; background: #fff; box-shadow: 0 -8px 24px rgba(0,0,0,.15); padding: 8px 12px 12px; }
+  .plib { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 15; margin: 0; border-radius: 16px 16px 0 0; box-shadow: 0 -8px 24px rgba(0,0,0,.15); padding: 8px 12px 12px; }
   .plib h3 { font-size: 14px; }
   .plib .hide-s { display: none; }
   .plist { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 2px; }
