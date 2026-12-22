@@ -58,7 +58,7 @@
 
   function addStyles() {
     const l = document.createElement('link');
-    l.rel = 'stylesheet'; l.href = 'extras/tests.css?v=20261215a';
+    l.rel = 'stylesheet'; l.href = 'extras/tests.css?v=20261222a';
     document.head.appendChild(l);
   }
 
@@ -88,10 +88,49 @@
     if (!day) return '';
     const team = A.team();
     const coachLink = T.coach ? `<a class="gbtn xt-coach" href="tests/?team=${team.team_id}&amp;day=${day.id}">Enter results (coaches)</a>` : '';
+    const tests = T.tests.filter(t => !day.tests || day.tests.includes(t.id));
+    const draft = T.draft && T.draft[day.id];
+    const own = draft ? T.members.filter(m => draft[m.member_id]) : [];
+    // From the test day until a coach approves it, players type their own results here.
+    if (own.length) {
+      return `<section class="card xt-card"><div class="xt-head"><small>Test day</small><h2>${esc(day.name)}</h2></div>
+        ${own.map(m => mineForm(day, m, tests, draft[m.member_id], own.length > 1)).join('')}
+        <p class="xt-note">Type your results as you go; each one saves on its own. You can change them until your coach approves the day, then they show in My tests.</p>${coachLink}</section>`;
+    }
+    const note = day.approved ? 'Results are in. See <button type="button" class="linkish" data-xtab="tests">My tests</button>.'
+      : day.day > today() ? 'On the day you can type your own results here, or your coach enters them. They show in My tests once a coach approves them.'
+      : 'Your coach enters results on the day. They show in My tests once a coach approves them.';
     return `<section class="card xt-card"><div class="xt-head"><small>Test day</small><h2>${esc(day.name)}</h2></div>
-      <ol class="xt-list">${T.tests.filter(t => !day.tests || day.tests.includes(t.id)).map(t => `<li><b>${esc(t.name)}</b>${t.how ? `<small>${esc(t.how)}</small>` : ''}</li>`).join('')}</ol>
-      <p class="xt-note">${day.approved ? 'Results are in. See <button type="button" class="linkish" data-xtab="tests">My tests</button>.'
-        : 'Your coach enters results on the day. They show in My tests once a coach approves them.'}</p>${coachLink}</section>`;
+      <ol class="xt-list">${tests.map(t => `<li><b>${esc(t.name)}</b>${t.how ? `<small>${esc(t.how)}</small>` : ''}</li>`).join('')}</ol>
+      <p class="xt-note">${note}</p>${coachLink}</section>`;
+  }
+  function mineForm(day, m, tests, mine, named) {
+    const away = mine.away ? `<p class="xt-away">Your coach has you down as ${esc(mine.away)}. Typing a result takes that off.</p>` : '';
+    return `<div class="xt-mine">${named ? `<h3>${esc(m.name)}</h3>` : ''}${away}
+      <ol class="xt-list xt-in">${tests.map(t => {
+        const v = mine.values[t.id];
+        const timed = t.unit === 'm:ss';
+        return `<li><label><b>${esc(t.name)}</b>${t.how ? `<small>${esc(t.how)}</small>` : ''}</label>
+          <span class="xt-box"><input type="text" ${timed ? 'inputmode="text" placeholder="m:ss"' : 'inputmode="decimal" placeholder="–"'} autocomplete="off"
+            value="${esc(fmt(v, t))}" data-xmine="${day.id}:${m.member_id}:${t.id}" aria-label="${esc(t.name)}">${timed ? '' : `<i>${esc(t.unit)}</i>`}</span>
+          <em class="xt-st" data-xst="${day.id}:${m.member_id}:${t.id}"></em></li>`;
+      }).join('')}</ol></div>`;
+  }
+  async function saveMine(input) {
+    const [day, member, test] = input.dataset.xmine.split(':').map(Number);
+    const st = document.querySelector(`[data-xst="${input.dataset.xmine}"]`);
+    const t = T.tests.find(x => x.id === test);
+    st.className = 'xt-st'; st.textContent = 'Saving…';
+    try {
+      const out = await call({ action: 'mine', day, member, test, value: input.value });
+      const mine = T.draft[day][member];
+      if (out.value === null) delete mine.values[test]; else mine.values[test] = out.value;
+      mine.away = null;
+      input.value = fmt(out.value, t);
+      st.className = 'xt-st ok'; st.textContent = out.value === null ? 'Cleared' : 'Saved';
+    } catch (err) {
+      st.className = 'xt-st bad'; st.textContent = err.message;
+    }
   }
 
   // ---- My tests ----
@@ -188,6 +227,7 @@
     if (v) { xview = v.dataset.xview; drawTests(); }
   });
   document.addEventListener('change', e => {
+    if (e.target.matches('[data-xmine]')) saveMine(e.target);
     if (e.target.matches('[data-xday]')) { dayId = +e.target.value; drawTests(); }
     if (e.target.matches('[data-xmember]')) { memberId = +e.target.value; dayId = null; drawTests(); }
   });

@@ -86,3 +86,4 @@ table.sq { border-collapse: separate; border-spacing: 0; width: 100%; min-width:
   .scroll { overflow: visible; border: 0; } .sq thead th { position: static; }
   body { background: #fff; }
 }
+.pl .nm .byp { display: block; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: #2B6CB0; }

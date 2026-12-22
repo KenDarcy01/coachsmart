@@ -209,7 +209,7 @@ window.ACCOUNT = (function () {
     try { const { data } = await sb.rpc('diary_extras', { p_team: team.team_id }); list = data || []; } catch (e) {}
     list.filter(x => /^[a-z]+$/.test(x)).forEach(x => {
       const s = document.createElement('script');
-      s.src = `extras/${x}.js?v=20261216a`;
+      s.src = `extras/${x}.js?v=20261222a`;
       document.head.appendChild(s);
     });
   }

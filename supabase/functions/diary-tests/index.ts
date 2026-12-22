@@ -9,6 +9,7 @@
 //      { action: "set", team, day, member, test, value }   one result (blank value deletes it)
 //      { action: "away", team, day, member, status }       absent / injured / null
 //      { action: "approve", team, day, on }                publish the day's results to players, or take them back
+//      { action: "mine", team, day, member, test, value }  a player's own result, from the test day until it is approved
 //
 // Only teams with Testing Live on the sheet's Teams tab answer; any other team gets the
 // same "not found" as a team that doesn't exist. Juvenile teams never go Live.
@@ -47,6 +48,7 @@ serve(async (req) => {
       case "set": return json(await setValue(sb, ctx, body));
       case "away": return json(await setAway(sb, ctx, body));
       case "approve": return json(await approve(sb, ctx, body));
+      case "mine": return json(await setMine(sb, ctx, body));
       case "history": return json(await history(sb, ctx));
       default: throw new HttpError(400, "Unknown action");
     }
@@ -106,16 +108,20 @@ async function days(sb: any, ctx: Ctx) {
 /** Values and absences for some days, keyed by day id. */
 async function entries(sb: any, dayIds: number[]) {
   const values: Record<number, Values> = {}, away: Record<number, Record<string, string>> = {};
-  if (!dayIds.length) return { values, away };
+  const byPlayer: Record<number, Record<string, number[]>> = {};
+  if (!dayIds.length) return { values, away, byPlayer };
   const [r, a] = await Promise.all([
-    sb.from("testing_results").select("day_id, member_id, test_id, value").in("day_id", dayIds).limit(20000),
+    sb.from("testing_results").select("day_id, member_id, test_id, value, by_player").in("day_id", dayIds).limit(20000),
     sb.from("testing_absences").select("day_id, member_id, status").in("day_id", dayIds),
   ]);
   if (r.error) throw r.error;
   if (a.error) throw a.error;
-  for (const x of r.data || []) ((values[x.day_id] ||= {})[x.member_id] ||= {})[x.test_id] = Number(x.value);
+  for (const x of r.data || []) {
+    ((values[x.day_id] ||= {})[x.member_id] ||= {})[x.test_id] = Number(x.value);
+    if (x.by_player) ((byPlayer[x.day_id] ||= {})[x.member_id] ||= []).push(x.test_id);
+  }
   for (const x of a.data || []) (away[x.day_id] ||= {})[x.member_id] = x.status;
-  return { values, away };
+  return { values, away, byPlayer };
 }
 
 const fullName = (m: any) => [m.first_name, m.last_name].filter(Boolean).join(" ") || "Player";
@@ -160,9 +166,22 @@ async function me(sb: any, ctx: Ctx) {
       shape: { spread, size, bw: sh.bw, tot } };
   });
 
+  // Days a player can still type their own results on: from the day itself until a coach approves it.
+  const today = new Date().toISOString().slice(0, 10);
+  const open = all.filter((d: any) => !d.approved_at && d.day <= today);
+  const draft: Record<number, Record<string, any>> = {};
+  if (open.length && players.length) {
+    const e = await entries(sb, open.map((d: any) => d.id));
+    for (const d of open) {
+      draft[d.id] = {};
+      for (const m of players) draft[d.id][m] = { values: e.values[d.id]?.[m] || {}, away: e.away[d.id]?.[m] || null };
+    }
+  }
+
   return {
     team: { team_id: ctx.team.team_id, team_name: ctx.team.team_name },
     coach: ctx.isCoach, players_see: ctx.setup.players_see,
+    draft,
     // Demo data hides the team's real players (only made-up ones are on the roster), so say so.
     demo: ctx.demo,
     tests: ctx.tests,
@@ -189,7 +208,8 @@ async function coach(sb: any, ctx: Ctx, dayId?: number) {
   const prev = [...all].reverse().find((d: any) => d.day < day.day && d.approved_at);
   const { data: roster, error } = await sb.rpc("testing_roster", { p_team: ctx.team.team_id });
   if (error) throw error;
-  const { values, away } = await entries(sb, [day.id, ...(prev ? [prev.id] : [])]);
+  const e2 = await entries(sb, [day.id, ...(prev ? [prev.id] : [])]);
+  const { values, away } = e2;
   const v = values[day.id] || {}, aw = away[day.id] || {};
   const tests = testsOn(ctx, day);
   const s = scoreDay(scoreTests(tests), v, new Set(Object.keys(aw)));
@@ -203,7 +223,7 @@ async function coach(sb: any, ctx: Ctx, dayId?: number) {
     day: { id: day.id, day: day.day, name: day.name, approved_at: day.approved_at, approved_by: day.approved_by },
     prev: prev ? { id: prev.id, day: prev.day, name: prev.name, values: values[prev.id] || {} } : null,
     roster: (roster || []).map((m: any) => ({ member_id: m.member_id, name: fullName(m) })),
-    values: v, away: aw,
+    values: v, away: aw, by_player: e2.byPlayer[day.id] || {},
     scores: s.players, rank: s.rank, squad,
   };
 }
@@ -264,8 +284,38 @@ async function setValue(sb: any, ctx: Ctx, body: any) {
   if (value === null || value < 0 || value > 100000) {
     throw new HttpError(400, test.unit === "m:ss" ? "Type a time like 3:12" : "Type a number");
   }
-  const { error } = await sb.from("testing_results").upsert({ ...key, value, entered_by: ctx.email, updated_at: new Date().toISOString() });
+  const { error } = await sb.from("testing_results").upsert({ ...key, value, entered_by: ctx.email, by_player: false, updated_at: new Date().toISOString() });
   if (error) throw error;
+  return { ok: true, value };
+}
+
+// A player's own result (or a parent's for their child): only their own members who are on the
+// team, only from the test day itself, and only until a coach approves the day.
+async function setMine(sb: any, ctx: Ctx, body: any) {
+  const member = Number(body.member);
+  if (!ctx.members.includes(member)) throw new HttpError(403, "You can only enter your own results");
+  const day = await dayOf(sb, ctx, body.day);
+  const today = new Date().toISOString().slice(0, 10);
+  if (day.day > today) throw new HttpError(400, "You can enter results from the test day itself");
+  if (day.approved_at) throw new HttpError(409, "Your coach has approved this day, so ask them to change a result");
+  await onRoster(sb, ctx, member);
+  const test = testsOn(ctx, day).find((t: any) => t.id === Number(body.test));
+  if (!test) throw new HttpError(404, "That test isn't on this test day");
+  const raw = tidy(body.value);
+  const key = { day_id: day.id, member_id: member, test_id: test.id };
+  if (!raw) {
+    const { error } = await sb.from("testing_results").delete().match(key);
+    if (error) throw error;
+    return { ok: true, value: null };
+  }
+  const value = readValue(raw, test.unit);
+  if (value === null || value < 0 || value > 100000) {
+    throw new HttpError(400, test.unit === "m:ss" ? "Type a time like 3:12" : "Type a number");
+  }
+  const { error } = await sb.from("testing_results").upsert({ ...key, value, entered_by: ctx.email, by_player: true, updated_at: new Date().toISOString() });
+  if (error) throw error;
+  // Typing a result means they turned up: clear an absent / injured mark.
+  await sb.from("testing_absences").delete().match({ day_id: day.id, member_id: member });
   return { ok: true, value };
 }
 

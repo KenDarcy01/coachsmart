@@ -98,7 +98,8 @@
       const a = away(p.member_id), k = p.member_id + ':' + t.id;
       const field = a ? `<span class="away">${a === 'injured' ? 'Injured' : 'Absent'}</span>`
         : `<input aria-label="${esc(p.name)} ${esc(t.name)}" inputmode="${t.unit === 'm:ss' ? 'text' : 'decimal'}" enterkeyhint="next" data-m="${p.member_id}" value="${esc(fmt(val(p.member_id, t), t))}" placeholder="–"><span class="u">${esc(unitLabel(t))}</span><span class="ok${saveState[k] === 'bad' ? ' bad' : ''}" data-ok="${k}">${saveState[k] === 'ok' ? '✓' : saveState[k] === 'bad' ? '!' : ''}</span>`;
-      return `<div class="pl"><span class="nm">${esc(p.name)}</span>${field}
+      const byp = !a && ((D.by_player || {})[p.member_id] || []).includes(t.id) && val(p.member_id, t) !== undefined;
+      return `<div class="pl"><span class="nm">${esc(p.name)}${byp ? '<small class="byp">Typed by player</small>' : ''}</span>${field}
         <button type="button" class="tog abs${a === 'absent' ? ' on' : ''}" data-away="absent" data-m="${p.member_id}">Absent</button>
         <button type="button" class="tog inj${a === 'injured' ? ' on' : ''}" data-away="injured" data-m="${p.member_id}">Injured</button></div>`;
     }).join('');
@@ -155,6 +156,7 @@
       const out = await call({ action: 'set', day: D.day.id, member: m, test: t.id, value: raw });
       D.values[m] = D.values[m] || {};
       if (out.value === null) delete D.values[m][t.id]; else D.values[m][t.id] = out.value;
+      if (D.by_player && D.by_player[m]) D.by_player[m] = D.by_player[m].filter(x => x !== t.id);
       saveState[k] = 'ok'; msg = '';
       if (ok) { ok.textContent = '✓'; ok.className = 'ok'; }
       if (document.activeElement !== input) input.value = fmt(val(m, t), t);
