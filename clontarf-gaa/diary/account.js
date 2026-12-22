@@ -159,20 +159,22 @@ window.ACCOUNT = (function () {
     try { store = JSON.parse(localStorage.getItem(cacheKey())) || {}; } catch (e) {}
 
     const none = Promise.resolve({ data: null, error: null });
-    const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }] = await Promise.all([
+    const [{ data: p }, { data: rows, error }, { data: pub }, { data: mine }, { data: groups }] = await Promise.all([
       local() ? none : sb.from('diary_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       local() ? none : sb.from('diary_ticks').select('day, ticks').eq('user_id', user.id).eq('team_id', team.team_id),
       // The plan as last published from the club sheet (none yet = "No plan yet").
       sb.from('diary_plan').select('plan').eq('team_id', team.team_id).order('id', { ascending: false }).limit(1).maybeSingle(),
       // This player's own days from the old senior sheet (RLS: only their email's rows).
-      sb.from('diary_player_days').select('*').eq('team_id', team.team_id)
+      sb.from('diary_player_days').select('*').eq('team_id', team.team_id),
+      // Which group this player is in (blocks with groups only; RLS: their own rows).
+      local() ? none : sb.from('diary_group_members').select('block_id, from_day, group_id').eq('user_id', user.id).order('from_day')
     ]);
     if (local()) synced = true;
     else if (!error) { store = {}; (rows || []).forEach(r => { store[r.day] = r.ticks; }); keep(); synced = true; }
     if (pub && pub.plan && pub.plan.blocks && pub.plan.blocks.length) {
       const own = {};
       (mine || []).forEach(r => { own[r.day] = { slots: r.slots, notes: r.notes || [], extras: r.extras || [] }; });
-      published = { ...pub.plan, own };
+      published = { ...pub.plan, own, mygroups: groups || [] };
       // The team's CoachSmart events across the plan (all types; information only).
       const froms = pub.plan.blocks.map(b => b.from).sort(), tos = pub.plan.blocks.map(b => b.to).sort();
       const { data: ev } = await sb.rpc('diary_team_events', { p_team: team.team_id, p_from: froms[0], p_to: tos[tos.length - 1] });
@@ -255,6 +257,11 @@ window.ACCOUNT = (function () {
   // Numbers the player types in (bodyweight, best sets), kept with the day's ticks.
   // Resolves true once the account has it, false if the save failed.
   const value = (d, id) => (store[d] && typeof store[d][id] === 'string') ? store[d][id] : '';
+  // The latest number typed for this id on a day before d (for "Last time").
+  const before = (d, id) => {
+    const days = Object.keys(store).filter(x => x < d && store[x] && typeof store[x][id] === 'string' && store[x][id]).sort();
+    return days.length ? { day: days[days.length - 1], v: store[days[days.length - 1]][id] } : null;
+  };
   function setValue(d, id, v) {
     store[d] = store[d] || {};
     if (v) store[d][id] = v; else delete store[d][id];
@@ -308,7 +315,7 @@ window.ACCOUNT = (function () {
       team = { team_id: x.team.team_id, team_name: x.team.team_name, juvenile: true };
       teams = [team];
       profile = { first_name: 'Preview' };
-      published = { ...x.plan, own: {} };
+      published = { ...x.plan, own: {}, mygroups: [], previewGroup: x.group || null };
       events = x.events || [];
       previewDay = x.day || null;
       synced = true;
@@ -319,7 +326,7 @@ window.ACCOUNT = (function () {
   }
   if (PREVIEW) bootPreview(); else boot();
   return {
-    ready, ticked, toggle, setTicks, value, setValue, saved,
+    ready, ticked, toggle, setTicks, value, setValue, saved, before,
     published: () => published, team: () => team, events: () => events, local,
     client: () => sb, user: () => user, preview: () => PREVIEW, previewDay: () => previewDay
   };

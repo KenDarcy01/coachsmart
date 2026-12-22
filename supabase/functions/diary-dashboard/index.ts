@@ -89,6 +89,10 @@ serve(async (req) => {
     ]);
     if (players.error) throw players.error;
     if (plan.error) throw plan.error;
+    // Which group each player is in, for blocks the plan has groups for.
+    const gBlocks = ((plan.data?.plan?.blocks || []) as any[]).filter((b) => b.groups && b.id).map((b) => b.id);
+    const groupRows = gBlocks.length && !juvenile
+      ? (await sb.from("diary_group_members").select("block_id, user_id, from_day, group_id").in("block_id", gBlocks).order("from_day").limit(20000)).data || [] : [];
     return json({
       me,
       all_teams: allTeams,
@@ -99,6 +103,7 @@ serve(async (req) => {
       ticks,
       plan: plan.data || null,
       player_days: days,
+      group_members: groupRows,
     });
   } catch (e) {
     if (e instanceof HttpError) return json({ error: e.message }, e.status);

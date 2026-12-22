@@ -404,6 +404,7 @@
         <label class="f">Aim <small>(shown to players on Mondays)</small><input type="text" data-bind="aim" value="${esc(F.aim || '')}" maxlength="300"></label>
         <label class="f">Plan by <small>(e.g. David Hare, Director of Sport)</small><input type="text" data-bind="plan_by" value="${esc(F.plan_by || '')}" maxlength="120"></label>
       </div>
+      ${(D.groups || []).some(g => g.block_id === F.id) ? `<div class="msg warn">This block has groups, so each group has its own week and this pattern isn't used. Edit the groups' weeks in the <a href="steps.html#programmes">step-by-step admin</a>.</div>` : ''}
       <h3>Weekly pattern</h3>
       <p class="help">The same every week of the block. For one-off swaps (a match, a holiday) use Changes and notes. ${ss.length ? '' : '<b>This block has no sessions yet: add them on the Sessions page first.</b>'}</p>
       ${patternBoard(ss)}
@@ -457,12 +458,12 @@
       let sec = secs[secs.length - 1];
       if (!sec || sec.title !== title) { sec = { title, note: i.section_note || '', rows: [] }; secs.push(sec); }
       if (!sec.note && i.section_note) sec.note = i.section_note;
-      sec.rows.push({ exercise: i.exercise, rest: i.rest || '', doses: (i.doses || []).slice() });
+      sec.rows.push({ exercise: i.exercise, rest: i.rest || '', doses: (i.doses || []).slice(), log: i.log || '' });
     });
     if (!secs.length) secs.push({ title: '', note: '', rows: [] });
     return { _kind: 'session', id: s.id, block_id: s.block_id, name: s.name, kind: s.kind, minutes: s.minutes ?? '', note: s.note || '', ready: !!s.ready, sections: secs };
   }
-  const toItems = x => x.sections.flatMap(sec => sec.rows.filter(r => (r.exercise || '').trim()).map(r => ({ section: sec.title, section_note: sec.note, exercise: r.exercise.trim(), rest: r.rest, doses: r.doses })));
+  const toItems = x => x.sections.flatMap(sec => sec.rows.filter(r => (r.exercise || '').trim()).map(r => ({ section: sec.title, section_note: sec.note, exercise: r.exercise.trim(), rest: r.rest, doses: r.doses, log: r.log || null })));
   const carried = (doses, w) => { let last = ''; for (let i = 0; i < w; i++) last = (doses[i] || '').trim() || last; return last; };
 
   function sessions() {

@@ -309,3 +309,17 @@ body.has-install-bar:has(#install-bar.mini) { padding-bottom: calc(44px + env(sa
 /* No visible scroll bars (Ken, 11 Dec): the page and panels still scroll */
 html, body, #gate, .ih-in, .days { scrollbar-width: none; -ms-overflow-style: none; }
 html::-webkit-scrollbar, body::-webkit-scrollbar, #gate::-webkit-scrollbar, .ih-in::-webkit-scrollbar, .days::-webkit-scrollbar { display: none; width: 0; height: 0; }
+
+/* Groups (2026-12-22): the player's group under the date. */
+.grp { display: inline-flex; align-items: center; gap: 7px; margin-top: 6px; padding: 3px 10px 3px 8px; border-radius: 999px; font-size: 12.5px; font-weight: 700; color: var(--gc); background: color-mix(in srgb, var(--gc) 12%, #fff); }
+.grp i { width: 9px; height: 9px; border-radius: 50%; background: var(--gc); }
+/* Numbers players log on an exercise the coach picked. */
+.block li { flex-wrap: wrap; }
+.lg { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 2px 0 8px 30px; padding: 8px 10px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; font-size: 14px; }
+.lg b { flex-basis: 100%; font-weight: 600; }
+.lg input { width: 68px; padding: 7px 8px; border: 1px solid #cfd6e4; border-radius: 8px; font: inherit; font-weight: 600; text-align: center; background: #fff; color: var(--ink); }
+.lg span { color: var(--muted); font-size: 13px; }
+.lg small { flex-basis: 100%; color: var(--muted); font-size: 12.5px; }
+.lg .sv { flex-basis: 100%; font-style: normal; font-size: 12.5px; font-weight: 600; }
+.lg .sv:empty { display: none; }
+.lg .sv.busy { color: var(--muted); } .lg .sv.ok { color: #3f8a12; } .lg .sv.err { color: #c0392b; }

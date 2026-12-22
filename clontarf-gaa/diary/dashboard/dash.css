@@ -169,3 +169,12 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, .tabs::-webkit-scrollbar { dis
 @media (max-width: 700px) { .hbtn em { display: none; } .hbtn { padding: 0; width: 34px; justify-content: center; } .acts { gap: 4px; } }
 .acct .menu .mi { display: none; border: 0; background: none; color: var(--navy); padding: 8px 2px; text-align: left; font-weight: 600; text-decoration: none; font-size: 15px; }
 @media (max-width: 700px) { .hbtn.wide { display: none; } .acct .menu .mi.narrow { display: block; } }
+
+/* Groups (2026-12-22) */
+.gchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.gchip { display: inline-flex; align-items: center; gap: 6px; border: 1.5px solid var(--line, #E3E7F0); background: #fff; border-radius: 999px; padding: 5px 12px; font-weight: 600; font-size: 13px; cursor: pointer; }
+.gchip i { width: 9px; height: 9px; border-radius: 50%; background: var(--gc); }
+.gchip small { color: #5B6478; font-weight: 500; }
+.gchip.on { background: #1B3A6B; color: #fff; border-color: #1B3A6B; }
+.gchip.on small { color: #dfe6f3; }
+.gdot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 7px; vertical-align: 1px; }

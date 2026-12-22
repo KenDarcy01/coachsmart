@@ -42,18 +42,33 @@
       const own = {};
       (D.player_days || []).forEach(r => { (own[r.email] = own[r.email] || {})[r.day] = r; });
       const lifts = {};
-      Object.values(pub.sessions || {}).forEach(s => { if (s.track) lifts[s.track.id] = s.track.n; });
+      Object.values(pub.sessions || {}).forEach(s => {
+        if (s.track) lifts[s.track.id] = s.track.n;
+        // Numbers players log on exercises (diary.js keeps them as lg:<exercise>).
+        (s.blocks || []).forEach(b => (b.items || []).forEach(x => { if (x.lg) lifts['lg:' + String(x.n).toLowerCase()] = x.n; }));
+      });
       const slot = x => {
         if (x.kind === 'rest' || !x.code) return { kind: 'rest' };
         const s = pub.sessions[x.code];
         return s ? { kind: s.kind, s } : null;
       };
+      // Groups: a player's group on a day (newest row on or before it; not placed = the block's first group).
+      const uidOf = {}; (D.players || []).forEach(p => { uidOf[p.email] = p.user_id; });
+      const gm = D.group_members || [];
+      const groupOf = (email, d) => {
+        const bl = blocks.find(b => b.groups && d >= b.from && d <= b.to);
+        if (!bl || !pub.groups) return null;
+        const rows = gm.filter(r => r.block_id === bl.id && r.user_id === uidOf[email] && r.from_day <= d);
+        const gid = rows.length ? rows[rows.length - 1].group_id : bl.main_group;
+        return pub.groups[gid] ? { id: gid, ...pub.groups[gid] } : null;
+      };
       return {
-        blocks, lifts, bw: !!(pub.bodyweight || blocks.some(b => b.bodyweight)),
+        blocks, lifts, bw: !!(pub.bodyweight || blocks.some(b => b.bodyweight)), groupOf,
         items(email, d) {
           const mine = (own[email] || {})[d];
           const inBlock = blocks.some(b => d >= b.from && d <= b.to);
-          const slots = inBlock ? ((mine && mine.slots) || (pub.days || {})[d] || []).map(slot).filter(Boolean) : [];
+          const g = groupOf(email, d);
+          const slots = inBlock ? ((mine && mine.slots) || (g && g.days[d]) || (pub.days || {})[d] || []).map(slot).filter(Boolean) : [];
           const extras = [...((pub.extras || {})[d] || []), ...((mine && mine.extras) || [])];
           return [
             ...slots.map((x, i) => ({ id: 'i:' + i, kind: x.kind, s: x.s, name: x.s && x.s.name })),
@@ -67,7 +82,7 @@
 
   // ---- state ----
   let sb = null, D = null, P = null;
-  let view = location.hash === '#setup' ? 'setup' : location.hash === '#testing' ? 'testing' : 'squad', TH = null, tsLoaded = null, week = monday(todayIso()), sortBy = 'name', sortDir = 1, query = '', player = null, msg = '';
+  let view = location.hash === '#setup' ? 'setup' : location.hash === '#testing' ? 'testing' : 'squad', TH = null, tsLoaded = null, week = monday(todayIso()), sortBy = 'name', sortDir = 1, groupPick = 'all', query = '', player = null, msg = '';
   let teamId = new URLSearchParams(location.search).get('team') || (() => { try { return localStorage.getItem('diary-dash-team'); } catch (e) { return null; } })();
   const tickOf = {};   // user_id -> day -> ticks
   const savedAt = {};  // user_id -> latest updated_at
@@ -86,7 +101,7 @@
     for (let i = 0; i < 7; i++) {
       const d = add(mon, i), s = dayStat(p, d), t = ticks(p, d);
       total += s.total; done += s.done; days.push({ d, ...s });
-      Object.keys(t).forEach(k => { if (k.startsWith('lift:') && typeof t[k] === 'string') lifts[k.slice(5)] = t[k]; });
+      Object.keys(t).forEach(k => { if ((k.startsWith('lift:') || k.startsWith('lg:')) && typeof t[k] === 'string' && t[k]) lifts[k.startsWith('lg:') ? k : k.slice(5)] = t[k]; });
     }
     const bw = ticks(p, mon).bodyweight;
     return { total, done, days, lifts, bw: typeof bw === 'string' ? bw : '' };
@@ -210,6 +225,10 @@
     const liftIds = [...new Set(rows.flatMap(r => Object.keys(r.w.lifts)))];
     // Lifts planned this week, so their columns show even before anyone logs.
     for (let i = 0; i < 7; i++) (D.players[0] ? P.items(D.players[0].email, add(week, i)) : []).forEach(x => { if (x.s.track && !liftIds.includes(x.s.track.id)) liftIds.push(x.s.track.id); });
+    // Groups: show one group (the one each player is in on the week's first block day).
+    const gDay = (() => { for (let i = 0; i < 7; i++) { const d = add(week, i); if (P.blocks.some(b => b.groups && d >= b.from && d <= b.to)) return d; } return null; })();
+    rows.forEach(r => { r.g = gDay ? P.groupOf(r.p.email, gDay) : null; });
+    if (gDay && groupPick !== 'all') for (let i = rows.length - 1; i >= 0; i--) if (!rows[i].g || String(rows[i].g.id) !== groupPick) rows.splice(i, 1);
     // Sorted by the column header tapped (tap again to flip); blanks always go last.
     const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.\-]/g, '')); return isNaN(n) ? null : n; };
     const val = r => {
@@ -232,11 +251,19 @@
     const planned = rows.reduce((a, r) => a + r.w.total, 0), done = rows.reduce((a, r) => a + r.w.done, 0);
     const active = rows.filter(r => r.w.done || r.w.bw || Object.keys(r.w.lifts).length).length;
     const bws = rows.filter(r => r.w.bw).length;
-    return { rows, liftIds, planned, done, active, bws };
+    return { rows, liftIds, planned, done, active, bws, gDay };
+  }
+  // The chips over the squad table when the week has groups.
+  function groupChips(gDay) {
+    if (!gDay) return '';
+    const bl = P.blocks.find(b => b.groups && gDay >= b.from && gDay <= b.to);
+    const count = gid => D.players.filter(p => { const g = P.groupOf(p.email, gDay); return g && g.id === gid; }).length;
+    const chip = (k, label, colour, n) => `<button type="button" class="gchip${groupPick === k ? ' on' : ''}" data-group="${esc(k)}"${colour ? ` style="--gc:${esc(colour)}"` : ''}>${colour ? '<i></i>' : ''}${esc(label)} <small>${n}</small></button>`;
+    return `<div class="gchips">${chip('all', 'All', '', D.players.length)}${bl.groups.map(id => { const g = D.plan.plan.groups[id]; return g ? chip(String(id), g.name, g.colour, count(id)) : ''; }).join('')}</div>`;
   }
 
   function squad() {
-    const { rows, liftIds, planned, done, active, bws } = squadData();
+    const { rows, liftIds, planned, done, active, bws, gDay } = squadData();
     const tile = (n, l) => `<div class="tile"><b>${n}</b><span>${l}</span></div>`;
 
     // Tap a heading to sort by it; tap again to flip. Numbers start highest first.
@@ -247,10 +274,10 @@
     const head = `<tr>${th('name', 'Player', 'nm')}${DOW.map((x, i) => th('d' + i, x, 'c' + (add(week, i) === todayIso() ? ' today' : ''), +add(week, i).slice(8))).join('')}
       ${th('week', 'Week', 'c')}${P.bw ? th('bw', 'Bodyweight') : ''}${liftIds.map(id => th('lift:' + id, esc(liftName(id)))).join('')}${th('saved', 'Last saved')}</tr>`;
     const q = query.trim().toLowerCase();
-    const body = rows.map(({ p, w }) => {
+    const body = rows.map(({ p, w, g }) => {
       const pc = pct(w.done, w.total);
       return `<tr data-player="${esc(p.user_id)}" data-name="${esc(name(p).toLowerCase())}"${q && !name(p).toLowerCase().includes(q) ? ' hidden' : ''}>
-        <td class="nm"><b>${esc(name(p))}</b>${p.medical_notes ? ' <span class="flag" title="Has injury or medical notes">✚</span>' : ''}</td>
+        <td class="nm">${g ? `<i class="gdot" style="background:${esc(g.colour)}" title="${esc(g.name)} group"></i>` : ''}<b>${esc(name(p))}</b>${p.medical_notes ? ' <span class="flag" title="Has injury or medical notes">✚</span>' : ''}</td>
         ${w.days.map(s => cell(s, s.d, ticks(p, s.d))).join('')}
         <td class="c wk"><b>${w.done}/${w.total}</b>${pc !== null ? `<div class="bar"><i style="width:${pc}%"></i></div>` : ''}</td>
         ${P.bw ? `<td>${w.bw ? esc(w.bw) + ' kg' : '<span class="muted">–</span>'}</td>` : ''}
@@ -263,6 +290,7 @@
       <section class="card">
         <div class="ch"><h2>Squad this week</h2>
           ${D.players.length ? `<label class="search"><span aria-hidden="true">⌕</span><input id="q" type="search" placeholder="Search by name" aria-label="Search players by name" value="${esc(query)}" autocomplete="off"></label>` : ''}</div>
+        ${groupChips(gDay)}
         ${D.players.length ? `<div class="scroll"><table class="grid">${head}${body}</table></div>
         <p class="muted nomatch" id="nomatch"${q && !rows.some(r => name(r.p).toLowerCase().includes(q)) ? '' : ' hidden'}>No player matches “<span>${esc(query)}</span>”.</p>
         <p class="legend"><span class="c full">all done</span><span class="c part">some done</span><span class="c miss">none, day passed</span><span class="c due">to do</span> Tap a player for their history. Tap a column heading to sort.</p>`
@@ -531,6 +559,7 @@
       return;
     }
     if (t.closest('[data-back]')) { closePlayer(); return; }
+    const gp = t.closest('[data-group]'); if (gp) { groupPick = gp.dataset.group; render(); return; }
     const so = t.closest('[data-sort]');
     if (so) { const k = so.dataset.sort; if (sortBy === k) sortDir = -sortDir; else { sortBy = k; sortDir = k === 'name' ? 1 : -1; } render(); return; }
     const v = t.closest('[data-view]'); if (v) { if (view === 'player' && history.state && history.state.dashPlayer) history.back(); view = v.dataset.view; player = null; render(); return; }

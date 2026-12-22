@@ -6,7 +6,7 @@
   let P = null;
   // "Clontarf Senior Footballers" under "Clontarf GAA" reads as "Senior Footballers".
   const teamName = t => String(t.team_name || '').replace(/^clontarf\s+/i, '');
-  const { ticked, toggle, setTicks, value, setValue, saved } = window.ACCOUNT;
+  const { ticked, toggle, setTicks, value, setValue, saved, before } = window.ACCOUNT;
 
   // A CoachSmart event as a timeline item: information only, no tick box.
   function csEvent(e) {
@@ -35,6 +35,17 @@
       const s = pub.sessions[x.code];
       return s ? { t: x.t, kind: s.kind, s, note: x.note || '' } : null;
     };
+    // Groups: in a block with groups, a player follows their group's days. Their group on a
+    // day is the newest row starting on or before it; anyone not placed gets the block's first group.
+    const mine = pub.mygroups || [];
+    const groupOf = d => {
+      const b = blocks.find(x => x.groups && d >= x.from && d <= x.to);
+      if (!b || !pub.groups) return null;
+      let gid = pub.previewGroup && b.groups.includes(+pub.previewGroup) ? +pub.previewGroup : null;
+      if (!gid) { const rows = mine.filter(r => r.block_id === b.id && r.from_day <= d); gid = rows.length ? rows[rows.length - 1].group_id : b.main_group; }
+      const g = pub.groups[gid];
+      return g ? { id: gid, ...g } : null;
+    };
     const cs = {};
     (events || []).filter(e => e.day >= first && e.day <= last).forEach(e => (cs[e.day] = cs[e.day] || []).push(csEvent(e)));
     return {
@@ -47,7 +58,8 @@
       BLOCKS: blocks,
       VIEW_START: first,
       VIEW_END: last,
-      slots: d => ((own[d] && own[d].slots) || pub.days[d] || []).map(slot).filter(Boolean),
+      group: groupOf,
+      slots: d => { const g = groupOf(d); return ((own[d] && own[d].slots) || (g && g.days[d]) || pub.days[d] || []).map(slot).filter(Boolean); },
       // CoachSmart events, then the sheet's events and activities: the squad's, then this player's own.
       extras: d => [...(cs[d] || []), ...((pub.extras || {})[d] || []), ...((own[d] && own[d].extras) || [])],
       notes: d => [...((pub.notes || {})[d] || []), ...((own[d] && own[d].notes) || [])]
@@ -147,12 +159,33 @@
     $('#next').disabled = add(mon, 7) > P.VIEW_END;
   }
 
+  const CSS_ESC = s => (window.CSS && window.CSS.escape) ? window.CSS.escape(s) : String(s).replace(/"/g, '\\"');
   const watchLink = url => url ? `<a class="watch" href="${esc(url)}" target="_blank" rel="noopener">▶ Watch</a>` : '';
 
   function sessionHtml(d, sess, idx) {
     return sess.blocks.map((b, bi) => `<div class="block"><div class="bh"><b>${esc(b.title)}</b></div>
       ${b.note ? `<p class="bn">${esc(b.note)}</p>` : ''}
-      <ul>${b.items.map((x, xi) => { const id = `x:${idx}:${bi}:${xi}`; return `<li><label><input type="checkbox" data-tick="${id}" ${ticked(d, id) ? 'checked' : ''}><span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span></label>${watchLink(x.v)}</li>`; }).join('')}</ul></div>`).join('');
+      <ul>${b.items.map((x, xi) => { const id = `x:${idx}:${bi}:${xi}`; return `<li><label><input type="checkbox" data-tick="${id}" ${ticked(d, id) ? 'checked' : ''}><span><b>${esc(x.n)}</b><small>${esc(x.d)}</small></span></label>${watchLink(x.v)}${x.lg ? logBox(d, x) : ''}</li>`; }).join('')}</ul></div>`).join('');
+  }
+
+  // A number the coach asked players to log on an exercise (kg x reps, one number, a time).
+  // Kept with the day's ticks under lg:<exercise>, so "Last time" finds it on any day.
+  const lgKey = x => 'lg:' + String(x.n).toLowerCase();
+  const UNIT = { kg: 'kg', cm: 'cm', s: 'seconds', reps: 'reps', time: 'm:ss' };
+  const estMax = v => { const m = /^(\d+(?:\.\d+)?)x(\d+)$/.exec(v || ''); if (!m || +m[2] < 1 || +m[2] > 12) return null; return Math.round(+m[1] * (1 + +m[2] / 30)); };
+  function logBox(d, x) {
+    const k = lgKey(x), v = value(d, k), last = before(d, k);
+    const lastTxt = [v && x.lg === 'kgxreps' && estMax(v) ? `Today's est. max ${estMax(v)} kg` : '',
+      last ? `Last time ${esc(last.v)}${x.lg === 'kgxreps' && estMax(last.v) ? ` (est. max ${estMax(last.v)} kg)` : ''}` : 'Not logged before'].filter(Boolean).join(' · ');
+    const ok = v && saved(d);
+    let boxes;
+    if (x.lg === 'kgxreps') {
+      const [kg, reps] = v ? v.split('x') : ['', ''];
+      boxes = `<input type="text" inputmode="decimal" data-lgk="${esc(k)}" data-part="kg" value="${esc(kg || '')}" placeholder="kg" aria-label="${esc(x.n)} kg"><span>kg ×</span>
+        <input type="text" inputmode="numeric" data-lgk="${esc(k)}" data-part="reps" value="${esc(reps || '')}" placeholder="reps" aria-label="${esc(x.n)} reps"><span>reps</span>`;
+    } else boxes = `<input type="text" inputmode="${x.lg === 'time' ? 'text' : 'decimal'}" data-lgk="${esc(k)}" value="${esc(v)}" placeholder="${x.lg === 'time' ? '3:15' : '—'}" aria-label="${esc(x.n)}"><span>${esc(UNIT[x.lg] || '')}</span>`;
+    return `<div class="lg"><b>${x.lg === 'kgxreps' ? 'Best set' : 'Your number'}</b>${boxes}
+      <small>${lastTxt}</small><i class="sv${ok ? ' ok' : ''}" data-sv="${esc(k)}" aria-live="polite">${ok ? '✓ Saved' : ''}</i></div>`;
   }
 
   const numField = (d, id, label, hint) => `<label class="num"><span><b>${esc(label)}</b><small>${esc(hint)}</small></span>
@@ -211,12 +244,14 @@
     }).join('');
 
     const t = dayTicks(plan);
+    const grp = P.group ? P.group(d) : null;
     const log = [logsBodyweight(plan.b) && dow(d) === 1 ? numField(d, 'bodyweight', 'Morning bodyweight (kg)', 'After the toilet, before breakfast, same scales') : '', tracked].join('');
     $('#day').innerHTML = `
       <div class="page">
         <div class="ph">
           <div><div class="pd">${esc(longDate(d))}</div>
-          <div class="pm">${plan.b ? `${esc(plan.b.name)} · Week ${plan.wk} of ${weeksIn(plan.b)}` : ''}</div></div>
+          <div class="pm">${plan.b ? `${esc(plan.b.name)} · Week ${plan.wk} of ${weeksIn(plan.b)}` : ''}</div>
+          ${grp ? `<div class="grp" style="--gc:${esc(grp.colour)}"><i></i>${esc(grp.name)} group</div>` : ''}</div>
           ${t.total ? `<div class="score" aria-label="${t.done} of ${t.total} done"><b>${t.done}</b>/${t.total}</div>` : ''}
         </div>
         <div class="tags">${plan.items.map(x => `<span class="tag k-${CSS[x.kind] || 'home'}">${esc(x.title)}</span>`).join('')}</div>
@@ -272,6 +307,18 @@
     if (e.target.closest('#today')) { current = clamp(todayIso()); render(); }
   });
   document.addEventListener('change', e => {
+    const lk = e.target.dataset && e.target.dataset.lgk;
+    if (lk) {
+      const parts = [...document.querySelectorAll(`[data-lgk="${CSS_ESC(lk)}"]`)];
+      const num = s => s.trim().replace(',', '.');
+      const val = parts.length === 2
+        ? ((a, b) => a || b ? `${a}x${b}` : '')(num(parts.find(p => p.dataset.part === 'kg').value), num(parts.find(p => p.dataset.part === 'reps').value))
+        : e.target.value.trim();
+      const d = current;
+      showSave(lk, val ? 'busy' : '');
+      setValue(d, lk, val).then(ok => { if (d === current) showSave(lk, ok ? (val ? 'ok' : '') : 'err'); });
+      return;
+    }
     const v = e.target.dataset && e.target.dataset.val;
     if (v) {
       const d = current, val = e.target.value.trim(), input = e.target;

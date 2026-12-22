@@ -20,6 +20,11 @@
 //   { action: "testing_team_save", team, live, players_see }
 //   { action: "test_day_save" | "test_day_delete" } test days per team
 //   { action: "demo_load" | "demo_seed" | "demo_clear" }   demo testing data (every-team admins)
+//   { action: "group_save", group }                 a group in a block: name, colour, aim, its own weekly pattern
+//   { action: "group_delete", id }
+//   { action: "group_move", block_id, user_ids, group_id }   put players in a group (group_id null = no group)
+//   { action: "groups_copy", block_id, from_block }  same groups (and players) as another block
+//   { action: "players", team }                     the team's diary players, with latest test results
 //   { action: "preview", team, drafts }             the plan players would see, plus the team's CoachSmart events
 //   { action: "publish", team }                     players see it from now on
 //
@@ -54,6 +59,7 @@ const timeOrBlank = (v: unknown, what = "Time") => {
   return t ? t.padStart(5, "0") : "";
 };
 const KINDS = ["gym", "speed", "run"];
+const LOGS = ["kgxreps", "kg", "cm", "s", "reps", "time"];
 const UNITS = ["kg", "cm", "s", "reps", "points", "m:ss"];
 const BETTER = ["higher", "lower", "none"];
 const SEE = ["own", "rank", "leaderboard"];
@@ -157,6 +163,11 @@ async function route(ctx: Ctx, b: any): Promise<Record<string, unknown>> {
     case "demo_load": return await demoLoad(ctx);
     case "demo_seed": return await demoSeed(ctx, b);
     case "demo_clear": return await demoClear(ctx);
+    case "group_save": return await groupSave(ctx, b.group || {});
+    case "group_delete": return await groupDelete(ctx, b.id);
+    case "group_move": return await groupMove(ctx, b);
+    case "groups_copy": return await groupsCopy(ctx, b);
+    case "players": return await players(ctx, b.team);
     case "preview": return await preview(ctx, b);
     case "publish": return await publish(ctx, b.team);
     default: throw new HttpError(400, "Unknown action");
@@ -183,7 +194,9 @@ async function load(ctx: Ctx) {
     .or(`block_id.in.(${(blockIds.length ? blockIds : [0]).join(",")}),and(block_id.is.null,club_id.eq.${club})`)
     .order("pos").order("id")) || [];
   const sIds = sessions.map((s: any) => s.id);
-  const items = sIds.length ? must(await sb.from("diary_session_items").select("session_id, pos, section, section_note, exercise, rest, doses").in("session_id", sIds).order("pos").limit(10000)) || [] : [];
+  const items = sIds.length ? must(await sb.from("diary_session_items").select("session_id, pos, section, section_note, exercise, rest, doses, log").in("session_id", sIds).order("pos").limit(10000)) || [] : [];
+  const groups = blockIds.length ? must(await sb.from("diary_groups").select("*").in("block_id", blockIds).order("pos").order("id")) || [] : [];
+  const members = blockIds.length ? must(await sb.from("diary_group_members").select("block_id, user_id, from_day, group_id").in("block_id", blockIds).order("from_day").limit(20000)) || [] : [];
   const changes = blockIds.length ? must(await sb.from("diary_changes").select("*").in("block_id", blockIds).order("day")) || [] : [];
   const dayIds = (testDays || []).map((d: any) => d.id);
   const results = dayIds.length ? must(await sb.from("testing_results").select("day_id, test_id").in("day_id", dayIds).limit(20000)) || [] : [];
@@ -223,6 +236,7 @@ async function load(ctx: Ctx) {
       };
     }),
     blocks: blocks || [],
+    groups, members,
     sessions: training,
     changes,
     notes: notes || [],
@@ -249,14 +263,7 @@ async function blockSave(ctx: Ctx, x: any) {
   const weeks = Math.floor(Number(x.weeks));
   if (!(weeks >= 1 && weeks <= 52)) fail("Weeks should be 1 to 52");
   const own = prev ? (must(await ctx.sb.from("diary_sessions").select("id").eq("block_id", prev.id)) || []).map((s: any) => s.id) : [];
-  const pattern = (Array.isArray(x.pattern) ? x.pattern : []).slice(0, 30).map((p: any) => {
-    const day = Math.floor(Number(p.day));
-    if (!(day >= 1 && day <= 7)) fail("A pattern row has no day");
-    const sid = p.session_id ? Number(p.session_id) : null;
-    if (sid && !own.includes(sid)) fail("A pattern row uses a session that isn't in this block");
-    const note = one(p.note, 200);
-    return { day, time: timeOrBlank(p.time), session_id: sid, note };
-  }).filter((p: any) => p.session_id || p.note);
+  const pattern = cleanPattern(x.pattern, own);
   const others = (must(await ctx.sb.from("diary_blocks").select("id, name, start_on, weeks").eq("team_id", team.team_id)) || []).filter((o: any) => o.id !== prev?.id);
   const clash = overlap([...others, { id: -1, name, start_on: start, weeks }]);
   if (clash) fail(`This overlaps ${clash.find((c: any) => c.id !== -1)!.name} (${clash.find((c: any) => c.id !== -1)!.start_on}). A team does one block at a time: change the start date or the weeks.`);
@@ -276,6 +283,17 @@ async function blockSave(ctx: Ctx, x: any) {
   return { block: saved, warnings };
 }
 
+function cleanPattern(list: unknown, own: number[]) {
+  return (Array.isArray(list) ? list : []).slice(0, 30).map((p: any) => {
+    const day = Math.floor(Number(p.day));
+    if (!(day >= 1 && day <= 7)) fail("A pattern row has no day");
+    const sid = p.session_id ? Number(p.session_id) : null;
+    if (sid && !own.includes(sid)) fail("A pattern row uses a session that isn't in this block");
+    const note = one(p.note, 200);
+    return { day, time: timeOrBlank(p.time), session_id: sid, note };
+  }).filter((p: any) => p.session_id || p.note);
+}
+
 async function blockCopy(ctx: Ctx, x: any) {
   const src = await blockOf(ctx, x.id);
   const start = one(x.start_on, 10) || addDay(endOf(src), 1);
@@ -287,11 +305,12 @@ async function blockCopy(ctx: Ctx, x: any) {
   for (const s of sessions) {
     const ns = must(await ctx.sb.from("diary_sessions").insert({ club_id: s.club_id, block_id: nb.id, name: s.name, kind: s.kind, minutes: s.minutes, note: s.note, ready: s.ready, pos: s.pos, updated_by: ctx.me }).select("id").single());
     map[s.id] = ns.id;
-    const items = must(await ctx.sb.from("diary_session_items").select("pos, section, section_note, exercise, rest, doses").eq("session_id", s.id)) || [];
+    const items = must(await ctx.sb.from("diary_session_items").select("pos, section, section_note, exercise, rest, doses, log").eq("session_id", s.id)) || [];
     if (items.length) must(await ctx.sb.from("diary_session_items").insert(items.map((i: any) => ({ ...i, session_id: ns.id }))));
   }
   const pattern = (src.pattern || []).map((p: any) => ({ ...p, session_id: p.session_id ? map[p.session_id] || null : null })).filter((p: any) => p.session_id || p.note);
   const saved = must(await ctx.sb.from("diary_blocks").update({ pattern, copied_from: src.id }).eq("id", nb.id).select().single());
+  await copyGroups(ctx, src, saved, map);
   return { block: saved };
 }
 
@@ -320,7 +339,8 @@ async function sessionSave(ctx: Ctx, x: any) {
     const known = exNames.get(ex.toLowerCase());
     if (!known) fail(`${ex} isn't on the Exercises page. Add it there first (or pick it from the list).`);
     const doses = (Array.isArray(i.doses) ? i.doses : []).slice(0, 52).map((d: unknown) => one(d, 80));
-    return { pos: n + 1, section: one(i.section, 80) || null, section_note: tidy(i.section_note, 500) || null, exercise: known, rest: one(i.rest, 30) || null, doses };
+    const log = LOGS.includes(String(i.log || "")) ? String(i.log) : null;
+    return { pos: n + 1, section: one(i.section, 80) || null, section_note: tidy(i.section_note, 500) || null, exercise: known, rest: one(i.rest, 30) || null, doses, log };
   }).filter(Boolean) as any[];
   const ready = !!x.ready;
   if (ready && !items.length) fail("A session marked Ready needs at least one exercise. Untick Ready to save it as a placeholder.");
@@ -347,13 +367,16 @@ async function sessionCopy(ctx: Ctx, id: unknown) {
   const names = new Set((must(await ctx.sb.from("diary_sessions").select("name").eq("block_id", b.id)) || []).map((x: any) => x.name.toLowerCase()));
   let name = `${s.name} (copy)`, n = 2;
   while (names.has(name.toLowerCase())) name = `${s.name} (copy ${n++})`;
-  const items = must(await ctx.sb.from("diary_session_items").select("section, section_note, exercise, rest, doses").eq("session_id", s.id).order("pos")) || [];
+  const items = must(await ctx.sb.from("diary_session_items").select("section, section_note, exercise, rest, doses, log").eq("session_id", s.id).order("pos")) || [];
   return await sessionSave(ctx, { block_id: b.id, name, kind: s.kind, minutes: s.minutes, note: s.note, ready: false, items });
 }
 
 async function sessionDelete(ctx: Ctx, id: unknown) {
   const { s, b } = await sessionOf(ctx, id);
   if ((b.pattern || []).some((p: any) => p.session_id === s.id)) fail(`${s.name} is in ${b.name}'s weekly pattern. Take it out of the pattern first.`);
+  const gs = must(await ctx.sb.from("diary_groups").select("name, pattern").eq("block_id", b.id)) || [];
+  const inG = gs.filter((g: any) => (g.pattern || []).some((p: any) => p.session_id === s.id)).map((g: any) => g.name);
+  if (inG.length) fail(`${s.name} is in the week of ${inG.join(" and ")}. Take it out of ${inG.length > 1 ? "those weeks" : "that week"} first.`);
   const ch = must(await ctx.sb.from("diary_changes").select("day").eq("session_id", s.id)) || [];
   if (ch.length) fail(`${s.name} is used by a change on ${ch.map((c: any) => c.day).join(", ")}. Remove that change first.`);
   must(await ctx.sb.from("diary_sessions").delete().eq("id", s.id));
@@ -415,7 +438,13 @@ async function changeSave(ctx: Ctx, x: any) {
     const s = must(await ctx.sb.from("diary_sessions").select("id").eq("id", sid).eq("block_id", b.id).maybeSingle());
     if (!s) fail("Pick a session from this block, or Off");
   }
-  const row = { block_id: b.id, day, time: timeOrBlank(x.time) || null, session_id: sid, note: one(x.note, 300) || null, updated_at: new Date().toISOString(), updated_by: ctx.me };
+  let gid: number | null = null;
+  if (x.group_id) {
+    const g = must(await ctx.sb.from("diary_groups").select("id").eq("id", Number(x.group_id)).eq("block_id", b.id).maybeSingle());
+    if (!g) fail("Pick a group from this block, or everyone");
+    gid = g.id;
+  }
+  const row = { block_id: b.id, day, time: timeOrBlank(x.time) || null, session_id: sid, note: one(x.note, 300) || null, group_id: gid, updated_at: new Date().toISOString(), updated_by: ctx.me };
   let saved;
   if (x.id) {
     const prev = must(await ctx.sb.from("diary_changes").select("id, block_id").eq("id", Number(x.id)).maybeSingle());
@@ -658,12 +687,137 @@ async function demoClear(ctx: Ctx) {
   return { ...must(await ctx.sb.rpc("testing_demo_clear", { p_club: ctx.club })) };
 }
 
+// ---------------------------------------------------------------- groups
+const COLOURS = ["#1B3A6B", "#B7791F", "#2F855A", "#7B4FA0", "#C53030", "#2B6CB0", "#4A5568", "#D53F8C"];
+const todayIso = () => new Date().toISOString().slice(0, 10);
+async function groupOf(ctx: Ctx, id: unknown) {
+  const g = must(await ctx.sb.from("diary_groups").select("*").eq("id", Number(id)).maybeSingle());
+  if (!g) fail("That group no longer exists. Refresh the page.");
+  const b = await blockOf(ctx, g.block_id);
+  return { g, b };
+}
+async function groupSave(ctx: Ctx, x: any) {
+  let b: any, prev: any = null;
+  if (x.id) { const r = await groupOf(ctx, x.id); prev = r.g; b = r.b; }
+  else b = await blockOf(ctx, x.block_id);
+  const name = one(x.name ?? prev?.name, 40);
+  if (!name) fail("Give the group a name, e.g. Strength");
+  const colour = /^#[0-9a-f]{6}$/i.test(String(x.colour || "")) ? String(x.colour) : prev?.colour || COLOURS[0];
+  const own = (must(await ctx.sb.from("diary_sessions").select("id").eq("block_id", b.id)) || []).map((s: any) => s.id);
+  const pattern = x.pattern === undefined && prev ? prev.pattern : cleanPattern(x.pattern, own);
+  const row: any = { block_id: b.id, name, colour, aim: x.aim === undefined ? prev?.aim ?? null : tidy(x.aim, 300) || null, pattern, updated_at: new Date().toISOString(), updated_by: ctx.me };
+  let saved;
+  if (prev) saved = must(await ctx.sb.from("diary_groups").update(row).eq("id", prev.id).select().single());
+  else {
+    const all = must(await ctx.sb.from("diary_groups").select("pos, colour").eq("block_id", b.id)) || [];
+    if (all.length >= 8) fail("A block can have 8 groups at most");
+    if (!x.colour) row.colour = COLOURS.find((c) => !all.some((g: any) => g.colour === c)) || COLOURS[all.length % COLOURS.length];
+    row.pos = Math.max(0, ...all.map((g: any) => g.pos)) + 1;
+    // The first group starts with the block's own week, so nothing is lost.
+    if (!all.length && x.pattern === undefined) row.pattern = b.pattern || [];
+    saved = must(await ctx.sb.from("diary_groups").insert(row).select().single());
+  }
+  if (Array.isArray(x.order)) {
+    for (const [i, id] of x.order.entries()) must(await ctx.sb.from("diary_groups").update({ pos: i + 1 }).eq("id", Number(id)).eq("block_id", b.id));
+  }
+  await edited(ctx, [b.team_id]);
+  return { group: saved };
+}
+async function groupDelete(ctx: Ctx, id: unknown) {
+  const { g, b } = await groupOf(ctx, id);
+  must(await ctx.sb.from("diary_groups").delete().eq("id", g.id));   // its players go back to "not in a group"; its changes go too
+  await edited(ctx, [b.team_id]);
+  return {};
+}
+// Players move from today (or from the block's start, before it starts). Days before
+// that keep the group they had, so their ticks still line up with what they did.
+async function groupMove(ctx: Ctx, x: any) {
+  const b = await blockOf(ctx, x.block_id);
+  const users = (Array.isArray(x.user_ids) ? x.user_ids : []).map(String).filter((u: string) => /^[0-9a-f-]{36}$/i.test(u)).slice(0, 200);
+  if (!users.length) fail("Pick a player");
+  let gid: number | null = null;
+  if (x.group_id) {
+    const g = must(await ctx.sb.from("diary_groups").select("id").eq("id", Number(x.group_id)).eq("block_id", b.id).maybeSingle());
+    if (!g) fail("That group is not in this block. Refresh the page.");
+    gid = g.id;
+  }
+  const t = todayIso(), end = endOf(b);
+  const from = t <= b.start_on ? b.start_on : t > end ? end : t;
+  must(await ctx.sb.from("diary_group_members").delete().eq("block_id", b.id).in("user_id", users).gte("from_day", from));
+  if (gid) must(await ctx.sb.from("diary_group_members").insert(users.map((u: string) => ({ block_id: b.id, user_id: u, from_day: from, group_id: gid, updated_by: ctx.me }))));
+  else if (from > b.start_on) {
+    // Out of every group from today: a row would need a group, so close it by moving
+    // them to the block's first group (what anyone not placed gets anyway).
+    const first = (must(await ctx.sb.from("diary_groups").select("id").eq("block_id", b.id).order("pos").order("id").limit(1)) || [])[0];
+    if (first) must(await ctx.sb.from("diary_group_members").insert(users.map((u: string) => ({ block_id: b.id, user_id: u, from_day: from, group_id: first.id, updated_by: ctx.me }))));
+  }
+  const members = must(await ctx.sb.from("diary_group_members").select("block_id, user_id, from_day, group_id").eq("block_id", b.id).order("from_day")) || [];
+  return { members, from };
+}
+async function copyGroups(ctx: Ctx, src: any, dst: any, sessionMap: Record<number, number> | null) {
+  const groups = must(await ctx.sb.from("diary_groups").select("*").eq("block_id", src.id).order("pos").order("id")) || [];
+  if (!groups.length) return 0;
+  const gmap: Record<number, number> = {};
+  for (const g of groups) {
+    const pattern = sessionMap ? (g.pattern || []).map((p: any) => ({ ...p, session_id: p.session_id ? sessionMap[p.session_id] || null : null })).filter((p: any) => p.session_id || p.note) : [];
+    const ng = must(await ctx.sb.from("diary_groups").insert({ block_id: dst.id, name: g.name, colour: g.colour, aim: g.aim, pattern, pos: g.pos, updated_by: ctx.me }).select("id").single());
+    gmap[g.id] = ng.id;
+  }
+  // Each player's group at the end of the old block.
+  const rows = must(await ctx.sb.from("diary_group_members").select("user_id, from_day, group_id").eq("block_id", src.id).order("from_day")) || [];
+  const last: Record<string, number> = {};
+  for (const r of rows) last[r.user_id] = r.group_id;
+  const ins = Object.entries(last).filter(([, g]) => gmap[g]).map(([u, g]) => ({ block_id: dst.id, user_id: u, from_day: dst.start_on, group_id: gmap[g], updated_by: ctx.me }));
+  if (ins.length) must(await ctx.sb.from("diary_group_members").insert(ins));
+  return groups.length;
+}
+async function groupsCopy(ctx: Ctx, x: any) {
+  const dst = await blockOf(ctx, x.block_id), src = await blockOf(ctx, x.from_block);
+  if (src.team_id !== dst.team_id) fail("Copy groups from a block of the same team");
+  const have = must(await ctx.sb.from("diary_groups").select("id").eq("block_id", dst.id)) || [];
+  if (have.length) fail("This block already has groups. Delete them first to copy another block's.");
+  const n = await copyGroups(ctx, src, dst, null);
+  if (!n) fail(`${src.name} has no groups to copy`);
+  await edited(ctx, [dst.team_id]);
+  return { copied: n };
+}
+// The team's diary players (signed up to the diary), each with their latest result per test.
+async function players(ctx: Ctx, teamId: unknown) {
+  const t = teamOf(ctx, teamId);
+  const list = must(await ctx.sb.rpc("diary_dashboard_players", { p_team: t.team_id })) || [];
+  const ids = list.map((p: any) => p.user_id);
+  const [links, tests] = ids.length ? await Promise.all([
+    ctx.sb.from("user_member_link").select("user_id, member_id").in("user_id", ids).eq("status", "active"),
+    ctx.sb.from("diary_test_logins").select("user_id, member_id").in("user_id", ids),
+  ]).then((rs) => rs.map(must)) as any[][] : [[], []];
+  const memberUser: Record<number, string> = {};
+  for (const l of [...(links || []), ...(tests || [])]) memberUser[l.member_id] = l.user_id;
+  const days = must(await ctx.sb.from("testing_days").select("id, day").eq("team_id", t.team_id)) || [];
+  const results = days.length && Object.keys(memberUser).length
+    ? must(await ctx.sb.from("testing_results").select("day_id, member_id, test_id, value").in("day_id", days.map((d: any) => d.id)).in("member_id", Object.keys(memberUser).map(Number)).limit(20000)) || [] : [];
+  const dayOf = Object.fromEntries(days.map((d: any) => [d.id, d.day]));
+  const latest: Record<string, Record<number, { v: number; d: string }>> = {};
+  for (const r of results) {
+    const u = memberUser[r.member_id]; if (!u || r.value === null) continue;
+    const d = dayOf[r.day_id]; const cur = ((latest[u] ||= {})[r.test_id]);
+    if (!cur || d > cur.d) latest[u][r.test_id] = { v: Number(r.value), d };
+  }
+  return {
+    players: list.map((p: any) => ({
+      user_id: p.user_id, first_name: p.first_name || "", last_name: p.last_name || "",
+      test: !!(tests || []).some((x: any) => x.user_id === p.user_id),
+      results: Object.fromEntries(Object.entries(latest[p.user_id] || {}).map(([k, v]) => [k, v.v])),
+    })).sort((a: any, b: any) => (a.first_name + a.last_name).localeCompare(b.first_name + b.last_name)),
+  };
+}
+
 // ---------------------------------------------------------------- preview and publish
 async function inputFor(ctx: Ctx, teamId: number) {
   const blocks = must(await ctx.sb.from("diary_blocks").select("*").eq("team_id", teamId).order("start_on")) || [];
   const ids = blocks.map((b: any) => b.id);
   const sessions = ids.length ? must(await ctx.sb.from("diary_sessions").select("id, block_id, name, kind, minutes, note, ready").in("block_id", ids)) || [] : [];
-  const items = sessions.length ? must(await ctx.sb.from("diary_session_items").select("session_id, pos, section, section_note, exercise, rest, doses").in("session_id", sessions.map((s: any) => s.id)).order("pos").limit(10000)) || [] : [];
+  const items = sessions.length ? must(await ctx.sb.from("diary_session_items").select("session_id, pos, section, section_note, exercise, rest, doses, log").in("session_id", sessions.map((s: any) => s.id)).order("pos").limit(10000)) || [] : [];
+  const groups = ids.length ? must(await ctx.sb.from("diary_groups").select("*").in("block_id", ids)) || [] : [];
   const [changes, notes, exercises] = await Promise.all([
     ids.length ? ctx.sb.from("diary_changes").select("*").in("block_id", ids) : Promise.resolve({ data: [], error: null }),
     ctx.sb.from("diary_team_notes").select("*").eq("team_id", teamId),
@@ -673,6 +827,7 @@ async function inputFor(ctx: Ctx, teamId: number) {
     blocks: blocks.map((b: any) => ({ ...b, pattern: b.pattern || [] })),
     sessions: sessions.map((s: any) => ({ ...s, items: items.filter((i: any) => i.session_id === s.id) })),
     changes: changes || [], notes: notes || [], exercises: exercises || [],
+    groups: groups.map((g: any) => ({ ...g, pattern: g.pattern || [] })),
   };
 }
 
