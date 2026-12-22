@@ -51,7 +51,7 @@
 
   // ---- state ----
   let sb = null, D = null;
-  const PAGES = [['overview', 'Overview'], ['block', 'Block'], ['groups', 'Groups'], ['programmes', 'Programmes'], ['testing', 'Testing'], ['publish', 'Check and publish'], ['during', 'During the block'], ['library', 'Exercise library']];
+  const PAGES = [['overview', 'Overview'], ['block', 'Block'], ['groups', 'Groups'], ['programmes', 'Programmes'], ['testing', 'Testing'], ['publish', 'Check and publish'], ['during', 'During the block'], ['library', 'Exercises']];
   const STEPS = ['block', 'groups', 'programmes', 'testing', 'publish'];
   let gtab = null, editSess = false, sel = new Set(), hintTest = '', pvGroup = '';
   const PL = {};          // the team's diary players, loaded once per team
@@ -179,9 +179,9 @@
           ${t ? `<label class="hsel"><span>Block</span><select id="blockpick" aria-label="Block">${blocksOf(teamId).map(x => `<option value="${x.id}"${x.id === blockId ? ' selected' : ''}>${esc(x.name)} · ${short(x.start_on)} to ${short(endOf(x))}</option>`).join('')}<option value="new">+ New block…</option></select></label>` : ''}
           ${pubState}
         </div>
-        <div class="me"><span class="em">${esc(D.me)}<br></span><button class="lnk" data-page="library">Exercise library</button> · <a href="../dashboard/">Dashboard</a> · <a href="./" title="The old layout, on the same data">Old layout</a> · <button id="out">Sign out</button></div>
+        <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../dashboard/">Dashboard</a> · <a href="./" title="The old layout, on the same data">Old layout</a> · <button id="out">Sign out</button></div>
       </div>
-      <nav class="rail"><button class="st home${page === 'overview' ? ' on' : ''}" data-page="overview"><i>⌂</i>Overview</button>${rail}
+      <nav class="rail"><button class="st home${page === 'overview' ? ' on' : ''}" data-page="overview"><i>⌂</i>Overview</button><button class="st home lib${page === 'library' ? ' on' : ''}" data-page="library" title="The club's exercises, shared by every team"><i>☰</i>Exercises</button>${rail}
         <button class="st after${page === 'during' ? ' on' : ''}" data-page="during">During the block: changes and notes</button></nav></header>
       <main class="wrap" id="page"></main>`;
     if (!t) { $('#page').innerHTML = '<div class="card empty">None of your teams has the diary switched on yet.</div>'; return; }
