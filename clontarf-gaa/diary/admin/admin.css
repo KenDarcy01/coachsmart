@@ -112,15 +112,16 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--red); outli
 /* ---- weekly pattern: session library + a column per day (drag and drop, or tap then tap) ---- */
 .kind-gym { --c: var(--gym); } .kind-speed { --c: var(--speed); } .kind-run { --c: var(--run); } .kind-test { --c: #7a4bc2; }
 .pboard { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
-.plib { position: sticky; top: 120px; background: var(--red); color: #fff; border-radius: 12px; padding: 12px; }
+.plib { position: sticky; top: 120px; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px; }
 .plib h3 { margin: 0 0 4px; color: #fff; }
 .plib h3 small { text-transform: none; letter-spacing: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; color: rgba(255,255,255,.7); }
 .plib .help { font-size: 13px; margin-bottom: 6px; color: rgba(255,255,255,.75); }
-.plib .lchip { color: var(--ink); border-color: transparent; border-left-color: var(--c); }
+.plib .lchip { color: var(--ink); border: 1px solid transparent; }
+.plib .lchip:hover { border-color: #fff; }
 .lchip { --c: var(--gym); display: flex; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--rule); border-left: 6px solid var(--c); border-radius: 10px; padding: 8px 9px; margin: 6px 0; cursor: grab; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
 .lchip:hover { border-color: var(--c); box-shadow: 0 2px 8px rgba(27,58,107,.12); }
 .lchip:focus-visible { outline: 3px solid var(--navy); outline-offset: 1px; }
-.lchip.picked { outline: 3px solid var(--red); outline-offset: 1px; }
+.lchip.picked { outline: 3px solid #7FB2F0; outline-offset: 1px; }
 .lchip .grip { color: #a3abbd; font-size: 14px; letter-spacing: -2px; }
 .lchip .nm { min-width: 0; }
 .lchip b { display: block; font-size: 14px; line-height: 1.25; }
@@ -140,12 +141,12 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--red); outli
 .dz .load { height: 4px; border-radius: 0; background: #e4e8f1; margin: 0 -8px 8px; overflow: hidden; }
 .dz .load b { display: block; height: 100%; background: var(--navy); }
 .dz.over { background: var(--navy-soft); border-color: var(--navy); border-style: dashed; }
-.dz.target { border-color: var(--red); border-style: dashed; background: var(--red-soft); cursor: pointer; }
+.dz.target { border-color: #2B6CB0; border-style: dashed; background: var(--navy-soft); cursor: pointer; }
 .dz .off { color: var(--muted); font-style: italic; font-size: 13px; margin: 4px 4px 8px; }
 .dz .drop { margin-top: auto; border: 2px dashed #cdd5e6; border-radius: 10px; color: var(--muted); text-align: center; font-size: 12px; padding: 8px 4px; }
-.dz.target .drop { border-color: var(--red); color: var(--red-dark); font-weight: 600; }
+.dz.target .drop { border-color: #2B6CB0; color: var(--navy); font-weight: 600; }
 .dz .addnote { align-self: center; margin-top: 4px; font-size: 12px; }
-.sc { --c: var(--gym); background: #fff; border: 1px solid var(--rule); border-left: 5px solid var(--c); border-radius: 10px; padding: 7px 7px 6px; margin-bottom: 8px; cursor: grab; position: relative; }
+.sc { --c: var(--gym); background: #fff; border: 1px solid var(--rule); border-radius: 10px; padding: 7px 7px 6px; margin-bottom: 8px; cursor: grab; position: relative; }
 .sc.noteonly { --c: #a3abbd; background: #fbfbfd; }
 .sc.noteonly b { font-weight: 500; font-style: italic; }
 .sc.gone { --c: var(--red); cursor: default; }
