@@ -112,7 +112,7 @@ input:focus, select:focus, textarea:focus { outline: 2px solid var(--red); outli
 /* ---- weekly pattern: session library + a column per day (drag and drop, or tap then tap) ---- */
 .kind-gym { --c: var(--gym); } .kind-speed { --c: var(--speed); } .kind-run { --c: var(--run); } .kind-test { --c: #7a4bc2; }
 .pboard { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 14px; align-items: start; margin-bottom: 14px; }
-.plib { position: sticky; top: 120px; background: var(--navy); color: #fff; border-radius: 12px; padding: 12px; }
+.plib { position: sticky; top: 120px; background: var(--red); color: #fff; border-radius: 12px; padding: 12px; }
 .plib h3 { margin: 0 0 4px; color: #fff; }
 .plib h3 small { text-transform: none; letter-spacing: 0; font-family: -apple-system, "Segoe UI", Roboto, sans-serif; font-weight: 400; color: rgba(255,255,255,.7); }
 .plib .help { font-size: 13px; margin-bottom: 6px; color: rgba(255,255,255,.75); }
