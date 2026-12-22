@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Set a new password</title>
+<!-- ClubSmart password reset (2026-12-22). "Forgot password?" on the club
+     pages and on the pitch planner emails a link that lands here, not in the
+     old app. The person picks a new password and goes back to the club tool
+     they came from.
+     coachsmart.app/club/reset.html?club=ID&to=/club/pitches.html -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<style>
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-400-normal.woff2) format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:DM;src:url(/web/fonts/dm-sans-latin-700-normal.woff2) format('woff2');font-weight:700;font-display:swap}
+:root{--club:#1a1d23;--bg:#f3f4f7;--card:#fff;--text:#1a1d23;--muted:#667080;--good:#2f9e44;--bad:#d9363e}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+body{color:var(--text);font-family:DM,system-ui,sans-serif;font-size:15px;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+button,input{font:inherit;color:inherit}
+.lbox{background:var(--card);border-radius:18px;padding:28px;width:100%;max-width:380px;box-shadow:0 4px 24px #0001;border-top:5px solid var(--club)}
+.icrest{display:block;width:64px;height:64px;object-fit:contain;margin:0 auto 12px}
+h2{font-size:22px;margin-bottom:6px;text-align:center}
+p{color:var(--muted);font-size:14px;margin-bottom:18px;text-align:center;line-height:1.45}
+input{width:100%;background:#fff;border:1px solid #d6d9df;border-radius:10px;padding:12px 14px;margin-bottom:10px;font-size:16px}
+.btn{background:var(--club);color:#fff;border:0;border-radius:10px;padding:12px 16px;font-weight:700;cursor:pointer;width:100%}
+.btn:disabled{opacity:.6;cursor:default}
+.msg{font-size:14px;color:var(--bad);min-height:20px;margin-top:6px;text-align:center}.msg.ok{color:var(--good)}
+.link{display:block;margin:12px auto 0;background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;text-decoration:underline}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<form class="lbox" id="f">
+  <img class="icrest" id="crest" alt="" hidden>
+  <h2 id="title">Set a new password</h2>
+  <p id="intro">Checking your link…</p>
+  <div id="pwBox" hidden>
+    <input type="email" id="user" autocomplete="username" hidden>
+    <input id="pw" type="password" placeholder="New password" autocomplete="new-password">
+    <input id="pw2" type="password" placeholder="Type it again" autocomplete="new-password">
+  </div>
+  <div id="emBox" hidden>
+    <input id="email" type="email" placeholder="Email" autocomplete="username">
+  </div>
+  <button class="btn" id="go" type="submit" hidden>Save password</button>
+  <div class="msg" id="msg"></div>
+  <a class="link" id="back" hidden>Back to sign in</a>
+</form>
+<script>
+const sb = window.supabase.createClient('https://gyfporsbdftvtakdvukt.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4');
+const $ = id => document.getElementById(id);
+const P = new URLSearchParams(location.search);
+const clubId = Number(P.get('club')) || null;
+// Only ever send people back to a club tool on this site.
+const to = /^\/(club|lotto)\/[\w.\-\/]*$/.test(P.get('to') || '') ? P.get('to') : '/club/';
+const backUrl = to + (clubId ? '?club=' + clubId : '');
+// Read the link's result before the client tidies the address bar.
+const H = new URLSearchParams(location.hash.slice(1));
+const linkError = H.get('error_code') || H.get('error');
+const isRecovery = H.get('type') === 'recovery';
+$('back').href = backUrl;
+
+if (clubId) sb.rpc('club_brand', { p_club: clubId }).then(({ data }) => {
+  if (!data) return;
+  if (data.crest) { $('crest').src = data.crest; $('crest').hidden = false; }
+  if (data.primary_colour) document.documentElement.style.setProperty('--club', data.primary_colour);
+}, () => {});
+
+function msg(t, ok) { $('msg').textContent = t || ''; $('msg').className = 'msg' + (ok ? ' ok' : ''); }
+let mode = '';
+function askPassword(email) {
+  mode = 'pw';
+  $('intro').textContent = 'Choose a new password' + (email ? ' for ' + email : '') + '. Use at least 8 characters.';
+  if (email) $('user').value = email;
+  $('pwBox').hidden = false; $('emBox').hidden = true;
+  $('go').textContent = 'Save password'; $('go').hidden = false; $('pw').focus();
+}
+function askEmail(why) {
+  mode = 'email';
+  $('title').textContent = 'Reset your password';
+  $('intro').textContent = why || 'Type your email and we’ll send you a link to set a new password.';
+  $('pwBox').hidden = true; $('emBox').hidden = false;
+  $('go').textContent = 'Send me a link'; $('go').hidden = false; $('back').hidden = false;
+}
+
+(async () => {
+  if (linkError) {
+    history.replaceState(null, '', location.pathname + location.search);
+    return askEmail('That link has expired or was already used. Type your email and we’ll send you a new one.');
+  }
+  // The client signs in from the link's #access_token by itself.
+  const { data: { session } } = await sb.auth.getSession();
+  if (session && isRecovery) return askPassword(session.user.email);
+  if (session) { $('back').hidden = false; $('back').textContent = 'Back to the club tools'; return askPassword(session.user.email); }
+  askEmail();
+})();
+
+$('f').addEventListener('submit', async e => {
+  e.preventDefault(); msg('');
+  if (mode === 'email') {
+    const email = $('email').value.trim();
+    if (!email) return msg('Type your email first.');
+    $('go').disabled = true;
+    const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.href.split('#')[0] });
+    $('go').disabled = false;
+    return msg(error ? error.message : 'Check your email for a link to set a new password.', !error);
+  }
+  const pw = $('pw').value;
+  if (pw.length < 8) return msg('Use at least 8 characters.');
+  if (pw !== $('pw2').value) return msg('The two passwords don’t match.');
+  $('go').disabled = true; $('go').textContent = 'Saving…';
+  const { error } = await sb.auth.updateUser({ password: pw });
+  if (error) { $('go').disabled = false; $('go').textContent = 'Save password'; return msg(error.message); }
+  msg('Password saved. Taking you back…', true);
+  setTimeout(() => location.replace(backUrl), 900);
+});
+</script>
+</body>
+</html>

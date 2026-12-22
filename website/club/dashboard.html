@@ -347,7 +347,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('forgot').addEventListener('click', async () => {
   const email = $('email').value.trim();
   if (!email) return showLogin('Type your email first, then tap Forgot password.');
-  const { error } = await sb.auth.resetPasswordForEmail(email);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://coachsmart.app/club/reset.html?club=' + (clubId || '') + '&to=' + encodeURIComponent(location.pathname) });
   showLogin(error ? error.message : 'Check your email for a link to reset your password.', !error);
 });
 // ── Invite link: set up an account (Ken, 2026-11-16) ─────────────
@@ -390,17 +390,17 @@ async function inviteSetup(tok) {
     if (a.pitches_only ?? (a.can_dashboard === false)) {
       // Sign in here with the new password and carry the login over, so the
       // planner doesn't ask again (Ken 2026-11-23).
-      let href = a.planner;
+      let signedIn = false;
       if (!a.existing) {
         await sb.auth.signOut().catch(() => {});
         const { error: e2 } = await sb.auth.signInWithPassword({ email: a.email, password: pw });
-        if (!e2) href = await plannerLink(a.planner);
+        signedIn = !e2;
       }
       $('inviteForm').innerHTML = `${r.club.crest ? `<img class="icrest" src="${esc(r.club.crest)}" alt="">` : ''}
         <h2>You’re all set</h2>
-        <p>${href !== a.planner ? '' : a.existing ? 'Sign in with your usual CoachSmart password. ' : 'Sign in with ' + esc(a.email) + ' and the password you just chose. '}
+        <p>${signedIn ? '' : a.existing ? 'Sign in with your usual CoachSmart password. ' : 'Sign in with ' + esc(a.email) + ' and the password you just chose. '}
         On your phone, choose “Add to Home Screen” on the next page to keep the planner like an app.</p>
-        <a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(href)}">Open the pitch planner</a>`;
+        <a class="btn" style="display:block;text-align:center;text-decoration:none" href="${esc(a.planner)}"${signedIn ? ' data-handover' : ''}>Open the pitch planner</a>`;
       $('inviteForm').onsubmit = e => e.preventDefault();
       return;
     }
@@ -415,6 +415,14 @@ async function inviteSetup(tok) {
 async function signOut() { await sb.auth.signOut(); location.reload(); }
 // The planner is another website with its own login store: hand this login
 // over in the link's #fragment (never sent to a server; the planner wipes it).
+// Added only at the moment of the click (2026-12-22): a copied link never
+// carries anyone's login.
+document.addEventListener('click', async e => {
+  const l = e.target.closest && e.target.closest('a[data-handover]');
+  if (!l) return;
+  e.preventDefault();
+  location.href = await plannerLink(l.href);
+});
 async function plannerLink(url) {
   try {
     const { data: { session } } = await sb.auth.getSession();
@@ -435,8 +443,8 @@ async function boot() {
   sb.rpc('spend_has_access').then(({ data }) => { spendOn = data === true; if (spendOn && D) { const l = document.querySelector('.band .links'); if (l && !l.querySelector('.spendl')) l.insertAdjacentHTML('afterbegin', spendLink()); } }, () => {});
   if (!myClubs.length && (data.pitch_clubs || []).length) {
     const pc = data.pitch_clubs[0];
-    const link = await plannerLink(`https://coachsmart-v3.web.app/pitches?club=${pc}&look=club`);
-    $('app').innerHTML = `<div class="state">Your account is for the club’s pitch planner, not this dashboard.<br><br><a class="btn" style="display:inline-block;text-decoration:none" href="${esc(link)}">Open the pitch planner</a><br><br><button class="link" onclick="signOut()">Sign out</button></div>`;
+    const link = `https://coachsmart-v3.web.app/pitches?club=${pc}&look=club`;
+    $('app').innerHTML = `<div class="state">Your account is for the club’s pitch planner, not this dashboard.<br><br><a class="btn" style="display:inline-block;text-decoration:none" href="${esc(link)}" data-handover>Open the pitch planner</a><br><br><button class="link" onclick="signOut()">Sign out</button></div>`;
     return;
   }
   if (!myClubs.length) return state('This dashboard is for club officers, and ' + (session.user.email || 'this account') + ' isn’t one yet. Sign in with a SuperUser account, or ask CoachSmart to add you as an officer of your club.', true);

@@ -186,7 +186,7 @@ $('loginForm').addEventListener('submit', async e => {
 $('forgot').addEventListener('click', async () => {
   const email = $('email').value.trim();
   if (!email) return showLogin('Type your email first, then tap Forgot password.');
-  const { error } = await sb.auth.resetPasswordForEmail(email);
+  const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: 'https://coachsmart.app/club/reset.html?club=' + (clubId || '') + '&to=' + encodeURIComponent(location.pathname) });
   showLogin(error ? error.message : 'Check your email for a link to reset your password.', !error);
 });
 async function signOut() { await sb.auth.signOut(); location.reload(); }
