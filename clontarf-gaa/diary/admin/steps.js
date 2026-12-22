@@ -1,7 +1,11 @@
-// Diary admin, step by step (2026-12-22, Ken: "more sequential and clear", players in groups).
-// A fork of admin.js on the same data and edge function: each block is built in numbered
-// steps (Block, Groups, Programmes per group, Testing, Check and publish), then run with
-// "During the block". The old layout (admin/index.html) still works on the same data.
+// Diary admin, step by step (2026-12-22, Ken: "more sequential and clear", players in groups;
+// then "dummy proof": the guided build). A fork of admin.js on the same data and edge function.
+//   #overview   the block's home: the whole block on one page, and what is left to do
+//   #block #sessions #groups #programmes #testing #publish
+//               the guided build: one question per screen, Back / Save and continue at the
+//               bottom (Dates, Sessions and what's in each, Groups, The week, Test days, Send)
+//   #library    the club's exercises, tests and batteries      #during  changes and notes
+// The old layout (admin/index.html) still works on the same data.
 // Club diary admin webpage. Sign in with CoachSmart; the diary-admin edge function
 // answers diary admins only, for the teams they cover in one club.
 //
@@ -51,8 +55,9 @@
 
   // ---- state ----
   let sb = null, D = null;
-  const PAGES = [['overview', 'Overview'], ['block', 'Block'], ['groups', 'Groups'], ['programmes', 'Programmes'], ['testing', 'Testing'], ['publish', 'Check and publish'], ['during', 'During the block'], ['library', 'Exercises']];
-  const STEPS = ['block', 'groups', 'programmes', 'testing', 'publish'];
+  const PAGES = [['overview', 'The block'], ['block', 'Dates'], ['sessions', 'Sessions'], ['groups', 'Groups'], ['programmes', 'The week'], ['testing', 'Test days'], ['publish', 'Send to players'], ['during', 'During the block'], ['library', 'Exercises and tests']];
+  const STEPS = ['block', 'sessions', 'groups', 'programmes', 'testing', 'publish'];
+  let sessFrom = 'sessions', libTab = 'exercises', sbSearch = '';   // where a session was opened from; the library's tab; the builder's search
   let gtab = null, editSess = false, sel = new Set(), hintTest = '', pvGroup = '';
   const PL = {};          // the team's diary players, loaded once per team
   let page = pageFromHash();
@@ -162,14 +167,26 @@
   function draw() {
     if (!D) return;
     const t = team(), b = t ? block() : null, st = t && b ? status() : null;
-    const rail = STEPS.filter(k => k !== 'testing' || showTesting()).map((k, i) => {
-      const done = st && st[k].done && !(k === 'groups' && st.groups.optional);
-      return `<button class="st${page === k ? ' on' : ''}${done ? ' done' : ''}" data-page="${k}"><i>${done && page !== k ? '✓' : i + 1}</i>${esc(PAGES.find(p => p[0] === k)[1])}</button>`;
-    }).join('');
+    if (page === 'testing' && !showTesting()) page = 'overview';
+    const guided = !!(t && b && STEPS.includes(page));
+    if (page !== 'sessions') editSess = false;
     const pubState = !t ? '' : t.unpublished
       ? `<span class="pubnote"><i></i>${t.published_at ? 'Changes not published' : 'Not published yet'}</span>`
       : t.published_at ? `<span class="state ok" title="${esc(t.published_by || '')}">✓ Published ${esc(ago(t.published_at))}</span>` : '';
-    $('#app').innerHTML = `
+    // Building a block: one question per screen, a progress line, Back and Continue at the bottom.
+    const at = guided ? stepList().indexOf(page) : -1;
+    const head = guided ? `
+      <header class="top gtop"><div class="top-in">
+        <img src="../icons/crest-white-edge.png" alt="">
+        <div class="tt"><div class="club">${esc(teamShort(t.name))}</div><h1>Building: ${esc(b.name)}</h1></div>
+        <span class="spacer"></span><span class="gpill">${short(b.start_on)} to ${short(endOf(b))} · ${b.weeks} week${b.weeks === 1 ? '' : 's'}</span>
+        <button type="button" class="glater" data-glater>Save and finish later</button>
+      </div></header>
+      <nav class="prog" aria-label="Steps to build the block">${stepList().map((k, i) => {
+        const done = st[k].done;
+        return `<button type="button" class="p${page === k ? ' on' : done ? ' done' : i < at ? ' skip' : ''}${i <= at ? ' reach' : ''}" data-page="${k}"${page === k ? ' aria-current="step"' : ''}><i>${done && page !== k ? '✓' : i + 1}</i>${esc(label(k))}</button>`;
+      }).join('')}</nav>`
+      : `
       <header class="top"><div class="top-in">
         <img src="../icons/crest-white-edge.png" alt="">
         <div class="tt"><div class="club">${esc(D.club.name)}</div><h1>Diary admin</h1></div>
@@ -181,28 +198,74 @@
         </div>
         <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../dashboard/">Dashboard</a> · <a href="./" title="The old layout, on the same data">Old layout</a> · <button id="out">Sign out</button></div>
       </div>
-      <nav class="rail"><button class="st home${page === 'overview' ? ' on' : ''}" data-page="overview"><i>⌂</i>Overview</button><button class="st home lib${page === 'library' ? ' on' : ''}" data-page="library" title="The club's exercises, shared by every team"><i>☰</i>Exercises</button>${rail}
-        <button class="st after${page === 'during' ? ' on' : ''}" data-page="during">During the block: changes and notes</button></nav></header>
-      <main class="wrap" id="page"></main>`;
+      <nav class="rail"><button class="st home${page === 'overview' ? ' on' : ''}" data-page="overview"><i>⌂</i>The block</button>
+        <button class="st home${page === 'library' ? ' on' : ''}" data-page="library" title="The club's exercises${showTesting() ? ' and tests' : ''}, shared by every team"><i>☰</i>${showTesting() ? 'Exercises and tests' : 'Exercises'}</button>
+        <button class="st after${page === 'during' ? ' on' : ''}" data-page="during">During the block: changes and notes</button></nav></header>`;
+    $('#app').innerHTML = `${head}<main class="wrap${guided ? ' gstage' : ''}" id="page"></main>${guided ? '<div class="gfoot" id="gfoot"></div>' : ''}`;
     if (!t) { $('#page').innerHTML = '<div class="card empty">None of your teams has the diary switched on yet.</div>'; return; }
     if (!b && page !== 'library') { noBlock(); return; }
-    ({ overview, block: blockStep, groups: groupsPage, programmes, testing, publish: preview, during: changes, library: exercises })[page === 'testing' && !showTesting() ? 'overview' : page]();
-    if (st && !['overview', 'library', 'during'].includes(page) && !editSess) {
-      const n = nextStep(st);
-      if (n && n.page !== page) $('#page').insertAdjacentHTML('afterbegin', nextBar(n));
+    ({ overview, block: blockStep, sessions: sessionsStep, groups: groupsPage, programmes, testing: testDaysStep, publish: preview, during: changes, library })[page]();
+  }
+  // ---- the guided steps: helpers ----
+  const stepList = () => STEPS.filter(k => k !== 'testing' || showTesting());
+  const stepNo = k => stepList().indexOf(k) + 1;
+  const label = k => PAGES.find(p => p[0] === k)[1];
+  // "Step 2 of 6" above each question (extra is HTML).
+  const kick = (k, extra = '') => `<div class="kicker">Step ${stepNo(k)} of ${stepList().length}${extra ? ' · ' + extra : ''}</div>`;
+  // The bar at the bottom of a step: Back, a note, and the one main button (next is HTML).
+  function gfoot(o = {}) {
+    const el = $('#gfoot'); if (!el) return;
+    el.innerHTML = `<div class="gfoot-in"><button type="button" class="btn ghost big" data-gback>← ${esc(o.back || 'Back')}</button>
+      <span class="note">${o.note || ''} <span class="st${dirty ? ' dirty' : ''}">${dirty ? 'Changes not saved yet' : ''}</span></span>
+      ${o.second ? `<button type="button" class="btn ghost big" data-gsecond>${esc(o.second)}</button>` : ''}
+      <button type="button" class="btn big go" ${o.attr || 'data-gnext'}${o.disabled ? ' disabled' : ''}>${o.next || 'Save and continue →'}</button></div>`;
+  }
+  // Go to a page (or into one session's builder). The caller has saved or asked first.
+  function go(p, o = {}) {
+    page = p; editSess = !!o.sess;
+    if (o.sess) { sessionId = o.sess; sessFrom = o.from || 'sessions'; }
+    if (o.gid !== undefined) gtab = o.gid;
+    F = null; dirty = false; picked = null;
+    history.replaceState(null, '', '#' + p); draw(); window.scrollTo(0, 0);
+  }
+  async function saveCurrent() {
+    if (!dirty || !F) return true;
+    return F._kind === 'session' ? await saveSession() : await saveBlock();
+  }
+  async function gNext() {
+    const list = stepList(), i = list.indexOf(page), b = block();
+    if (page === 'sessions' && editSess) return finishSession(true);
+    if (page === 'block' && F) {
+      if (!String(F.name || '').trim()) { toast('Give the block a name.'); return; }
+      if (F.start_on && dow(F.start_on) !== 1) { toast(`A block starts on a Monday. ${short(F.start_on)} is a ${DOWL[dow(F.start_on) - 1]}.`, 6000); return; }
     }
+    if (!(await saveCurrent())) return;
+    if (page === 'programmes') {
+      const gs = groupsOf(b.id), g = gs.findIndex(x => String(x.id) === String(gtab));
+      if (g > -1 && g < gs.length - 1) { gtab = gs[g + 1].id; F = null; draw(); window.scrollTo(0, 0); return; }
+    }
+    go(list[i + 1] || 'overview');
+  }
+  function gBack() {
+    if (!leave()) return;
+    if (page === 'sessions' && editSess) { go(sessFrom); return; }
+    const list = stepList(), i = list.indexOf(page);
+    if (page === 'programmes') {
+      const gs = groupsOf(block().id), g = gs.findIndex(x => String(x.id) === String(gtab));
+      if (g > 0) { gtab = gs[g - 1].id; F = null; draw(); window.scrollTo(0, 0); return; }
+    }
+    go(i > 0 ? list[i - 1] : 'overview');
   }
   const body = html => { $('#page').innerHTML = html; };
   function setDirty(on = true) {
     dirty = on;
-    const st = $('.savebar .st');
-    if (st) { st.textContent = on ? 'Changes not saved yet' : 'All saved'; st.classList.toggle('dirty', on); }
+    $$('.savebar .st, .gfoot .st').forEach(st => { st.textContent = on ? 'Changes not saved yet' : st.closest('.gfoot') ? '' : 'All saved'; st.classList.toggle('dirty', on); });
     const b = $('.savebar [data-save]'); if (b) b.disabled = !on;
   }
   // A failed save says why next to the Save button, and stays until the next change.
   function saveError(e) {
     toast(e.message, 7000);
-    const st = $('.savebar .st'); if (st) { st.textContent = 'Not saved: ' + e.message; st.classList.add('dirty'); }
+    $$('.savebar .st, .gfoot .st').forEach(st => { st.textContent = 'Not saved: ' + e.message; st.classList.add('dirty'); });
   }
   const savebar = (label, extra = '') => `<div class="savebar"><button class="btn save" data-save ${dirty ? '' : 'disabled'}>${label}</button>
     <span class="st${dirty ? ' dirty' : ''}">${dirty ? 'Changes not saved yet' : 'All saved'}</span><span class="spacer"></span>${extra}</div>`;
@@ -224,7 +287,7 @@
   });
   document.addEventListener('change', e => {
     const el = e.target, p = el.dataset && el.dataset.bind;
-    if (p && F && (el.type === 'checkbox' || el.tagName === 'SELECT')) { setPath(F, p, el.type === 'checkbox' ? el.checked : el.value); setDirty(true); }
+    if (p && F && (el.type === 'checkbox' || el.tagName === 'SELECT')) { setPath(F, p, el.type === 'checkbox' ? el.checked : el.value); setDirty(true); if (el.closest('.lg')) el.classList.toggle('on', !!el.value); }
   });
 
   // ---- popups ----
@@ -341,78 +404,114 @@
     const weeks = gs.length ? gs.map(g => ({ name: g.name, colour: g.colour, id: g.id, pattern: g.pattern || [] })) : [{ name: 'Everyone', id: null, pattern: b.pattern || [] }];
     const progs = weeks.map(w => {
       const used = ss.filter(s => weekIds(w.pattern).has(String(s.id)));
-      const notReady = used.filter(s => !s.ready);
-      return { ...w, used, notReady, ok: used.length > 0 && !notReady.length };
+      return { ...w, used, ok: used.length > 0 };
     });
+    const todo = ss.filter(s => !s.ready);
     const inBlock = showTesting() && D.testing ? D.testing.days.filter(d => d.team_id === teamId && d.day >= b.start_on && d.day <= endOf(b)).sort((x, y) => x.day.localeCompare(y.day)) : [];
     return {
-      block: { done: !!b.name, text: `${b.weeks} weeks, ${short(b.start_on)} to ${shortY(endOf(b))}${b.aim ? ` · aim: “${b.aim}”` : ''}` },
+      block: { done: !!b.name, text: `${b.weeks} week${b.weeks === 1 ? '' : 's'}, ${DOWL[0]} ${short(b.start_on)} to ${DOWL[6]} ${shortY(endOf(b))}` },
+      sessions: { done: ss.length > 0 && !todo.length, list: ss, todo },
       groups: {
-        done: !gs.length || (pl !== null && unplaced === 0), unplaced, optional: !gs.length,
-        text: !gs.length ? 'No groups: everyone follows one week. Add groups to give players different programmes.'
+        done: !gs.length || (pl !== null && unplaced === 0), unplaced, optional: !gs.length, n: gs.length,
+        text: !gs.length ? 'Everyone does the same week.'
           : pl === null ? `${gs.length} groups` : `${gs.length} groups · ${placed} of ${pl.length} players placed${unplaced ? ` · ${unplaced} not placed yet (they get ${gs[0].name}'s week)` : ''}`
       },
-      programmes: { done: progs.every(p => p.ok), progs, text: progs.map(p => `${p.name}: ${p.ok ? 'ready' : !p.used.length ? 'no week yet' : `${p.notReady.length} session${p.notReady.length === 1 ? '' : 's'} not ready`}`).join(' · ') },
-      testing: { done: !showTesting() || inBlock.length > 0, days: inBlock, text: !showTesting() ? 'Testing is off for this team.' : inBlock.length ? `${inBlock.length} test day${inBlock.length === 1 ? '' : 's'} in this block: ${inBlock.map(d => short(d.day)).join(', ')}` : 'No test day in this block yet (optional).' },
-      publish: { done: b.ready && !t.unpublished && !!t.published_at, ready: b.ready, text: !b.ready ? 'Not marked ready yet: players won\'t get this block until it is.' : t.unpublished || !t.published_at ? 'Ready. Check the preview, then publish.' : `Published ${ago(t.published_at)}. Nothing changed since.` }
+      programmes: { done: progs.every(p => p.ok), progs },
+      testing: { done: true, optional: !inBlock.length, days: inBlock },
+      publish: { done: b.ready && !t.unpublished && !!t.published_at, ready: b.ready, can: progs.some(p => p.ok) }
     };
   }
-  function nextStep(st) {
-    const b = block();
-    if (st.groups.unplaced) return { page: 'groups', title: `Place ${st.groups.unplaced} player${st.groups.unplaced === 1 ? '' : 's'} in a group`, sub: 'Until you do, they get the first group\'s week.', btn: 'Open Groups' };
-    const p = st.programmes.progs.find(x => !x.ok);
-    if (p) return { page: 'programmes', gid: p.id, title: `Next: finish ${p.id ? `the ${p.name} group's` : 'the'} week`, sub: !p.used.length ? 'It has no sessions on any day yet.' : `Not ready yet: ${p.notReady.map(s => s.name).join(', ')}. Open each one and tick Ready.`, btn: p.id ? `Open ${p.name}` : 'Open Programmes' };
-    if (!st.publish.ready) return { page: 'publish', title: 'Next: check the preview and mark the block ready', sub: `${b.name} stays a draft until you do.`, btn: 'Check and publish' };
-    if (!st.publish.done) return { page: 'publish', title: 'Next: publish', sub: 'Check the preview as a player from each group, then publish once for the whole team.', btn: 'Check and publish' };
-    return null;
+  // What is still missing, as jobs with a link each.
+  function todos(st) {
+    const out = [];
+    if (!st.sessions.list.length) out.push({ text: 'Add your first session', page: 'sessions' });
+    st.sessions.todo.forEach(s => out.push({ text: s.items.length ? `Finish ${s.name}` : s.kind === 'gym' ? `Add exercises to ${s.name}` : `Fill in ${s.name}`, sess: s.id }));
+    if (st.groups.unplaced) out.push({ text: `Put ${st.groups.unplaced} player${st.groups.unplaced === 1 ? '' : 's'} in a group`, page: 'groups' });
+    if (st.sessions.list.length) st.programmes.progs.filter(p => !p.ok).forEach(p => out.push({ text: p.id ? `Set ${p.name}'s week` : 'Put the sessions on days', page: 'programmes', gid: p.id }));
+    return out;
   }
-  const nextBar = n => `<div class="nextbar"><span class="ar">→</span><div><b>${esc(n.title)}</b><small>${esc(n.sub)}</small></div><button class="btn" data-go="${n.page}"${n.gid ? ` data-gid="${n.gid}"` : ''}>${esc(n.btn)}</button></div>`;
+  const KIND_ICON = { gym: '🏋️', run: '🏃', speed: '⚡' };
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const sessDesc = s => {
+    const n = s.items.length;
+    return `${KINDS[s.kind] || cap(s.kind)}${+s.minutes ? ` · ${+s.minutes} min` : ''} · ${n ? plural(n, 'exercise') : s.kind === 'gym' ? 'no exercises yet' : (s.note || '').trim() ? 'a note, no exercises' : 'nothing filled in yet'}`;
+  };
+  const sessTodo = s => s.items.length || (s.note || '').trim() ? 'Finish it' : s.kind === 'gym' ? 'Add exercises' : 'Fill it in';
 
   function noBlock() {
-    body(`<div class="card empty"><h2>${esc(teamShort(team().name))}</h2><p>No blocks yet. A block is a run of weeks (often 6) with one plan. Start one, then build it step by step.</p>
-      <button class="btn navy" data-newblock>+ New block</button></div>`);
+    body(`<div class="card empty"><h2>${esc(teamShort(team().name))}</h2><p>No blocks yet. A block is a run of weeks (often 6) with one plan. Start one and you are taken through it step by step.</p>
+      <button class="btn navy big" data-newblock>+ Start a block</button></div>`);
   }
 
-  // ---- Overview: the block's home page ----
+  // ---- The block's home page: the whole block on one page, and what is left to do ----
   function overview() {
-    const b = block(), st = status(), n = nextStep(st);
-    const row = (k, i, extra = '') => {
-      const x = st[k], done = x.done && !(k === 'groups' && x.optional);
-      return `<div class="srow"><div class="num${done ? ' d' : n && n.page === k ? ' now' : ''}">${done ? '✓' : i}</div>
-        <div><div class="t">${i} · ${esc(PAGES.find(p => p[0] === k)[1])}</div><div class="muted small">${esc(x.text)}</div>${extra}</div>
-        <button class="btn ${n && n.page === k ? 'navy' : 'ghost'}" data-page="${k}">${done ? 'Edit' : 'Open'}</button></div>`;
-    };
-    const progTable = `<table class="g"><thead><tr><th>${groupsOf(b.id).length ? 'Group' : 'Week'}</th><th>Players</th><th>Sessions</th><th>A typical week</th><th></th></tr></thead><tbody>
-      ${st.programmes.progs.map(p => {
-        const pl = players();
-        const count = !pl ? '' : p.id ? pl.filter(x => groupNow(x.user_id, b) === p.id || (!groupNow(x.user_id, b) && p.id === groupsOf(b.id)[0].id)).length : pl.length;
-        const days = [1, 2, 3, 4, 5, 6, 7].map(d => { const s = p.pattern.filter(x => +x.day === d && x.session_id).map(x => D.sessions.find(y => y.id === +x.session_id)).filter(Boolean)[0]; return s ? `<span class="kind-${esc(s.kind)}" title="${esc(DOWL[d - 1])}: ${esc(s.name)}">${esc((KINDS[s.kind] || s.kind).slice(0, 3))}</span>` : `<span class="o" title="${esc(DOWL[d - 1])}">–</span>`; }).join('');
-        return `<tr><td>${p.id ? `<i class="gdot" style="background:${esc(p.colour)}"></i>` : ''}<b>${esc(p.name)}</b></td><td>${count}</td><td class="small">${p.used.map(s => esc(s.name) + (s.ready ? '' : ' <span class="tag nr">not ready</span>')).join(', ') || '<span class="muted">none yet</span>'}</td>
-          <td><div class="wkmini">${days}</div></td><td>${p.ok ? '<span class="badge ready">✓ Ready</span>' : '<span class="badge draft">Not finished</span>'}</td></tr>`;
-      }).join('')}</tbody></table>`;
-    body(`${n ? nextBar(n) : `<div class="nextbar ok"><span class="ar">✓</span><div><b>All done and published</b><small>For one-off swaps (a match, a holiday) use During the block.</small></div><button class="btn" data-go="during">During the block</button></div>`}
-      <section class="card"><div class="ch"><h2>${esc(b.name)}</h2><span class="muted small">${b.weeks} weeks · ${DOWL[0]} ${short(b.start_on)} to ${DOWL[6]} ${shortY(endOf(b))}${b.plan_by ? ' · Plan by ' + esc(b.plan_by) : ''}</span></div>
-        <div class="ovsteps">${row('block', 1)}${row('groups', 2)}${row('programmes', 3, progTable)}${showTesting() ? row('testing', 4) : ''}${row('publish', showTesting() ? 5 : 4)}</div>
-      </section>`);
+    const b = block(), t = team(), st = status(), td = todos(st), list = stepList();
+    const doneN = list.filter(k => st[k].done).length, pct = Math.round(doneN / list.length * 100);
+    const num = k => st[k].done ? '<div class="num d">✓</div>' : k === 'publish' ? `<div class="num lock">${stepNo(k)}</div>` : `<div class="num todo">${stepNo(k)}</div>`;
+    const row = (k, tag, inner, btn, cls = '') => `<div class="hrow${cls}">${num(k)}<div class="bd"><h3>${stepNo(k)} · ${esc(label(k))}${tag}</h3>${inner}</div>${btn}</div>`;
+    const opt = '<span class="tg opt">Optional</span>';
+    const ss = st.sessions.list;
+    const sessRows = ss.length ? `<div class="mini">${ss.map(s => `<div><span><b>${esc(s.name)}</b> · ${esc(sessDesc(s).replace(/^[^·]+· /, ''))}</span>
+        ${s.ready ? '<span class="tg ok">✓ Done</span>' : '<span class="tg todo">To do</span>'}
+        <button type="button" class="btn ${s.ready ? 'ghost' : 'navy'} sm" data-editsess="${s.id}">${s.ready ? 'Change' : sessTodo(s)}</button></div>`).join('')}</div>` : '';
+    const strip = p => `<div class="wk">${[1, 2, 3, 4, 5, 6, 7].map(d => {
+      const day = p.pattern.filter(x => +x.day === d && x.session_id).map(x => ss.find(y => String(y.id) === String(x.session_id))).filter(Boolean);
+      return day.length ? `<div class="kind-${esc(day[0].kind)} s"><b>${DOW[d - 1]}</b>${esc(day[0].name)}${day.length > 1 ? ` +${day.length - 1}` : ''}</div>` : `<div><b>${DOW[d - 1]}</b>Rest</div>`;
+    }).join('')}</div>`;
+    const weekInner = st.programmes.progs.map(p => `${p.id ? `<p class="gname"><i class="gdot" style="background:${esc(p.colour)}"></i><b>${esc(p.name)}</b>${p.ok ? '' : ' <span class="tg todo">No sessions yet</span>'}</p>` : ''}${p.ok || !p.id ? strip(p) : ''}`).join('');
+    const nWeek = st.programmes.progs[0].pattern.filter(x => x.session_id).length;
+    const tdays = st.testing.days;
+    const pub = st.publish;
+    const pubText = pub.done ? `Published ${esc(ago(t.published_at))}. Players have this block.`
+      : !pub.can ? `Look at it the way a player will, then publish. Put a session on a day first (step ${stepNo('programmes')}).`
+      : st.sessions.todo.length ? `Look at it the way a player will, then publish. ${plural(st.sessions.todo.length, 'session')} not finished: players see only the note for those until you finish them.`
+      : t.published_at && b.ready ? 'You have changes players have not got yet. Check them and publish.' : 'Look at it the way a player will, then publish.';
+    body(`<div class="home"><div>
+      <h2 class="q">${esc(b.name)}</h2>
+      <p class="lead">${pub.done && !td.length ? 'All done and published. Change any part below, or use During the block for one-off swaps.' : 'Work down the page. Green is done, amber needs you.'}</p>
+      <section class="card hcard">
+        ${row('block', '', `<p>${esc(st.block.text)}${b.aim ? ` · aim: “${esc(b.aim)}”` : ''}</p>`, '<button type="button" class="btn ghost" data-page="block">Change</button>')}
+        ${row('sessions', ss.length && st.sessions.todo.length ? ` <span class="tg todo">${st.sessions.todo.length} to finish</span>` : '',
+          `<p>${ss.length ? 'The workouts in this block. Each needs filling in before players can see it.' : 'The workouts in this block, like Gym 1 or an easy run. None yet.'}</p>${sessRows}
+           <p class="addline"><button type="button" class="btn ghost dashed sm" data-page="sessions">+ Add a session</button></p>`, '', st.sessions.done ? '' : ' todo')}
+        ${row('groups', st.groups.optional ? ' ' + opt : st.groups.unplaced ? ` <span class="tg todo">${st.groups.unplaced} to place</span>` : '', `<p>${esc(st.groups.text)}</p>`,
+          `<button type="button" class="btn ghost" data-page="groups">${st.groups.n ? 'Change' : 'Split players into groups'}</button>`, st.groups.done ? '' : ' todo')}
+        ${row('programmes', '', `<p>${st.groups.n ? 'Each group has its own week, the same every week of the block.' : nWeek ? `${plural(nWeek, 'session')} a week, the same every week of the block.` : 'No sessions on any day yet.'}</p>${weekInner}`,
+          '<button type="button" class="btn ghost" data-page="programmes">Change</button>', st.programmes.done ? '' : ' todo')}
+        ${showTesting() ? row('testing', ' ' + opt, `<p>${tdays.length ? tdays.map(d => `${DOW[dow(d.day) - 1]} ${short(d.day)}${d.name ? ` (${esc(d.name)})` : ''}`).join(' · ') : 'No test days in this block.'}</p>`,
+          `<button type="button" class="btn ghost" data-page="testing">${tdays.length ? 'Change' : 'Add a test day'}</button>`) : ''}
+        ${row('publish', '', `<p>${pubText}</p>`, `<button type="button" class="btn ${pub.done ? 'ghost' : ''}" data-page="publish"${pub.can ? '' : ' disabled'}>${pub.done ? 'See the preview' : 'Preview and publish'}</button>`)}
+      </section></div>
+      <aside>
+        <section class="card side"><div class="ring" style="--p:${pct}%"><span>${doneN} of ${list.length}</span></div>
+          <h3>${td.length ? `${plural(td.length, 'thing')} left to do` : pub.done ? 'All done and published' : 'Ready to send to players'}</h3>
+          ${td.map(x => `<div class="todo-li"><span class="dot"></span><span>${esc(x.text)}</span><button type="button" class="link" ${x.sess ? `data-editsess="${x.sess}"` : `data-go="${x.page}"${x.gid ? ` data-gid="${x.gid}"` : ''}`}>Do it →</button></div>`).join('')}
+          ${pub.done ? '' : `<button type="button" class="btn big wide" data-page="publish"${pub.can ? '' : ' disabled'}>Preview and publish</button>
+          <p class="small muted centre-t">Players see nothing new until you publish.</p>`}</section>
+        <section class="card side"><h3 class="l">Once the block is running</h3><p class="small muted">Swap a day for a match, add a note${st.groups.n ? ', or move a player to another group' : ''}.</p>
+          <button type="button" class="btn ghost" data-page="during">Changes and notes</button>
+          <p class="small" style="margin:14px 0 0"><button type="button" class="link" data-copyblock>Copy this block to make the next one</button></p></section>
+      </aside></div>`);
   }
 
   // ---- Step 1: the block's name, dates and aim ----
   function blockStep() {
     const b = block();
     if (!F || F._kind !== 'block' || F.id !== b.id) { F = { _kind: 'block', ...clone(b) }; dirty = false; }
-    body(`<section class="card narrowc"><div class="ch"><h2>1 · Block</h2><span class="muted small">${short(F.start_on)} to ${shortY(endOf({ start_on: F.start_on, weeks: +F.weeks || 1 }))}</span></div>
+    body(`${kick('block')}<h2 class="q">When does this block run?</h2>
+      <p class="lead">A block is a run of weeks with one plan. Players follow the same week all the way through it.</p>
+      <section class="card narrowc">
       <div class="grid3">
         <label class="f">Block name<input type="text" data-bind="name" value="${esc(F.name)}" maxlength="80"></label>
-        <label class="f">Starts (a Monday)<input type="date" data-bind="start_on" value="${esc(F.start_on)}" step="7"></label>
-        <label class="f">Weeks<input type="number" data-bind="weeks" value="${esc(F.weeks)}" min="1" max="52"></label>
+        <label class="f">Starts (a Monday)<input type="date" data-bind="start_on" value="${esc(F.start_on)}"></label>
+        <label class="f">How many weeks?<input type="number" data-bind="weeks" value="${esc(F.weeks)}" min="1" max="52"></label>
       </div>
       <div class="grid2">
-        <label class="f">Aim <small>(shown to players on Mondays)</small><input type="text" data-bind="aim" value="${esc(F.aim || '')}" maxlength="300"></label>
-        <label class="f">Plan by <small>(e.g. David Hare, Director of Sport)</small><input type="text" data-bind="plan_by" value="${esc(F.plan_by || '')}" maxlength="120"></label>
-      </div>
-      ${savebar('Save block', `<button class="link" data-copyblock>Copy to next block</button><button class="link danger" data-delblock>Delete block</button>`)}
-    </section>
-    <p class="muted small" style="max-width:640px">Next, step 2: decide whether players sit in groups with different programmes. Copy to next block copies the sessions, the groups and who is in them.</p>`);
+        <label class="f">Aim <small>(optional, shown to players on Mondays)</small><input type="text" data-bind="aim" value="${esc(F.aim || '')}" maxlength="300"></label>
+        <label class="f">Plan by <small>(optional, e.g. David Hare, Director of Sport)</small><input type="text" data-bind="plan_by" value="${esc(F.plan_by || '')}" maxlength="120"></label>
+      </div></section>
+      <p class="small"><button type="button" class="link" data-copyblock>Copy this block to make the next one</button> &nbsp;·&nbsp; <button type="button" class="link danger" data-delblock>Delete this block</button></p>`);
+    gfoot({ back: 'Back to the block' });
   }
 
   // ---- Step 2: groups ----
@@ -421,14 +520,15 @@
     const b = block(), gs = groupsOf(b.id), pl = players();
     const prev = blocksOf(teamId).filter(x => x.start_on < b.start_on && groupsOf(x.id).length).pop();
     if (!gs.length) {
-      body(`<section class="card narrowc"><h2>2 · Groups</h2>
-        <p>Right now everyone on ${esc(teamShort(team().name))} follows the same week in ${esc(b.name)}.</p>
-        <p class="help">Add groups when players need different programmes, for example Strength, Speed and Rehab. Each group gets its own week in step 3, and each player sees only their own group's plan. The first group you add starts with the week you already have.</p>
-        <div class="row"><button class="btn navy" data-addgroup>+ Add a group</button>${prev ? `<button class="btn ghost" data-copygroups="${prev.id}">Copy groups from ${esc(prev.name)}</button>` : ''}</div>
-      </section>`);
+      body(`${kick('groups')}<h2 class="q">Does everyone do the same week?</h2>
+        <p class="lead">Most teams do. Split players into groups only when they need different programmes, for example Strength, Speed and Rehab.</p>
+        <div class="opts"><div class="opt on"><i>✓</i><div><b>Yes, everyone does the same week</b><small>${pl ? `All ${pl.length} players` : 'Everyone'} on ${esc(teamShort(team().name))} get${pl ? '' : 's'} one plan. This is how it is now, so just continue.</small></div></div>
+          <button type="button" class="opt" data-addgroup><i>+</i><div><b>No, split players into groups</b><small>Each group gets its own week in the next step, and each player sees only their own group's plan. The first group starts with the week you already have.</small></div></button></div>
+        ${prev ? `<p class="small"><button type="button" class="link" data-copygroups="${prev.id}">Copy the groups from ${esc(prev.name)}</button></p>` : ''}`);
+      gfoot({ next: 'Continue →' });
       return;
     }
-    if (!pl) { body('<p class="muted">Loading players…</p>'); return; }
+    if (!pl) { body('<p class="muted">Loading players…</p>'); gfoot({ next: 'Continue →' }); return; }
     const tests = D.testing ? D.testing.tests.filter(t => pl.some(p => p.results[t.id] !== undefined)) : [];
     if (hintTest && !tests.some(t => String(t.id) === hintTest)) hintTest = '';
     const ht = tests.find(t => String(t.id) === hintTest);
@@ -443,7 +543,7 @@
         <div class="gh"><div><b>${esc(g.name)}</b><small>${(by[g.id] || []).length} player${(by[g.id] || []).length === 1 ? '' : 's'}${g.aim ? ' · ' + esc(g.aim) : ''}</small></div><button type="button" class="ged" data-editgroup="${g.id}" title="Rename, colour or delete" aria-label="Edit ${esc(g.name)}">✎</button></div>
         <div class="gb">${sortP(by[g.id]).map(chip).join('')}<button type="button" class="drop${sel.size ? ' live' : ''}" data-moveto="${g.id}">${esc(moving)}</button></div></div>`).join('');
     const un = by[0] || [];
-    body(`<div class="ch top2"><div><h2>2 · Groups in ${esc(b.name)}</h2>
+    body(`${kick('groups')}<div class="ch top2"><div><h2 class="q">Who is in each group?</h2>
         <p class="help">Tap players to pick them, then tap a group (or drag them). Moves count from ${effDay(b) === b.start_on ? `the start of the block (${short(b.start_on)})` : `today (${short(effDay(b))})`}; days before keep the group a player had, so their ticks still match.</p></div>
         <div class="row">${tests.length ? `<label class="hint">Show<select id="hinttest"><option value="">no test result</option>${tests.map(t => `<option value="${t.id}"${String(t.id) === hintTest ? ' selected' : ''}>${esc(t.name)}</option>`).join('')}</select></label>` : ''}
         ${sel.size ? `<button class="btn ghost" data-clearsel>Clear (${sel.size})</button>` : ''}</div></div>
@@ -454,6 +554,7 @@
           <button type="button" class="addg" data-addgroup>+ Add a group</button>
           <p class="muted small">Only players who have joined the diary are listed. New players show up under Not in a group.</p>
         </div></div>`);
+    gfoot({ note: un.length ? `<b class="amber">${plural(un.length, 'player')} not in a group yet.</b> Until you place them they get ${esc(gs[0].name)}'s week.` : 'Everyone is in a group.', next: 'Continue →' });
   }
   async function movePlayers(users, to) {
     const b = block();
@@ -483,43 +584,82 @@
     });
   }
 
-  // ---- Step 3: each group's week ----
-  function programmes() {
-    const b = block(), gs = groupsOf(b.id);
+  // ---- Step 2: the block's sessions, then one session's builder ----
+  function sessionsStep() {
+    const b = block(), ss = sessionsOf(b.id);
     if (editSess) {
-      const s = sessionsOf(b.id).find(x => x.id === sessionId);
-      if (!s && !(F && F._kind === 'session')) { editSess = false; return programmes(); }
-      if (s && (!F || F._kind !== 'session' || F.id !== s.id)) { F = toForm(s); dirty = false; }
-      body(`<section class="card" id="sessform">${sessionForm(b)}</section>`);
+      const s = ss.find(x => x.id === sessionId);
+      if (!s) { editSess = false; return sessionsStep(); }
+      if (!F || F._kind !== 'session' || F.id !== s.id) { F = toForm(s); dirty = false; }
+      body(`<div id="sessform">${sessionForm(b)}</div>`);
+      sessFoot();
       return;
     }
+    F = null; dirty = false;
+    const todo = ss.filter(s => !s.ready);
+    const card = s => `<div class="sess${s.ready ? '' : ' todo'}"><div class="ic kind-${esc(s.kind)}">${KIND_ICON[s.kind] || '•'}</div>
+      <div class="nm"><b>${esc(s.name)}</b><small>${esc(sessDesc(s))}</small></div>
+      ${s.ready ? `<span class="tg ok">✓ Done</span><button type="button" class="btn ghost" data-editsess="${s.id}">Change</button>`
+        : `<button type="button" class="btn navy" data-editsess="${s.id}">${sessTodo(s)} →</button>`}</div>`;
+    const others = D.sessions.some(s => s.block_id !== b.id && D.blocks.some(x => x.id === s.block_id));
+    body(`${kick('sessions')}<h2 class="q">What sessions will players do in this block?</h2>
+      <p class="lead">A session is one workout, like Gym 1 or an easy run. Add each one and fill in what's in it. You put them on days in step ${stepNo('programmes')}.</p>
+      <div class="sgrid">${ss.map(card).join('')}
+        <div class="sess add"><h3>+ Add ${ss.length ? 'another' : 'a'} session</h3>
+          <div class="chips">${['gym', 'run', 'speed'].map(k => `<button type="button" class="chip" data-newsess="${k}">${KIND_ICON[k]} ${KINDS[k]}</button>`).join('')}
+          ${others ? '<button type="button" class="chip dashed" data-copyfrom>Copy one from another block…</button>' : ''}</div></div>
+      </div>`);
+    gfoot({ note: !ss.length ? 'Add at least one session to carry on.' : todo.length ? `<b class="amber">${plural(todo.length, 'session')} still need${todo.length === 1 ? 's' : ''} filling in.</b> You can carry on and come back: players only see finished sessions.` : 'Every session is done.', next: 'Continue →' });
+  }
+  function sessFoot() {
+    const n = toItems(F).length;
+    gfoot({
+      back: sessFrom === 'programmes' ? 'Back to the week' : sessFrom === 'overview' ? 'Back to the block' : 'Back to sessions',
+      note: `${plural(n, 'exercise')}${+F.minutes ? ` · ${+F.minutes} min` : ''}`,
+      second: 'Save, not finished yet', next: `${esc(F.name || 'Session')} is done ✓`
+    });
+  }
+  // Save from the builder and go back to where it was opened from.
+  async function finishSession(done) {
+    if (!String(F.name || '').trim()) { toast('Give the session a name.'); return; }
+    if (done && !toItems(F).length && !String(F.note || '').trim()) { toast('Add at least one exercise, or a note telling players what to do.', 6000); return; }
+    const nm = F.name; F.ready = !!done;
+    if (!(await saveSession(true))) return;
+    go(sessFrom);
+    toast(done ? `${nm} is done.` : `${nm} saved. It still shows as not finished.`, 4000);
+  }
+
+  // ---- Step 4: each group's week ----
+  function programmes() {
+    const b = block(), gs = groupsOf(b.id);
     let g = gs.find(x => String(x.id) === String(gtab)) || gs[0] || null;
     gtab = g ? g.id : null;
     if (g && (!F || F._kind !== 'group' || F.id !== g.id)) { F = { _kind: 'group', ...clone(g) }; dirty = false; }
     if (!g && (!F || F._kind !== 'block' || F.id !== b.id)) { F = { _kind: 'block', ...clone(b) }; dirty = false; }
     const st = status();
-    const tabs = gs.length ? `<div class="gtabs">${gs.map(x => { const p = st.programmes.progs.find(y => y.id === x.id); return `<button type="button" class="gt${x.id === g.id ? ' on' : ''}" style="--gc:${esc(x.colour)}" data-gtab="${x.id}"><i></i>${esc(x.name)} <small>${p && p.ok ? '✓' : 'not finished'}</small></button>`; }).join('')}
+    const at = g ? gs.findIndex(x => x.id === g.id) : -1, nextG = g && at < gs.length - 1 ? gs[at + 1] : null;
+    const tabs = gs.length ? `<div class="gtabs">${gs.map(x => { const p = st.programmes.progs.find(y => y.id === x.id); return `<button type="button" class="gt${x.id === g.id ? ' on' : ''}" style="--gc:${esc(x.colour)}" data-gtab="${x.id}"><i></i>${esc(x.name)} <small>${p && p.ok ? '✓' : 'no sessions yet'}</small></button>`; }).join('')}
       ${gs.length > 1 ? `<label class="hint right">Copy another group's week<select id="copyweek"><option value="">Pick a group…</option>${gs.filter(x => x.id !== g.id).map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>` : '';
-    body(`${tabs}<section class="card" id="blockform">${programmeBoard()}</section>`);
+    body(`${kick('programmes')}<h2 class="q">${g ? `What does ${esc(g.name)}'s week look like?` : 'What does a week look like?'}</h2>
+      <p class="lead">Drag each session onto its day, or tap it and then tap a day. The week repeats for all ${b.weeks} weeks of the block.</p>
+      ${sessionsOf(b.id).length ? '' : `<div class="msg warn">This block has no sessions yet. <button type="button" class="link" data-page="sessions">Add them in step ${stepNo('sessions')}</button> first.</div>`}
+      ${tabs}<section class="card" id="blockform">${programmeBoard()}</section>`);
+    gfoot({ note: `${g && gs.length > 1 ? 'A session can be in more than one group\'s week. ' : ''}One-off swaps (a match, a holiday) go in During the block.`, next: nextG ? `Save and go to ${esc(nextG.name)}'s week →` : 'Save and continue →' });
   }
-  function programmeBoard() {
-    const b = block(), ss = sessionsOf(b.id), isG = F._kind === 'group';
-    const who = isG ? `${F.name}'s week` : 'The week';
-    return `<div class="ch"><h2>3 · ${esc(who)}</h2><span class="muted small">${isG ? `${esc(F.aim || '')}` : 'Everyone on the team'} · the same every week of the block</span></div>
-      <p class="help">Drag a session onto a day, or tap it and then a day. ✎ opens a session to change its exercises, doses and what players log. ${isG ? 'A session can be in more than one group\'s week: change it once and every group gets it.' : 'For different weeks for different players, add groups in step 2.'}</p>
-      ${patternBoard(ss)}
-      ${savebar(`Save ${isG ? esc(F.name) + "'s" : 'the'} week`, '')}`;
-  }
+  function programmeBoard() { return patternBoard(sessionsOf(block().id)); }
 
   // ---- clicks for the step pages ----
   async function stepClicks(q) {
-    const go = q('[data-go]');
-    if (go) { if (!leave()) return true; page = go.dataset.go; if (go.dataset.gid) gtab = +go.dataset.gid; editSess = false; F = null; history.replaceState(null, '', '#' + page); draw(); window.scrollTo(0, 0); return true; }
+    const gt0 = q('[data-go]');
+    if (gt0) { if (!leave()) return true; go(gt0.dataset.go, gt0.dataset.gid ? { gid: +gt0.dataset.gid } : {}); return true; }
     const gt = q('[data-gtab]');
     if (gt) { if (String(gtab) === gt.dataset.gtab || !leave()) return true; gtab = +gt.dataset.gtab; F = null; draw(); return true; }
     const es = q('[data-editsess]');
-    if (es) { if (!leave()) return true; sessionId = +es.dataset.editsess; editSess = true; F = null; draw(); window.scrollTo(0, 0); return true; }
-    if (q('[data-backprog]')) { if (!leave()) return true; editSess = false; F = null; draw(); return true; }
+    if (es) {
+      // Opening a session from the week keeps the week: it is saved first.
+      if (page === 'programmes' ? !(await saveCurrent()) : !leave()) return true;
+      go('sessions', { sess: +es.dataset.editsess, from: STEPS.includes(page) || page === 'overview' ? page : 'sessions' }); return true;
+    }
     if (q('[data-addgroup]')) { groupPop(null); return true; }
     const eg = q('[data-editgroup]'); if (eg) { groupPop(D.groups.find(x => x.id === +eg.dataset.editgroup)); return true; }
     const cg = q('[data-copygroups]');
@@ -531,11 +671,34 @@
     if (mt && sel.size) { movePlayers([...sel], mt.dataset.moveto); return true; }
     const pg = q('[data-pvgroup]');
     if (pg) { pvGroup = pg.dataset.pvgroup; $$('[data-pvgroup]').forEach(x => x.classList.toggle('on', x === pg)); sendPreviewReload(); return true; }
-    if (q('[data-markready]')) {
-      const b = block();
-      try { await call({ action: 'block_save', block: { ...b, ready: true } }); await load(true); toast(`${b.name} is ready. Check the preview, then publish.`); } catch (e) { toast(e.message, 7000); }
+    if (q('[data-gnext]')) { gNext(); return true; }
+    if (q('[data-gback]')) { gBack(); return true; }
+    if (q('[data-gsecond]')) { if (page === 'sessions' && editSess && F) finishSession(false); return true; }
+    if (q('[data-glater]')) { if (await saveCurrent()) go('overview'); return true; }
+    const ns = q('[data-newsess]'); if (ns) { newSessionPop(false, ns.dataset.newsess); return true; }
+    if (q('[data-copyfrom]')) { copyFromPop(); return true; }
+    const lt = q('[data-libtab]'); if (lt) { libTab = lt.dataset.libtab; draw(); return true; }
+    // The session builder
+    const md = q('[data-mode]');
+    if (md && F && F._kind === 'session') {
+      const m = md.dataset.mode;
+      if (m === F._mode) return true;
+      if (m === 'same') {
+        const differs = F.sections.some(sec => sec.rows.some(r => r.doses.slice(1).some(d => (d || '').trim())));
+        if (differs && !confirm('Use week 1\'s sets and reps for every week? The other weeks\' numbers are cleared.')) return true;
+        F.sections.forEach(sec => sec.rows.forEach(r => { r.doses = r.doses.slice(0, 1); }));
+        if (differs) dirty = true;
+      }
+      F._mode = m; redrawSession(); return true;
+    }
+    const la = q('[data-libadd]');
+    if (la && F && F._kind === 'session') {
+      const e = D.exercises.find(x => x.id === +la.dataset.libadd);
+      if (e) { F.sections[F._sec].rows.push({ exercise: e.name, rest: '', doses: [], log: '' }); dirty = true; redrawSession(); toast(`${e.name} added to ${secLabel(F._sec)}.`, 1600); }
       return true;
     }
+    const ad = q('[data-addto]');
+    if (ad && F && F._kind === 'session') { F._sec = +ad.dataset.addto; redrawSession(); const sr = $('#sbsearch'); if (sr) { sr.focus(); sr.select(); } toast(`Pick from the club exercises: they go into ${secLabel(F._sec)}.`, 2600); return true; }
     return false;
   }
   // The preview page reloads itself when a second preview arrives (account.js).
@@ -555,10 +718,10 @@
     const lib = `<aside class="plib"><h3>Sessions <small class="muted">in this block</small></h3>
       <p class="help hide-s">Drag one onto a day, or tap it and then tap a day.</p>
       <div class="plist">${ss.map(s => `<div class="lchip kind-${esc(s.kind)}${String(picked) === String(s.id) ? ' picked' : ''}" draggable="true" data-lib="${s.id}" role="button" tabindex="0" aria-pressed="${String(picked) === String(s.id)}">
-        <span class="grip" aria-hidden="true">⋮⋮</span><span class="nm"><b>${esc(s.name)}${s.ready ? '' : '<span class="tag nr">not ready</span>'}</b>
+        <span class="grip" aria-hidden="true">⋮⋮</span><span class="nm"><b>${esc(s.name)}${s.ready ? '' : '<span class="tag nr">not finished</span>'}</b>
         <small>${esc(KINDS[s.kind] || cap(s.kind || 'gym'))}${+s.minutes ? ` · ${+s.minutes} min` : ''}</small></span>
         <span class="n">${uses(s.id) ? `${uses(s.id)}× a week` : 'not used'}${alsoIn(s.id) ? `<em>also ${esc(alsoIn(s.id))}</em>` : ''}</span>
-        <button type="button" class="ed" data-editsess="${s.id}" title="Edit ${esc(s.name)}" aria-label="Edit ${esc(s.name)}">✎</button></div>`).join('') || '<p class="muted small">No sessions yet.</p>'}</div>
+        <button type="button" class="ed" data-editsess="${s.id}" title="Change what's in ${esc(s.name)}" aria-label="Change what's in ${esc(s.name)}">✎</button></div>`).join('') || '<p class="muted small">No sessions yet.</p>'}</div>
       <button type="button" class="newbtn" data-libnew>+ New session</button></aside>`;
     let total = 0; const kinds = {};
     const days = [1, 2, 3, 4, 5, 6, 7].map(d => {
@@ -669,16 +832,17 @@
         await call({ action: 'group_save', group: { id: F.id, pattern: pat(F.pattern) } });
         const nm = F.name; dirty = false; F = null;
         await load(true); toast(`${nm}'s week saved. Players see it once you publish.`);
-      } catch (e) { saveError(e); }
-      return;
+        return true;
+      } catch (e) { saveError(e); return false; }
     }
     const x = { ...F, weeks: +F.weeks, pattern: pat(F.pattern) };
     try {
       const j = await call({ action: 'block_save', block: x });
       dirty = false; F = null; blockId = j.block.id;
       await load(true);
-      toast(j.warnings && j.warnings.length ? 'Block saved. ' + j.warnings.join(' ') : 'Block saved. Players see it once you publish.', 6000);
-    } catch (e) { saveError(e); }
+      toast(j.warnings && j.warnings.length ? 'Saved. ' + j.warnings.join(' ') : 'Saved. Players see it once you publish.', 5000);
+      return true;
+    } catch (e) { saveError(e); return false; }
   }
   function newBlock(copyOf) {
     const last = blocksOf(teamId).slice(-1)[0];
@@ -686,7 +850,7 @@
     pop({
       title: copyOf ? `Copy ${copyOf.name}` : 'New block',
       steps: [{ title: 'Name and dates', html: `
-        ${copyOf ? `<p class="help">The new block gets a copy of every session in ${esc(copyOf.name)}, with its doses, and the same weekly pattern. Change what you need, then tick Ready to publish.</p>` : '<p class="help">Give the block a name and dates. Then add its sessions on the Sessions page and set its weekly pattern here.</p>'}
+        ${copyOf ? `<p class="help">The new block gets a copy of every session in ${esc(copyOf.name)}, with its sets and reps, the same week, and the same groups. Change what you need, then send it to players.</p>` : '<p class="help">Give the block a name and dates. You are then taken through the rest step by step: its sessions, the week, and sending it to players.</p>'}
         <label class="f">Block name<input type="text" name="name" required maxlength="80" placeholder="e.g. Pre-season Block 1" value="${copyOf ? esc(nextName(copyOf.name)) : ''}"></label>
         <div class="grid2"><label class="f">Starts (a Monday)<input type="date" name="start_on" value="${start}" step="7" required></label>
         <label class="f">Weeks<input type="number" name="weeks" min="1" max="52" value="${copyOf ? copyOf.weeks : 6}" required></label></div>
@@ -699,7 +863,8 @@
           : await call({ action: 'block_save', block: { team_id: teamId, name: fv(f, 'name'), start_on: fv(f, 'start_on'), weeks: +fv(f, 'weeks'), plan_by: fv(f, 'plan_by'), pattern: [], ready: false } });
         blockId = j.block.id; F = null; dirty = false;
         await load(true);
-        toast(copyOf ? 'Block copied. It is a draft until you tick Ready to publish.' : 'Block created. Next, add its sessions.');
+        go(copyOf ? 'overview' : 'sessions');
+        toast(copyOf ? 'Block copied. Players get it once you publish it.' : 'Block created. Next, add its sessions.');
       }
     });
   }
@@ -718,73 +883,73 @@
       if (!sec.note && i.section_note) sec.note = i.section_note;
       sec.rows.push({ exercise: i.exercise, rest: i.rest || '', doses: (i.doses || []).slice(), log: i.log || '' });
     });
-    if (!secs.length) secs.push({ title: '', note: '', rows: [] });
-    return { _kind: 'session', id: s.id, block_id: s.block_id, name: s.name, kind: s.kind, minutes: s.minutes ?? '', note: s.note || '', ready: !!s.ready, sections: secs };
+    const empty = !secs.length;
+    if (empty) (s.kind === 'gym' ? ['Warm-up', 'Main session'] : ['']).forEach(t => secs.push({ title: t, note: '', rows: [] }));
+    // One box per exercise unless some later week already has its own numbers.
+    const mode = secs.some(sec => sec.rows.some(r => r.doses.slice(1).some(d => (d || '').trim()))) ? 'weeks' : 'same';
+    return { _kind: 'session', _mode: mode, _sec: empty ? 0 : secs.length - 1, id: s.id, block_id: s.block_id, name: s.name, kind: s.kind, minutes: s.minutes ?? '', note: s.note || '', ready: !!s.ready, sections: secs };
   }
   const toItems = x => x.sections.flatMap(sec => sec.rows.filter(r => (r.exercise || '').trim()).map(r => ({ section: sec.title, section_note: sec.note, exercise: r.exercise.trim(), rest: r.rest, doses: r.doses, log: r.log || null })));
-  const LOGS = [['', '–'], ['kgxreps', 'kg × reps'], ['kg', 'kg'], ['cm', 'cm'], ['s', 'seconds'], ['reps', 'reps'], ['time', 'time (m:ss)']];
+  const LOGS = [['', 'Nothing'], ['kgxreps', 'Best set (kg × reps)'], ['kg', 'A weight (kg)'], ['cm', 'A distance (cm)'], ['s', 'Seconds'], ['reps', 'Reps'], ['time', 'A time (m:ss)']];
   const carried = (doses, w) => { let last = ''; for (let i = 0; i < w; i++) last = (doses[i] || '').trim() || last; return last; };
 
-  function sessions() {
-    const b = block();
-    const list = b ? sessionsOf(b.id) : [];
-    if (b && !list.some(s => s.id === sessionId) && !(F && F._kind === 'session' && !F.id)) sessionId = list.length ? list[0].id : null;
-    const s = list.find(x => x.id === sessionId);
-    if (s && (!F || F._kind !== 'session' || F.id !== s.id)) { F = toForm(s); dirty = false; }
-    if (!s && !(F && F._kind === 'session' && !F.id)) { F = null; dirty = false; }
-    body(`<div class="cols">
-      <section class="card"><div class="ch"><h2>Block</h2></div>
-        ${blocksOf(teamId).length ? `<select id="blockpick" style="width:100%">${blocksOf(teamId).map(x => `<option value="${x.id}"${x.id === blockId ? ' selected' : ''}>${esc(x.name)} (${short(x.start_on)}, ${x.weeks} wk)</option>`).join('')}</select>` : '<p class="muted">No blocks yet. Create one on Programmes.</p>'}
-        ${b ? `<h3>Sessions in this block</h3><ul class="list">${list.map(x => `<li><button class="item${x.id === sessionId && F && F.id ? ' on' : ''}" data-session="${x.id}"><b><i class="kind ${x.kind}"></i>${esc(x.name)}</b>
-          <small>${esc(cap(x.kind))}${x.minutes ? ` · ${x.minutes} min` : ''} · ${x.items.length} exercise${x.items.length === 1 ? '' : 's'}</small><span class="badge ${x.ready ? 'ready' : 'draft'}">${x.ready ? 'Ready' : 'Not ready'}</span></button></li>`).join('') || '<li class="muted small">No sessions yet.</li>'}</ul>
-          <div class="row" style="margin-top:10px"><button class="btn navy" data-newsession>+ New session</button></div>` : ''}
-      </section>
-      <section class="card" id="sessform">${F && F._kind === 'session' ? sessionForm(b) : `<div class="empty">${b ? 'Pick a session, or add one with <b>+ New session</b>.' : 'Create a block on Programmes first.'}</div>`}</section>
-    </div>`);
-  }
   const cap = s => String(s || '').charAt(0).toUpperCase() + String(s || '').slice(1);
 
+  // One session: its name and note, then sections of exercises picked from the club list.
+  // Sets and reps are one box per exercise ("the same every week") or a box per week.
   function sessionForm(b) {
-    const W = b.weeks, names = exerciseNames();
-    const wkHead = Array.from({ length: W }, (_, w) => `<th>Wk ${w + 1}${w ? ` <button type="button" class="link" data-copyweek="${w}" title="Same as week ${w}: copy week ${w}'s doses into week ${w + 1}">=${w}</button>` : ''}</th>`).join('');
-    const rowsHtml = F.sections.map((sec, si) => {
-      const head = `<tr class="sec"><td class="ex"><input type="text" data-bind="sections.${si}.title" value="${esc(sec.title)}" placeholder="Section (e.g. A · Power)"></td>
-        <td colspan="${W + 2}"><input type="text" class="secnote" data-bind="sections.${si}.note" value="${esc(sec.note)}" placeholder="Note for this section (once for all its exercises)"></td>
-        <td class="acts"><button type="button" data-secup="${si}" title="Move section up">↑</button><button type="button" data-secdel="${si}" title="Remove section">✕</button></td></tr>`;
-      const rows = sec.rows.map((r, ri) => {
-        const known = !r.exercise || names.has(r.exercise.trim().toLowerCase());
-        return `<tr><td class="ex${known ? '' : ' unknown'}"><input type="text" list="exlist" data-bind="sections.${si}.rows.${ri}.exercise" data-live="ex" value="${esc(r.exercise)}" placeholder="Exercise">
-          ${known ? '' : `<button type="button" class="link" data-addex="${esc(r.exercise)}">Add “${esc(r.exercise)}” to Exercises</button>`}</td>
-          <td class="rest"><input type="text" data-bind="sections.${si}.rows.${ri}.rest" value="${esc(r.rest)}" placeholder="Rest"></td>
-          ${Array.from({ length: W }, (_, w) => `<td class="wk"><input type="text" data-bind="sections.${si}.rows.${ri}.doses.${w}" data-live="dose" value="${esc(r.doses[w] || '')}" placeholder="${esc(w ? carried(r.doses, w) : '')}"></td>`).join('')}
-          <td class="lgc"><select data-bind="sections.${si}.rows.${ri}.log" class="${r.log ? 'on' : ''}" title="Players type in a number for this exercise">${LOGS.map(([k, l]) => `<option value="${k}"${(r.log || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></td>
-          <td class="acts"><button type="button" data-rowup="${si}.${ri}" title="Move up">↑</button><button type="button" data-rowdn="${si}.${ri}" title="Move down">↓</button><button type="button" data-rowdel="${si}.${ri}" title="Remove">✕</button></td></tr>`;
-      }).join('');
-      return head + rows + `<tr><td class="ex" colspan="${W + 4}"><button type="button" class="addpill" data-addrow="${si}">+ Add exercise${sec.title ? ` to ${esc(sec.title)}` : ''}</button></td></tr>`;
-    }).join('');
-    const cards = F.sections.map((sec, si) => `<div class="sechead">${esc(sec.title || 'Session')}</div>${sec.note ? `<p class="small muted">${esc(sec.note)}</p>` : ''}
-      ${sec.rows.map((r, ri) => `<button type="button" class="cardrow" data-editrow="${si}.${ri}"><span><b>${esc(r.exercise || 'New exercise')}</b><small>${esc(r.doses[0] || '–')}${W > 1 ? ` → Wk ${W}: ${esc(carried(r.doses, W) || '–')}` : ''}${r.rest ? ` · rest ${esc(r.rest)}` : ''}</small></span>›</button>`).join('')}
-      <button type="button" class="addpill" data-addrowpop="${si}">+ Add exercise</button>`).join('');
+    const W = b.weeks, names = exerciseNames(), weeks = F._mode === 'weeks' && W > 1;
+    if (!(F._sec < F.sections.length)) F._sec = F.sections.length - 1;
+    const doseCell = (r, si, ri) => weeks
+      ? `<div class="doses">${Array.from({ length: W }, (_, w) => `<label><span>Wk ${w + 1}</span><input type="text" data-bind="sections.${si}.rows.${ri}.doses.${w}" data-live="dose" value="${esc(r.doses[w] || '')}" placeholder="${esc(w ? carried(r.doses, w) : '3 × 8')}"></label>`).join('')}</div>`
+      : `<div class="doses one"><label><span>Sets × reps</span><input type="text" data-bind="sections.${si}.rows.${ri}.doses.0" value="${esc(r.doses[0] || '')}" placeholder="e.g. 3 × 8"></label></div>`;
+    const secs = F.sections.map((sec, si) => `<div class="sec2${si === F._sec ? ' on' : ''}" data-sec="${si}" style="--wks:${W}">
+        <div class="sh"><input type="text" class="stt" data-bind="sections.${si}.title" value="${esc(sec.title)}" placeholder="Section name (e.g. Warm-up)" aria-label="Section name">
+          <input type="text" class="sn" data-bind="sections.${si}.note" value="${esc(sec.note)}" placeholder="Note for this section (optional)" aria-label="Note for this section">
+          <button type="button" data-secup="${si}" title="Move this section up"${si ? '' : ' disabled'}>↑</button><button type="button" data-secdel="${si}" title="Remove this section">✕</button></div>
+        ${sec.rows.length ? `<div class="exrow exhead${weeks ? ' wk' : ''}"><span>Exercise</span><span>${weeks ? 'Sets × reps, week by week' : 'Sets × reps'}</span><span>Rest</span><span>Players type in</span><span></span></div>` : ''}
+        ${sec.rows.map((r, ri) => {
+          const e = names.get((r.exercise || '').trim().toLowerCase());
+          return `<div class="exrow${weeks ? ' wk' : ''}">
+          <div class="exn${e ? '' : ' unknown'}"><b>${esc(r.exercise)}</b>${e ? (e.cue ? `<small>${esc(e.cue)}</small>` : '') : `<small>Not in the club's exercises. <button type="button" class="link" data-addex="${esc(r.exercise)}">Add it</button></small>`}</div>
+          ${doseCell(r, si, ri)}
+          <label class="rest"><span>Rest</span><input type="text" data-bind="sections.${si}.rows.${ri}.rest" value="${esc(r.rest)}" placeholder="–"></label>
+          <label class="lg"><span>Players type in</span><select data-bind="sections.${si}.rows.${ri}.log" class="${r.log ? 'on' : ''}">${LOGS.map(([k, l]) => `<option value="${k}"${(r.log || '') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <div class="acts"><button type="button" data-rowup="${si}.${ri}" title="Move up">↑</button><button type="button" data-rowdn="${si}.${ri}" title="Move down">↓</button><button type="button" data-rowdel="${si}.${ri}" title="Remove">✕</button></div></div>`;
+        }).join('')}
+        <button type="button" class="addrow" data-addto="${si}">+ Add exercise${sec.title ? ` to ${esc(sec.title)}` : ''}</button></div>`).join('');
     const usedBy = F.id ? weekUsers(F.id) : [];
-    return `<p class="back"><button type="button" class="link" data-backprog>← Back to ${esc(progName())}'s week</button></p>
-      <div class="ch"><h2>${esc(F.name || 'New session')}</h2><span class="muted small">${esc(b.name)} · ${W} weeks${usedBy.length ? ` · in the week of ${esc(usedBy.join(', '))}` : ''}</span></div>
+    return `${kick('sessions', `Sessions › ${esc(F.name || 'New session')}`)}
+      <div class="qrow"><div><h2 class="q">What's in ${esc(F.name || 'this session')}?</h2>
+        <p class="lead">Pick exercises from the club list, then set the sets and reps.</p></div>
+        ${W > 1 ? `<div class="modebox"><span>Sets and reps are</span><div class="seg"><button type="button" data-mode="same" class="${weeks ? '' : 'on'}">The same every week</button><button type="button" data-mode="weeks" class="${weeks ? 'on' : ''}">Different week to week</button></div></div>` : ''}</div>
       ${usedBy.length > 1 ? `<div class="msg">Shared: ${esc(usedBy.join(' and '))} all use this session, so a change here reaches all of them. For a different version, use <b>Make a copy</b> and put the copy in one group's week.</div>` : ''}
-      <div class="grid3">
-        <label class="f">Session name<input type="text" data-bind="name" value="${esc(F.name)}" maxlength="60" placeholder="e.g. Gym 1"></label>
-        <label class="f">Kind<select data-bind="kind">${['gym', 'speed', 'run'].map(k => `<option value="${k}"${F.kind === k ? ' selected' : ''}>${cap(k)}</option>`).join('')}</select></label>
-        <label class="f">Minutes<input type="number" data-bind="minutes" value="${esc(F.minutes)}" min="0" max="600"></label>
+      <div class="sbtwo"><div class="sbmain">
+        <section class="card sbtop"><div class="grid3">
+          <label class="f">Session name<input type="text" data-bind="name" value="${esc(F.name)}" maxlength="60" placeholder="e.g. Gym 1"></label>
+          <label class="f">Kind<select data-bind="kind">${['gym', 'speed', 'run'].map(k => `<option value="${k}"${F.kind === k ? ' selected' : ''}>${cap(k)}</option>`).join('')}</select></label>
+          <label class="f">About how many minutes?<input type="number" data-bind="minutes" value="${esc(F.minutes)}" min="0" max="600"></label></div>
+          <label class="f">What should players know first? <small>(they see this at the top: how hard, equipment, warm-up)</small><textarea data-bind="note" rows="2" maxlength="1000">${esc(F.note)}</textarea></label></section>
+        ${weeks ? '<p class="help">Leave a week blank to keep the week before (it shows in grey).</p>' : ''}
+        ${secs}
+        <div class="row sbtools"><button type="button" class="btn ghost" data-addsec>+ Add a section</button><span class="spacer"></span>
+          ${F.id ? '<button type="button" class="link" data-copysession>Make a copy</button><button type="button" class="link danger" data-delsession>Delete session</button>' : ''}</div>
       </div>
-      <label class="f">Session note <small>(players see this first: warm-up, how hard, equipment)</small><textarea data-bind="note" rows="2" maxlength="1000">${esc(F.note)}</textarea></label>
-      <h3>Exercises and doses</h3>
-      <p class="help">One row per exercise, weeks across. Leave a week blank to keep last week's dose (shown in grey). “=1” copies a week's doses into the next one. <b>Players log</b>: pick what players type in for that exercise (e.g. kg × reps for their best set). They get a box under it in the diary, with what they logged last time.</p>
-      <datalist id="exlist">${D.exercises.map(e => `<option value="${esc(e.name)}">`).join('')}</datalist>
-      <div class="gridwrap wide"><table class="sg"><thead><tr><th class="ex">Exercise</th><th>Rest</th>${wkHead}<th class="lgc" title="Players type in a number for this exercise, e.g. their best set">Players log</th><th></th></tr></thead><tbody>${rowsHtml}</tbody></table></div>
-      <div class="cards">${cards}</div>
-      <div class="gridtools"><button type="button" class="btn ghost" data-addsec>+ Add section</button></div>
-      <label class="check"><input type="checkbox" data-bind="ready" ${F.ready ? 'checked' : ''}><span>Ready<small>Unticked: players see only the session note (“details to come”). Handy while a coach is still writing it.</small></span></label>
-      ${savebar('Save session', F.id ? `<button class="link" data-copysession>Make a copy</button><button class="link danger" data-delsession>Delete session</button>` : '')}`;
+      <aside class="card sblib"><h3>Club exercises</h3>
+        <p class="small muted">Tap + to add to <b id="sbwhere">${esc(secLabel(F._sec))}</b>.</p>
+        <input type="search" id="sbsearch" placeholder="Search ${D.exercises.length} exercises" value="${esc(sbSearch)}" autocomplete="off">
+        <div id="sblist">${libList()}</div>
+        <button type="button" class="btn ghost dashed wide" data-addex="">+ New exercise</button></aside></div>`;
   }
-  function redrawSession() { const el = $('#sessform'); if (el) { const y = window.scrollY; el.innerHTML = sessionForm(block()); window.scrollTo(0, y); } }
+  const secLabel = si => { const sec = F.sections[si] || {}; return sec.title || (F.sections.length > 1 ? `section ${si + 1}` : 'the session'); };
+  function libList() {
+    const q = sbSearch.trim().toLowerCase();
+    const used = new Set(F.sections.flatMap(s => s.rows.map(r => (r.exercise || '').trim().toLowerCase())));
+    const list = D.exercises.filter(e => !q || [e.name, e.type].join(' ').toLowerCase().includes(q)).sort((a, c) => a.name.localeCompare(c.name));
+    return list.map(e => `<button type="button" class="li" data-libadd="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.type || '')}${used.has(e.name.toLowerCase()) ? `${e.type ? ' · ' : ''}in this session` : ''}</small></span><i>+</i></button>`).join('')
+      || '<p class="muted small">Nothing matches. Add it with + New exercise.</p>';
+  }
+  function redrawSession() { const el = $('#sessform'); if (el) { const y = window.scrollY; el.innerHTML = sessionForm(block()); sessFoot(); window.scrollTo(0, y); } }
   function liveUpdate(el) {
     if (el.dataset.live === 'dose') {
       // Refresh the grey "same as last week" hints along the row.
@@ -817,34 +982,58 @@
         const ex = fv(f, 'exercise');
         if (!ex) throw new Error('Pick an exercise');
         if (!exerciseNames().has(ex.toLowerCase())) throw new Error(`${ex} isn't on the Exercises page yet. Add it there first.`);
-        const row = { exercise: exerciseNames().get(ex.toLowerCase()).name, rest: fv(f, 'rest'), doses: Array.from({ length: Math.max(b.weeks, r.doses.length) }, (_, w) => w < b.weeks ? fv(f, 'w' + w) : r.doses[w] || '') };
+        const row = { exercise: exerciseNames().get(ex.toLowerCase()).name, rest: fv(f, 'rest'), log: r.log || '', doses: Array.from({ length: Math.max(b.weeks, r.doses.length) }, (_, w) => w < b.weeks ? fv(f, 'w' + w) : r.doses[w] || '') };
         if (isNew) F.sections[si].rows.push(row); else F.sections[si].rows[ri] = row;
         setDirty(true); redrawSession();
       }
     });
   }
-  async function saveSession() {
+  async function saveSession(quiet) {
     const x = { id: F.id, block_id: F.block_id, name: F.name, kind: F.kind, minutes: F.minutes, note: F.note, ready: F.ready, items: toItems(F) };
     try {
       const j = await call({ action: 'session_save', session: x });
       dirty = false; F = null; sessionId = j.session.id;
       await load(true);
-      toast('Session saved. Players see it once you publish.');
-    } catch (e) { saveError(e); }
+      if (!quiet) toast('Session saved. Players see it once you publish.');
+      return true;
+    } catch (e) { saveError(e); return false; }
   }
-  function newSessionPop(stay) {
-    const b = block();
+  function newSessionPop(stay, kind = 'gym') {
+    const b = block(), n = sessionsOf(b.id).filter(s => s.kind === kind).length + 1;
+    const name = kind === 'gym' ? `Gym ${n}` : n === 1 ? KINDS[kind] : `${KINDS[kind]} ${n}`;
     pop({
-      title: 'New session', steps: [{ title: 'Session', html: `<p class="help">For ${esc(b.name)}. You add its exercises next.</p>
-        <label class="f">Name<input type="text" name="name" required maxlength="60" placeholder="e.g. Gym 2"></label>
-        <label class="f">Kind<select name="kind"><option value="gym">Gym</option><option value="speed">Speed</option><option value="run">Run</option></select></label>
-        <label class="f">Minutes <small>(optional)</small><input type="number" name="minutes" min="0" max="600"></label>` }],
-      saveLabel: 'Create',
+      title: 'New session', steps: [{ title: 'Session', html: `<p class="help">For ${esc(b.name)}. ${stay ? 'It appears in the list, ready to drag onto a day.' : 'You fill in what\'s in it next.'}</p>
+        <label class="f">Name<input type="text" name="name" required maxlength="60" value="${esc(name)}"></label>
+        <label class="f">Kind<select name="kind">${['gym', 'speed', 'run'].map(k => `<option value="${k}"${k === kind ? ' selected' : ''}>${KINDS[k]}</option>`).join('')}</select></label>
+        <label class="f">About how many minutes? <small>(optional)</small><input type="number" name="minutes" min="0" max="600"></label>` }],
+      saveLabel: stay ? 'Create' : 'Create and fill it in',
       onSave: async f => {
         const j = await call({ action: 'session_save', session: { block_id: b.id, name: fv(f, 'name'), kind: fv(f, 'kind'), minutes: fv(f, 'minutes'), ready: false, items: [] } });
-        if (stay) { await load(true); toast(`${j.session.name || 'Session'} created. Drag it onto a day, and add its exercises on the Sessions page.`, 6000); return; }
-        sessionId = j.session.id; F = null; dirty = false; editSess = true;
-        await load(true); toast('Session created. Add its exercises, then Save. Then drag it onto a day.');
+        await load(true);
+        if (stay) { toast(`${j.session.name || 'Session'} created. Drag it onto a day; ✎ fills in what's in it.`, 6000); return; }
+        go('sessions', { sess: j.session.id, from: 'sessions' });
+      }
+    });
+  }
+  // A copy of a session from another block (this team's first), with its exercises.
+  function copyFromPop() {
+    const b = block();
+    const list = D.sessions.filter(s => s.block_id !== b.id).map(s => ({ s, bl: D.blocks.find(x => x.id === s.block_id) })).filter(x => x.bl)
+      .sort((a, c) => (c.bl.team_id === teamId) - (a.bl.team_id === teamId) || c.bl.start_on.localeCompare(a.bl.start_on) || a.s.pos - c.s.pos);
+    const tn = id => { const t = D.teams.find(x => x.team_id === id); return t && id !== teamId ? teamShort(t.name) + ' · ' : ''; };
+    pop({
+      title: 'Copy a session from another block',
+      steps: [{ title: 'Session', html: `<p class="help">You get a copy in ${esc(b.name)}, with its exercises. Then change what you need.</p>
+        <label class="f">Session<select name="sid">${list.map(x => `<option value="${x.s.id}">${esc(tn(x.bl.team_id) + x.bl.name)}: ${esc(x.s.name)} (${plural(x.s.items.length, 'exercise')})</option>`).join('')}</select></label>
+        <label class="f">Name in this block <small>(leave blank to keep its name)</small><input type="text" name="name" maxlength="60"></label>` }],
+      saveLabel: 'Copy it',
+      onSave: async f => {
+        const s = D.sessions.find(x => x.id === +fv(f, 'sid'));
+        if (!s) throw new Error('Pick a session');
+        const items = s.items.map(i => ({ section: i.section, section_note: i.section_note, exercise: i.exercise, rest: i.rest, doses: (i.doses || []).slice(0, b.weeks), log: i.log || null }));
+        const j = await call({ action: 'session_save', session: { block_id: b.id, name: fv(f, 'name') || s.name, kind: s.kind, minutes: s.minutes ?? '', note: s.note || '', ready: false, items } });
+        await load(true);
+        go('sessions', { sess: j.session.id, from: 'sessions' });
       }
     });
   }
@@ -852,10 +1041,10 @@
   // =====================================================================
   // Exercises
   // =====================================================================
-  function exercises() {
+  function exercises(tabs = '') {
     const q = exSearch.toLowerCase();
     const list = D.exercises.filter(e => !q || [e.name, e.type, e.cue].join(' ').toLowerCase().includes(q));
-    body(`<section class="card"><div class="ch"><h2>Exercises</h2><div class="row"><input type="search" class="search" id="exsearch" placeholder="Search" value="${esc(exSearch)}"><button class="btn navy" data-addex="">+ Add exercise</button></div></div>
+    body(`${tabs}<section class="card"><div class="ch"><h2>Exercises</h2><div class="row"><input type="search" class="search" id="exsearch" placeholder="Search" value="${esc(exSearch)}"><button class="btn navy" data-addex="">+ Add exercise</button></div></div>
       <p class="help">Shared by every team in the club. Renaming one renames it in every session.${D.all ? '' : ' You can add exercises; changing or removing one is for admins of every team.'}</p>
       <table class="t stack"><thead><tr><th>Exercise</th><th>Type</th><th>Coaching cue</th><th>Video</th><th>Used in</th><th></th></tr></thead><tbody>
       ${list.map(e => `<tr><td><b>${esc(e.name)}</b></td><td>${esc(e.type || '')}</td><td class="small">${esc(e.cue || '')}</td>
@@ -875,7 +1064,13 @@
         <label class="f">Coaching cue <small>(shown with every dose)</small><textarea name="cue" rows="2">${esc(x.cue || '')}</textarea></label>
         <label class="f">Video link <small>(https://…)</small><input type="url" name="video" value="${esc(x.video || '')}"></label>` }],
       danger: e && D.all ? { label: 'Delete exercise', confirm: `Delete ${e.name}?`, run: async () => { await save({ action: 'exercise_delete', id: e.id }, 'Exercise deleted.'); } } : null,
-      onSave: async f => { await save({ action: 'exercise_save', exercise: { id: e && e.id, name: fv(f, 'name'), type: fv(f, 'type'), cue: fv(f, 'cue'), video: fv(f, 'video') } }, e ? 'Exercise saved.' : 'Exercise added.'); }
+      onSave: async f => {
+        const name = fv(f, 'name'), inSession = !e && page === 'sessions' && editSess && F && F._kind === 'session';
+        await save({ action: 'exercise_save', exercise: { id: e && e.id, name, type: fv(f, 'type'), cue: fv(f, 'cue'), video: fv(f, 'video') } }, e ? 'Exercise saved.' : inSession ? `${name} added to the club's exercises and to this session.` : 'Exercise added.');
+        if (inSession && F && F._kind === 'session' && !F.sections.some(sec => sec.rows.some(r => (r.exercise || '').trim().toLowerCase() === name.toLowerCase()))) {
+          F.sections[F._sec].rows.push({ exercise: name, rest: '', doses: [], log: '' }); sbSearch = ''; dirty = true; redrawSession();
+        }
+      }
     });
   }
 
@@ -965,36 +1160,52 @@
   const UNITS = ['kg', 'cm', 's', 'reps', 'points', 'm:ss'];
   const BETTER = { higher: 'Higher is better', lower: 'Lower is better', none: 'Not scored' };
   const SEE = { own: 'Their own results', rank: 'Their rank too', leaderboard: 'The leaderboard' };
-  function testing() {
-    const T = D.testing, t = team();
-    const days = T.days.filter(d => d.team_id === teamId);
-    const st = t.testing;
-    body(`<div class="cols" style="grid-template-columns:1fr 1fr">
-      <section class="card"><div class="ch"><h2>4 · Testing</h2></div>
-        ${block() ? `<p class="help">Test days in ${esc(block().name)} (${short(block().start_on)} to ${shortY(endOf(block()))}) are shaded. A test day shows in every player's diary on the day, whatever their group.</p>` : ''}
-        ${t.juvenile ? '<div class="msg warn">This is a juvenile team. Testing stays off until parental consent is set up.</div>'
-          : t.demo ? '<div class="msg warn">This team holds demo testing data (made-up players). It has to be removed before real testing is set up.</div>'
-          : `<form id="ttform" class="row" style="align-items:flex-end">
-            <label class="f">Testing<select name="live"><option value="1"${st && st.live ? ' selected' : ''}>Live</option><option value="0"${!st || !st.live ? ' selected' : ''}>Off</option></select></label>
-            <label class="f">Players see<select name="players_see">${Object.entries(SEE).map(([k, l]) => `<option value="${k}"${(st ? st.players_see : 'own') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
-            <button class="btn navy" type="submit" style="margin-bottom:10px">Save</button></form>
-            <p class="help">Testing saves straight away: it isn't part of the diary Publish. Teams with testing Off see nothing about it.</p>`}
-        <h3>Test days</h3>
+  // ---- Step 5: this block's test days ----
+  function testDaysStep() {
+    const T = D.testing, t = team(), b = block(), st = t.testing, live = !!(st && st.live);
+    const days = T.days.filter(d => d.team_id === teamId).sort((x, y) => x.day.localeCompare(y.day));
+    const inB = days.filter(d => d.day >= b.start_on && d.day <= endOf(b)), out = days.filter(d => !inB.includes(d));
+    const blocked = t.juvenile ? '<div class="msg warn">This is a juvenile team. Testing stays off until parental consent is set up.</div>'
+      : t.demo ? '<div class="msg warn">This team holds demo testing data (made-up players). It has to be removed before real testing is set up.</div>' : '';
+    const card = d => `<div class="tday"><div class="dt"><b>${+d.day.slice(8)}</b>${MON[+d.day.slice(5, 7) - 1]}</div>
+      <div class="nm"><b>${esc(d.name || d.session || 'Test day')}</b><small>${DOWL[dow(d.day) - 1]}, week ${Math.floor((parse(d.day) - parse(b.start_on)) / DAY / 7) + 1}${d.session ? ' · ' + esc(d.session) : ''}${d.has_results ? ' · results in' : ''}</small></div>
+      ${t.demo ? '' : `<button type="button" class="btn ghost" data-editday="${d.id}">Change</button>`}</div>`;
+    body(`${kick('testing')}<h2 class="q">Any test days in this block?</h2>
+      <p class="lead">A test day shows in every player's diary on the day, whatever their group. If there are none, just continue.</p>
+      ${blocked}
+      <div class="tdays">${inB.map(card).join('') || '<p class="muted">No test days in this block.</p>'}
+        ${blocked ? '' : `<button type="button" class="tdadd" data-addday ${T.batteries.length ? '' : 'disabled title="Add a battery of tests first, on the Exercises and tests page"'}>+ Add a test day</button>`}</div>
+      ${blocked ? '' : `<details class="more"${live ? '' : ' open'}><summary>Testing settings${live ? '' : ': testing is off for this team'}</summary>
+        <form id="ttform" class="row" style="align-items:flex-end">
+          <label class="f">Testing<select name="live"><option value="1"${live ? ' selected' : ''}>Live</option><option value="0"${live ? '' : ' selected'}>Off</option></select></label>
+          <label class="f">Players see<select name="players_see">${Object.entries(SEE).map(([k, l]) => `<option value="${k}"${(st ? st.players_see : 'own') === k ? ' selected' : ''}>${l}</option>`).join('')}</select></label>
+          <button class="btn navy" type="submit" style="margin-bottom:10px">Save</button></form>
+        <p class="help">Testing saves straight away: it isn't part of Publish. Teams with testing Off see nothing about it.</p></details>`}
+      ${out.length ? `<details class="more"><summary>Test days outside this block (${out.length})</summary>
         <table class="t"><thead><tr><th>Date</th><th>Name</th><th>Battery</th><th></th></tr></thead><tbody>
-          ${days.map(d => `<tr class="${block() && d.day >= block().start_on && d.day <= endOf(block()) ? 'inblock' : ''}"><td>${shortY(d.day)}</td><td>${esc(d.name)}</td><td>${esc(d.session || '')}${d.has_results ? '<br><span class="badge ready">Results in</span>' : ''}</td><td>${t.demo ? '' : `<button class="link" data-editday="${d.id}">Edit</button>`}</td></tr>`).join('') || '<tr><td colspan="4" class="muted">No test days yet.</td></tr>'}
-        </tbody></table>
-        ${t.demo || t.juvenile ? '' : `<div class="row" style="margin-top:10px"><button class="btn navy" data-addday ${T.batteries.length ? '' : 'disabled title="Add a battery first"'}>+ Test day</button></div>`}
-      </section>
-      <section class="card"><div class="ch"><h2>Batteries</h2>${D.all ? '<button class="btn navy" data-addbat>+ Battery</button>' : ''}</div>
-        <p class="help">A battery is the set of tests done on a test day. Shared by the club.</p>
-        <ul class="list">${T.batteries.map(b => `<li><button class="item" ${D.all ? `data-editbat="${b.id}"` : 'disabled'}><b>${esc(b.name)}</b><small>${b.tests.map(esc).join(' · ')}</small></button></li>`).join('') || '<li class="muted small">None yet.</li>'}</ul>
-        <div class="ch" style="margin-top:18px"><h2>Tests</h2>${D.all ? '<button class="btn navy" data-addtest>+ Test</button>' : ''}</div>
-        <table class="t stack"><thead><tr><th>Test</th><th>Unit</th><th>Better</th><th>Target</th><th></th></tr></thead><tbody>
-          ${T.tests.map(x => `<tr><td><b>${esc(x.name)}</b>${x.has_results ? ' <span class="badge">results</span>' : ''}</td><td>${esc(x.unit)}</td><td class="small">${esc(BETTER[x.better] || x.better)}</td><td class="small">${esc(x.target || '')}</td><td>${D.all ? `<button class="link" data-edittest="${x.id}">Edit</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No tests yet.</td></tr>'}
-        </tbody></table>
-      </section></div>`);
+        ${out.map(d => `<tr><td>${shortY(d.day)}</td><td>${esc(d.name)}</td><td>${esc(d.session || '')}${d.has_results ? ' <span class="badge ready">Results in</span>' : ''}</td><td>${t.demo ? '' : `<button class="link" data-editday="${d.id}">Change</button>`}</td></tr>`).join('')}
+        </tbody></table></details>` : ''}`);
     const f = $('#ttform');
     if (f) f.onsubmit = async e => { e.preventDefault(); try { await save({ action: 'testing_team_save', team: teamId, live: fv(f, 'live') === '1', players_see: fv(f, 'players_see') }, 'Testing saved.'); } catch (x) { toast(x.message, 7000); } };
+    gfoot({ note: 'The tests themselves, and batteries of tests, are on the Exercises and tests page.', next: 'Continue →' });
+  }
+
+  // ---- The club's library: exercises, and (where a team tests) tests and batteries ----
+  function library() {
+    if (!showTesting()) libTab = 'exercises';
+    const tabs = showTesting() ? `<div class="seg ltabs"><button type="button" data-libtab="exercises" class="${libTab === 'exercises' ? 'on' : ''}">Exercises</button><button type="button" data-libtab="tests" class="${libTab === 'tests' ? 'on' : ''}">Tests and batteries</button></div>` : '';
+    if (libTab !== 'tests') { exercises(tabs); return; }
+    const T = D.testing;
+    body(`${tabs}<div class="cols" style="grid-template-columns:1fr 1fr">
+      <section class="card"><div class="ch"><h2>Tests</h2>${D.all ? '<button class="btn navy" data-addtest>+ Test</button>' : ''}</div>
+        <p class="help">One thing you measure, like a 20 m sprint. Shared by every team in the club.</p>
+        <table class="t stack"><thead><tr><th>Test</th><th>Unit</th><th>Better</th><th>Target</th><th></th></tr></thead><tbody>
+          ${T.tests.map(x => `<tr><td><b>${esc(x.name)}</b>${x.has_results ? ' <span class="badge">results</span>' : ''}</td><td>${esc(x.unit)}</td><td class="small">${esc(BETTER[x.better] || x.better)}</td><td class="small">${esc(x.target || '')}</td><td>${D.all ? `<button class="link" data-edittest="${x.id}">Edit</button>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="muted">No tests yet.</td></tr>'}
+        </tbody></table></section>
+      <section class="card"><div class="ch"><h2>Batteries</h2>${D.all ? '<button class="btn navy" data-addbat>+ Battery</button>' : ''}</div>
+        <p class="help">A battery is the set of tests done together on a test day. You pick one when you add a test day to a block.</p>
+        <ul class="list">${T.batteries.map(b => `<li><button class="item" ${D.all ? `data-editbat="${b.id}"` : 'disabled'}><b>${esc(b.name)}</b><small>${b.tests.map(esc).join(' · ')}</small></button></li>`).join('') || '<li class="muted small">None yet.</li>'}</ul>
+      </section></div>`);
   }
 
   function testPop(x) {
@@ -1040,7 +1251,7 @@
     pop({
       title: d ? d.name : 'Add a test day',
       steps: [{ title: 'Test day', html: `${d && d.has_results ? '<div class="msg warn">Results are entered for this day, so only its name can change.</div>' : ''}
-        <label class="f">Date<input type="date" name="day" value="${esc(d ? d.day : '')}" required></label>
+        <label class="f">Date<input type="date" name="day" value="${esc(d ? d.day : block() && page === 'testing' ? block().start_on : '')}" required></label>
         <label class="f">Battery<select name="session">${D.testing.batteries.map(b => `<option${d && d.session === b.name ? ' selected' : ''}>${esc(b.name)}</option>`).join('')}</select></label>
         <label class="f">Name <small>(optional, e.g. December testing)</small><input type="text" name="name" value="${esc(d && d.name !== d.session ? d.name : '')}"></label>` }],
       danger: d && !d.has_results ? { label: 'Delete test day', confirm: 'Delete this test day?', run: async () => { await save({ action: 'test_day_delete', id: d.id }, 'Test day deleted.'); } } : null,
@@ -1052,40 +1263,41 @@
   // Preview and Publish
   // =====================================================================
   function preview() {
-    const t = team();
-    body(`<div class="pv">
+    const gs = groupsOf(blockId);
+    body(`${kick('publish')}<h2 class="q">Check it, then send it to players</h2>
+      <p class="lead">This is the diary as a player will see it. Tap around it: ticks here aren't saved. Nothing reaches players until you press Publish.</p>
+      <div class="pv">
       <div>
         <section class="card pubbox" id="pubbox"><p class="muted">Checking the plan…</p></section>
-        <section class="card"><div class="ch"><h2>Preview ${esc(teamShort(t.name))}</h2>
-          <label class="row small"><input type="checkbox" id="pvdrafts" ${pvDrafts ? 'checked' : ''}> Also show blocks not ready yet</label></div>
-          ${groupsOf(blockId).length ? `<div class="gtabs small">${groupsOf(blockId).map(g => `<button type="button" class="gt${String(pvGroup || groupsOf(blockId)[0].id) === String(g.id) ? ' on' : ''}" style="--gc:${esc(g.colour)}" data-pvgroup="${g.id}"><i></i>As a player in ${esc(g.name)}</button>`).join('')}</div>` : ''}
-          <p class="help">This is the player's diary, drawn from what is saved now. Tap around it as a player would: ticks here aren't saved.</p>
+        <section class="card">
+          ${gs.length ? `<div class="gtabs small">${gs.map(g => `<button type="button" class="gt${String(pvGroup || gs[0].id) === String(g.id) ? ' on' : ''}" style="--gc:${esc(g.colour)}" data-pvgroup="${g.id}"><i></i>As a player in ${esc(g.name)}</button>`).join('')}</div>` : ''}
           <div id="pvmsgs"><p class="muted">Loading the preview…</p></div>
         </section>
       </div>
       <div class="phone"><iframe id="pvframe" title="Player's diary preview" src="../?preview=1"></iframe></div>
     </div>`);
+    gfoot({ next: `${UP_ICON}<span>Publish to players</span>`, attr: 'data-publish', disabled: true });
     runPreview();
   }
+  // A block that has never been sent is previewed as a draft; Publish marks it ready first.
   async function runPreview() {
-    const t = team();
+    const t = team(), b = block();
     PV = null;
     let j;
-    try { j = await call({ action: 'preview', team: teamId, drafts: pvDrafts }); }
+    try { j = await call({ action: 'preview', team: teamId, drafts: !b.ready }); }
     catch (e) { $('#pvmsgs').innerHTML = `<div class="msg bad">${esc(e.message)}</div>`; return; }
     if (page !== 'publish' || t !== team()) return;
     PV = j;
-    $('#pvmsgs').innerHTML = (j.plan ? `<div class="msg">${esc(j.summary || '')}</div>` : '') + msgList('bad', 'Fix before publishing', j.errors) + msgList('warn', 'Worth a look', j.warnings);
+    $('#pvmsgs').innerHTML = (j.plan ? `<div class="msg">${esc(j.summary || '')}</div>` : '') + msgList('bad', 'Fix these before publishing', j.errors) + msgList('warn', 'Worth a look', j.warnings);
     sendPreview();
-    const can = j.plan && !(j.errors || []).length && !pvDrafts;
-    const why = pvDrafts ? 'Untick “Also show blocks not ready yet” to publish: only blocks marked Ready go to players.'
-      : (j.errors || []).length ? 'Fix the problems listed below first.' : !j.plan ? 'There is nothing to publish yet: mark a block Ready first.' : '';
-    $('#pubbox').innerHTML = `<div class="pubrow"><div class="pubtxt"><h2>Publish ${esc(teamShort(t.name))}</h2>
-      ${t.published_at ? `<p class="help">Last published ${esc(ago(t.published_at))}${t.published_by ? ' by ' + esc(t.published_by) : ''}.${t.unpublished ? ' <b>There are changes since then.</b>' : ' Nothing has changed since.'}</p>` : '<p class="help">Not published yet. Players see “No plan yet” until you do.</p>'}
-      <p class="small muted">Players see exactly the preview on the right from the moment you publish.</p></div>
-      <button class="btn pub" data-publish ${can ? '' : 'disabled'}>${UP_ICON}<span>Publish to players</span></button></div>
-      ${why ? `<div class="msg warn">${esc(why)}</div>` : ''}
-      ${block() && !block().ready ? `<div class="msg warn"><b>${esc(block().name)} is not marked ready yet.</b> Players only get blocks marked ready. <button class="btn navy" data-markready>Mark ${esc(block().name)} ready</button></div>` : ''}`;
+    const can = j.plan && !(j.errors || []).length, fresh = status().publish.done;
+    $('#pubbox').innerHTML = fresh
+      ? `<div class="msg good" style="margin:0"><b>Published ${esc(ago(t.published_at))}${t.published_by ? ' by ' + esc(t.published_by) : ''}.</b> Players have this block, and nothing has changed since.</div>`
+      : `<h2>Publish ${esc(teamShort(t.name))}</h2>
+        ${t.published_at ? `<p class="help">Last published ${esc(ago(t.published_at))}${t.published_by ? ' by ' + esc(t.published_by) : ''}.${b.ready ? ' <b>There are changes since then.</b>' : ` <b>${esc(b.name)} has not been sent to players yet.</b>`}</p>` : '<p class="help">Not published yet. Players see “No plan yet” until you do.</p>'}
+        <p class="small muted" style="margin:0">Players see exactly the preview on the right from the moment you publish. The Publish button is at the bottom of the page.</p>
+        ${can ? '' : '<div class="msg warn" style="margin:12px 0 0">Fix the problems listed below first.</div>'}`;
+    gfoot(fresh ? { next: 'Done: back to the block' } : { next: `${UP_ICON}<span>Publish to players</span>`, attr: 'data-publish', disabled: !can });
   }
   function sendPreview() {
     const fr = $('#pvframe');
@@ -1102,13 +1314,15 @@
     sendPreview();
   });
   async function publish() {
-    const t = team();
+    const t = team(), b0 = block();
     if (!confirm(`Publish ${teamShort(t.name)}? Players see this plan from now on.`)) return;
     const b = $('[data-publish]'); if (b) { b.disabled = true; b.lastChild.textContent = 'Publishing…'; }
     try {
+      if (b0 && !b0.ready) await call({ action: 'block_save', block: { ...b0, ready: true } });
       const j = await call({ action: 'publish', team: teamId });
-      if (!j.published) { toast((j.errors || ['Not published']).join(' '), 8000); runPreview(); return; }
       await load(true);
+      if (!j.published) { toast((j.errors || ['Not published']).join(' '), 8000); return; }
+      go('overview');
       toast('Published. Players see it the next time they open the diary.', 6000);
     } catch (e) { toast(e.message, 8000); if (b) { b.disabled = false; b.lastChild.textContent = 'Publish to players'; } }
   }
@@ -1126,7 +1340,12 @@
       page = 'publish'; history.replaceState(null, '', '#publish'); F = null; draw(); window.scrollTo(0, 0); return;
     }
     const pg = q('[data-page]');
-    if (pg) { if ((pg.dataset.page === page && !editSess) || !leave()) return; page = pg.dataset.page; editSess = false; history.replaceState(null, '', '#' + page); F = null; draw(); window.scrollTo(0, 0); return; }
+    if (pg) { if ((pg.dataset.page === page && !editSess) || !leave()) return; go(pg.dataset.page); return; }
+    // In the session builder a tap inside a section makes it the one the club list adds to.
+    const sc = q('.sec2');
+    if (sc && F && F._kind === 'session' && +sc.dataset.sec !== F._sec && !q('[data-secdel],[data-secup],[data-addto]')) {
+      F._sec = +sc.dataset.sec; $$('.sec2').forEach(x => x.classList.toggle('on', x === sc)); const w = $('#sbwhere'); if (w) w.textContent = secLabel(F._sec);
+    }
     if (q('[data-save]')) { if (F && (F._kind === 'block' || F._kind === 'group')) saveBlock(); else if (F && F._kind === 'session') saveSession(); return; }
     if (await stepClicks(q)) return;
 
@@ -1138,6 +1357,7 @@
     const lb = q('#blockform [data-lib]');
     if (lb) { picked = String(picked) === lb.dataset.lib ? null : lb.dataset.lib; redrawBlockForm(); return; }
     if (q('[data-libnew]')) { newSessionPop(true); return; }
+    if (q('[data-publish]')) { publish(); return; }
     const pe = q('[data-pedit]'); if (pe) { slotPop(+pe.dataset.pedit); return; }
     const apn = q('[data-addpnote]'); if (apn) { picked = null; slotPop(null, +apn.dataset.addpnote); return; }
     const ds = q('[data-delslot]');
@@ -1190,17 +1410,17 @@
     const ae = q('[data-addex]');
     if (ae) {
       const name = ae.dataset.addex;
-      exercisePop(null, name);
+      exercisePop(null, name || (F && F._kind === 'session' ? sbSearch.trim() : ''));
       return;
     }
     if (q('[data-copysession]')) {
       if (!leave()) return;
-      try { const j = await call({ action: 'session_copy', id: F.id }); sessionId = j.session.id; F = null; await load(true); toast('Copied. The copy is Not ready until you tick Ready.'); } catch (x) { toast(x.message, 7000); }
+      try { const j = await call({ action: 'session_copy', id: F.id }); sessionId = j.session.id; F = null; await load(true); window.scrollTo(0, 0); toast('Copied. This is the copy: change what you need.'); } catch (x) { toast(x.message, 7000); }
       return;
     }
     if (q('[data-delsession]')) {
       if (!confirm(`Delete ${F.name}? This can't be undone.`)) return;
-      try { await call({ action: 'session_delete', id: F.id }); dirty = false; F = null; sessionId = null; await load(true); toast('Session deleted.'); } catch (x) { toast(x.message, 8000); }
+      try { await call({ action: 'session_delete', id: F.id }); dirty = false; F = null; sessionId = null; await load(true); go(sessFrom); toast('Session deleted.'); } catch (x) { toast(x.message, 8000); }
       return;
     }
 
@@ -1253,7 +1473,8 @@
     if (t.id === 'pvdrafts') { pvDrafts = t.checked; runPreview(); return; }
   });
   document.addEventListener('input', e => {
-    if (e.target.id === 'exsearch') { exSearch = e.target.value; const pos = e.target.selectionStart; exercises(); const s = $('#exsearch'); s.focus(); s.setSelectionRange(pos, pos); }
+    if (e.target.id === 'exsearch') { exSearch = e.target.value; const pos = e.target.selectionStart; library(); const s = $('#exsearch'); s.focus(); s.setSelectionRange(pos, pos); }
+    if (e.target.id === 'sbsearch' && F && F._kind === 'session') { sbSearch = e.target.value; $('#sblist').innerHTML = libList(); }
   });
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && picked != null && !$('.pop')) { picked = null; redrawBlockForm(); }
@@ -1283,7 +1504,7 @@
 
   // Ctrl/Cmd+S saves the form in front of you.
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && dirty) { e.preventDefault(); $('[data-save]') && $('[data-save]').click(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && dirty) { e.preventDefault(); saveCurrent(); }
   });
   window.addEventListener('hashchange', () => {
     const p = pageFromHash();
