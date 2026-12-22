@@ -105,3 +105,4 @@ table.t tr.inblock td { background: var(--navy-soft); }
 }
 @media (max-width: 1400px) { .plist .lchip { flex: 0 1 270px; } }
 .lchip .tag.nr { white-space: nowrap; }
+.rail .st.lib { border-right: 1px solid rgba(255,255,255,.2); margin-right: 6px; }
