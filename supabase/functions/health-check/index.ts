@@ -270,7 +270,10 @@ async function explainBackgroundCalls(sb: any): Promise<Finding[] | null> {
       real++;
       const why = Number(l.s) === 503 || /connect|reset|upstream/i.test(String(e.error_msg || "")) ? "didn't start (brief connection drop at Supabase)" : `failed (HTTP ${l.s})`;
       let after = "";
-      try {
+      let recovered = true;
+      // A failed health-check call is recovered by definition: this run is the retry (2026-12-22).
+      if (String(l.fn) === "health-check") after = " It was retried and this report is the result.";
+      if (!after) try {
         const fn = String(l.fn).replace(/[^A-Za-z0-9_-]/g, "");
         const okRows = await logsSql(token,
           "select min(timestamp) as t from logs where source = 'function_edge_logs' " +
@@ -280,9 +283,9 @@ async function explainBackgroundCalls(sb: any): Promise<Finding[] | null> {
         const t = okRows?.[0]?.t;
         if (t && Date.parse(asIso(String(t))) > Date.parse(asIso(String(l.t)))) after = ` Next run worked at ${dublin(asIso(String(t)))}.`;
       } catch (_) { /* fall through */ }
-      if (!after) { stillFailing++; after = " No successful run since. It may still be failing."; }
+      if (!after) { stillFailing++; recovered = false; after = " No successful run since. It may still be failing."; }
       let impact = "";
-      if (String(l.fn) === "cron_batch_notification_send" && after) {
+      if (String(l.fn) === "cron_batch_notification_send" && recovered) {
         // Which notifications were waiting when the run failed, and did they go out?
         const from = new Date(Date.parse(asIso(String(l.t))) - 120_000).toISOString().replace("Z", "");
         const to = new Date(Date.parse(asIso(String(l.t))) + 30_000).toISOString().replace("Z", "");
@@ -292,7 +295,9 @@ async function explainBackgroundCalls(sb: any): Promise<Finding[] | null> {
           .gte("created_at", from).lte("created_at", to).eq("is_delivered", true);
         impact = waiting ? ` Impact: ${waiting} notification${waiting === 1 ? "" : "s"} went out about a minute late${sent === waiting ? "; all sent" : `; ${sent} of ${waiting} sent so far`}.`
                          : " Impact: none, nothing was waiting to send.";
-      } else if (after) {
+      } else if (String(l.fn) === "health-check") {
+        impact = " Impact: the email came later than 4am.";
+      } else if (recovered) {
         impact = " Impact: that one run was skipped; the next run caught up.";
       }
       lines.push(`${name}, ${when}: ${why}.${after}${impact}`);
