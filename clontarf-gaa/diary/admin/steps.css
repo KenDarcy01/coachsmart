@@ -123,7 +123,25 @@ table.t tr.inblock td { background: var(--navy-soft); }
 /* the header and progress line while building */
 .gtop .top-in { padding-bottom: 10px; }
 .gpill { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.3); border-radius: 9px; padding: 7px 12px; font-size: 13px; white-space: nowrap; }
-.glater { background: none; border: 0; color: #fff; text-decoration: underline; font-size: 13px; white-space: nowrap; padding: 6px 0; }
+.glater { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.45); border-radius: 9px; color: #fff; font-size: 13px; font-weight: 600; white-space: nowrap; padding: 7px 12px; }
+.glater:hover, .ghome:hover { background: rgba(255,255,255,.24); }
+.ghome { background: #fff; border: 0; border-radius: 9px; color: var(--navy); font-size: 14px; font-weight: 700; white-space: nowrap; padding: 9px 14px; margin-right: 4px; }
+.ghome:hover { background: var(--navy-soft); }
+
+/* the team's blocks, under the header */
+.bstrip { background: #fff; border-bottom: 1px solid var(--line); }
+.bstrip-in { display: flex; align-items: center; gap: 14px; padding: 10px 24px; }
+.bstrip .bl { font-size: 12px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
+.bchips { display: flex; gap: 8px; overflow-x: auto; padding: 2px; flex: 1; min-width: 0; }
+.bchip { all: unset; box-sizing: border-box; cursor: pointer; flex: none; border: 1.5px solid var(--rule); border-radius: 12px; padding: 7px 14px; background: #fff; }
+.bchip b { display: block; font-size: 15px; color: var(--navy); }
+.bchip small { display: block; font-size: 12.5px; color: var(--muted); margin-top: 1px; }
+.bchip:hover { border-color: var(--navy); background: var(--navy-soft); }
+.bchip:focus-visible { outline: 3px solid var(--navy); outline-offset: 2px; }
+.bchip.past b { color: var(--muted); }
+.bchip.on { background: var(--navy); border-color: var(--navy); box-shadow: 0 2px 8px rgba(27,58,107,.3); cursor: default; }
+.bchip.on b { color: #fff; } .bchip.on small { color: rgba(255,255,255,.8); }
+.bchip.new { border-style: dashed; border-color: #b9c3d8; }
 .prog { display: flex; background: #fff; border-bottom: 1px solid var(--line); padding: 16px 24px 0; }
 .prog .p { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; padding-bottom: 13px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: center; }
 .prog .p i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; background: #fff; border: 2px solid #c3cbdc; color: #8c96ad; position: relative; z-index: 1; }
@@ -292,6 +310,10 @@ details.more[open] summary { margin-bottom: 10px; }
   .prog { padding: 12px 4px 0; overflow-x: auto; }
   .prog .p { min-width: 64px; font-size: 11px; }
   .gtop .gpill { display: none; }
+  .gtop .top-in { flex-wrap: nowrap; }
+  .gtop img { display: none; }
+  .ghome { padding: 8px 10px; font-size: 13px; }
+  .bstrip-in { flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 12px; }
   .gfoot { position: static; box-shadow: none; margin-top: 8px; }
   .gtop h1 { font-size: 17px; }
   .mini > div > span:first-child { flex-basis: 100%; }

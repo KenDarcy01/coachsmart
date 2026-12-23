@@ -171,7 +171,7 @@
           ${D.teams.length ? `<select id="team" aria-label="Team">${D.teams.map(x => `<option value="${x.team_id}"${x.team_id === teamId ? ' selected' : ''}>${esc(teamShort(x.name))}${x.unpublished ? ' •' : ''}</option>`).join('')}</select>` : ''}
           ${state}
         </div>
-        <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../">Diary</a> · <a href="../dashboard/">Dashboard</a> · <button id="out">Sign out</button></div>
+        <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../">Diary</a> · <a href="../dashboard/">Dashboard</a>${(() => { try { return localStorage.getItem('diary-admin-layout') ? ' · <a href="steps.html">New layout</a>' : ''; } catch (e) { return ''; } })()} · <button id="out">Sign out</button></div>
       </div><nav class="tabs">${tabs}</nav></header>
       <main class="wrap" id="page"></main>`;
     if (!t) { $('#page').innerHTML = '<div class="card empty">None of your teams has the diary switched on yet.</div>'; return; }

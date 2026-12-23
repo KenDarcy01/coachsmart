@@ -60,8 +60,12 @@
   let sessFrom = 'sessions', libTab = 'exercises', sbSearch = '';   // where a session was opened from; the library's tab; the builder's search
   let gtab = null, editSess = false, sel = new Set(), hintTest = '', pvGroup = '';
   const PL = {};          // the team's diary players, loaded once per team
-  let page = pageFromHash();
-  let clubId = null, teamId = null, blockId = null, sessionId = null, dayPick = null;
+  // 'home': the step was opened from the block's page, so every exit leads back there.
+  // 'wizard': a new block is being built, so Continue walks on to the next step.
+  let flow = 'home';
+  const H0 = history.state && history.state.cs ? history.state : null;   // where a reload was
+  let page = H0 ? H0.page : pageFromHash();
+  let clubId = null, teamId = H0 ? H0.team : null, blockId = H0 ? H0.block : null, sessionId = H0 ? H0.sess : null, dayPick = null;
   let F = null;          // the form being edited on Programmes or Sessions
   let dirty = false;     // F has changes not saved yet
   let PV = null;         // the last preview
@@ -69,6 +73,12 @@
   function pageFromHash() {
     const h = location.hash.replace('#', '');
     return PAGES.some(p => p[0] === h) ? h : 'overview';
+  }
+  if (H0) { editSess = !!H0.sess; sessFrom = H0.from || 'sessions'; gtab = H0.gid || null; flow = H0.flow || 'home'; }
+  // The browser's Back and Forward buttons work: each screen is an entry in its history.
+  const navState = () => ({ cs: 1, page, sess: editSess ? sessionId : null, from: sessFrom, gid: gtab, flow, block: blockId, team: teamId });
+  function remember(replace) {
+    try { history[replace ? 'replaceState' : 'pushState'](navState(), '', '#' + page); } catch (e) {}
   }
   const store = (k, v) => { try { v === undefined ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} };
   const stored = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
@@ -100,6 +110,7 @@
     if (!window.supabase) await new Promise(r => { const s = document.createElement('script'); s.src = SDK; s.onload = s.onerror = r; document.head.appendChild(s); });
     if (!window.supabase) return centre('<p class="err">Could not load the sign-in. Please refresh.</p>');
     sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    store('diary-admin-layout', 'steps');
     const { data: { session } } = await sb.auth.getSession();
     if (!session) return signIn();
     load();
@@ -136,6 +147,7 @@
     pickBlock();
     if (!quiet) { F = null; dirty = false; }
     draw();
+    if (!quiet) remember(true);
     loadPlayers();
   }
 
@@ -170,6 +182,7 @@
     if (page === 'testing' && !showTesting()) page = 'overview';
     const guided = !!(t && b && STEPS.includes(page));
     if (page !== 'sessions') editSess = false;
+    if (editSess && !D.sessions.some(x => x.id === sessionId && x.block_id === blockId)) editSess = false;
     const pubState = !t ? '' : t.unpublished
       ? `<span class="pubnote"><i></i>${t.published_at ? 'Changes not published' : 'Not published yet'}</span>`
       : t.published_at ? `<span class="state ok" title="${esc(t.published_by || '')}">✓ Published ${esc(ago(t.published_at))}</span>` : '';
@@ -177,10 +190,11 @@
     const at = guided ? stepList().indexOf(page) : -1;
     const head = guided ? `
       <header class="top gtop"><div class="top-in">
+        <button type="button" class="ghome" data-glater title="Saves what you have and goes back to the block's page">← The block</button>
         <img src="../icons/crest-white-edge.png" alt="">
         <div class="tt"><div class="club">${esc(teamShort(t.name))}</div><h1>Building: ${esc(b.name)}</h1></div>
         <span class="spacer"></span><span class="gpill">${short(b.start_on)} to ${short(endOf(b))} · ${b.weeks} week${b.weeks === 1 ? '' : 's'}</span>
-        <button type="button" class="glater" data-glater>Save and finish later</button>
+        ${flow === 'wizard' ? '<button type="button" class="glater" data-glater>Save and finish later</button>' : ''}
       </div></header>
       <nav class="prog" aria-label="Steps to build the block">${stepList().map((k, i) => {
         const done = st[k].done;
@@ -193,18 +207,34 @@
         <div class="picker">
           ${D.clubs.length > 1 ? `<select id="club" aria-label="Club">${D.clubs.map(c => `<option value="${c.club_id}"${c.club_id === clubId ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
           ${D.teams.length ? `<label class="hsel"><span>Team</span><select id="team" aria-label="Team">${D.teams.map(x => `<option value="${x.team_id}"${x.team_id === teamId ? ' selected' : ''}>${esc(teamShort(x.name))}${x.unpublished ? ' •' : ''}</option>`).join('')}</select></label>` : ''}
-          ${t ? `<label class="hsel"><span>Block</span><select id="blockpick" aria-label="Block">${blocksOf(teamId).map(x => `<option value="${x.id}"${x.id === blockId ? ' selected' : ''}>${esc(x.name)} · ${short(x.start_on)} to ${short(endOf(x))}</option>`).join('')}<option value="new">+ New block…</option></select></label>` : ''}
           ${pubState}
         </div>
-        <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../dashboard/">Dashboard</a> · <a href="./" title="The old layout, on the same data">Old layout</a> · <button id="out">Sign out</button></div>
+        <div class="me"><span class="em">${esc(D.me)}<br></span><a href="../dashboard/">Dashboard</a> · <a href="./" data-oldlayout title="The old layout, on the same data">Old layout</a> · <button id="out">Sign out</button></div>
       </div>
       <nav class="rail"><button class="st home${page === 'overview' ? ' on' : ''}" data-page="overview"><i>⌂</i>The block</button>
         <button class="st home${page === 'library' ? ' on' : ''}" data-page="library" title="The club's exercises${showTesting() ? ' and tests' : ''}, shared by every team"><i>☰</i>${showTesting() ? 'Exercises and tests' : 'Exercises'}</button>
         <button class="st after${page === 'during' ? ' on' : ''}" data-page="during">During the block: changes and notes</button></nav></header>`;
-    $('#app').innerHTML = `${head}<main class="wrap${guided ? ' gstage' : ''}" id="page"></main>${guided ? '<div class="gfoot" id="gfoot"></div>' : ''}`;
+    $('#app').innerHTML = `${head}${!guided && t && b && page !== 'library' ? blockStrip() : ''}<main class="wrap${guided ? ' gstage' : ''}" id="page"></main>${guided ? '<div class="gfoot" id="gfoot"></div>' : ''}`;
+    const bc = $('.bchips'), on = $('.bchip.on');   // keep the block being worked on in view in its strip
+    if (bc && on) bc.scrollLeft += on.getBoundingClientRect().left - bc.getBoundingClientRect().left - 8;
     if (!t) { $('#page').innerHTML = '<div class="card empty">None of your teams has the diary switched on yet.</div>'; return; }
     if (!b && page !== 'library') { noBlock(); return; }
     ({ overview, block: blockStep, sessions: sessionsStep, groups: groupsPage, programmes, testing: testDaysStep, publish: preview, during: changes, library })[page]();
+  }
+  // The team's blocks, as a row of cards under the header: the one you are working on is lit.
+  function blockStrip() {
+    const t = todayIso(), list = blocksOf(teamId);
+    const when = x => {
+      const end = endOf(x);
+      if (t > end) return 'Finished';
+      if (t >= x.start_on) return `On now · week ${Math.floor((Date.parse(t) - Date.parse(x.start_on)) / 6048e5) + 1} of ${x.weeks}`;
+      const d = Math.round((Date.parse(x.start_on) - Date.parse(t)) / 864e5);
+      return d === 1 ? 'Starts tomorrow' : d <= 21 ? `Starts in ${d} days` : 'Coming up';
+    };
+    return `<div class="bstrip"><div class="bstrip-in"><span class="bl">Blocks</span>
+      <div class="bchips">${list.map(x => `<button type="button" class="bchip${x.id === blockId ? ' on' : ''}${t > endOf(x) ? ' past' : ''}" data-block="${x.id}"${x.id === blockId ? ' aria-current="true"' : ''}>
+        <b>${esc(x.name)}</b><small>${short(x.start_on)} to ${short(endOf(x))} · ${when(x)}${x.ready ? '' : ' · draft'}</small></button>`).join('')}
+        <button type="button" class="bchip new" data-newblock><b>+ New block</b><small>Start the next one</small></button></div></div></div>`;
   }
   // ---- the guided steps: helpers ----
   const stepList = () => STEPS.filter(k => k !== 'testing' || showTesting());
@@ -215,6 +245,14 @@
   // The bar at the bottom of a step: Back, a note, and the one main button (next is HTML).
   function gfoot(o = {}) {
     const el = $('#gfoot'); if (!el) return;
+    // Every button says where it goes. Opened from the block's page, both lead back to it.
+    const list = stepList(), i = list.indexOf(page), builder = page === 'sessions' && editSess;
+    if (!builder) {
+      if (flow === 'home') {
+        o.back = 'Back to the block';
+        if (!o.attr && !o.keep) o.next = F ? 'Save and back to the block ✓' : 'Done: back to the block ✓';
+      } else o.back = i > 0 ? `Back: ${label(list[i - 1])}` : 'Back to the block';
+    }
     el.innerHTML = `<div class="gfoot-in"><button type="button" class="btn ghost big" data-gback>← ${esc(o.back || 'Back')}</button>
       <span class="note">${o.note || ''} <span class="st${dirty ? ' dirty' : ''}">${dirty ? 'Changes not saved yet' : ''}</span></span>
       ${o.second ? `<button type="button" class="btn ghost big" data-gsecond>${esc(o.second)}</button>` : ''}
@@ -222,12 +260,29 @@
   }
   // Go to a page (or into one session's builder). The caller has saved or asked first.
   function go(p, o = {}) {
+    const was = page;
+    if (o.flow) flow = o.flow;
+    else if (!STEPS.includes(p) || !STEPS.includes(was)) flow = 'home';
     page = p; editSess = !!o.sess;
     if (o.sess) { sessionId = o.sess; sessFrom = o.from || 'sessions'; }
     if (o.gid !== undefined) gtab = o.gid;
     F = null; dirty = false; picked = null;
-    history.replaceState(null, '', '#' + p); draw(); window.scrollTo(0, 0);
+    draw(); remember(o.replace); window.scrollTo(0, 0);
   }
+  // The browser's Back or Forward: show that screen again, saving what was open first.
+  window.addEventListener('popstate', async e => {
+    if (!D) return;
+    const h = e.state && e.state.cs ? e.state : { page: pageFromHash() };
+    if (dirty && !(await saveCurrent())) { remember(); return; }
+    if (h.team && h.team !== teamId && D.teams.some(x => x.team_id === h.team)) { teamId = h.team; loadPlayers(); }
+    if (h.block && D.blocks.some(x => x.id === h.block && x.team_id === teamId)) blockId = h.block;
+    pickBlock();
+    page = h.page; flow = h.flow || 'home'; editSess = !!h.sess; if (h.sess) sessionId = h.sess;
+    sessFrom = h.from || 'sessions'; gtab = h.gid || null;
+    F = null; dirty = false; picked = null; sel.clear();
+    $$('.pop').forEach(x => x.remove());
+    draw(); window.scrollTo(0, 0);
+  });
   async function saveCurrent() {
     if (!dirty || !F) return true;
     return F._kind === 'session' ? await saveSession() : await saveBlock();
@@ -242,19 +297,15 @@
     if (!(await saveCurrent())) return;
     if (page === 'programmes') {
       const gs = groupsOf(b.id), g = gs.findIndex(x => String(x.id) === String(gtab));
-      if (g > -1 && g < gs.length - 1) { gtab = gs[g + 1].id; F = null; draw(); window.scrollTo(0, 0); return; }
+      if (g > -1 && g < gs.length - 1) { gtab = gs[g + 1].id; F = null; draw(); remember(); window.scrollTo(0, 0); return; }
     }
-    go(list[i + 1] || 'overview');
+    go(flow === 'home' ? 'overview' : list[i + 1] || 'overview');
   }
   function gBack() {
     if (!leave()) return;
     if (page === 'sessions' && editSess) { go(sessFrom); return; }
     const list = stepList(), i = list.indexOf(page);
-    if (page === 'programmes') {
-      const gs = groupsOf(block().id), g = gs.findIndex(x => String(x.id) === String(gtab));
-      if (g > 0) { gtab = gs[g - 1].id; F = null; draw(); window.scrollTo(0, 0); return; }
-    }
-    go(i > 0 ? list[i - 1] : 'overview');
+    go(flow !== 'home' && i > 0 ? list[i - 1] : 'overview');
   }
   const body = html => { $('#page').innerHTML = html; };
   function setDirty(on = true) {
@@ -511,7 +562,7 @@
         <label class="f">Plan by <small>(optional, e.g. David Hare, Director of Sport)</small><input type="text" data-bind="plan_by" value="${esc(F.plan_by || '')}" maxlength="120"></label>
       </div></section>
       <p class="small"><button type="button" class="link" data-copyblock>Copy this block to make the next one</button> &nbsp;·&nbsp; <button type="button" class="link danger" data-delblock>Delete this block</button></p>`);
-    gfoot({ back: 'Back to the block' });
+    gfoot({});
   }
 
   // ---- Step 2: groups ----
@@ -644,20 +695,20 @@
       <p class="lead">Drag each session onto its day, or tap it and then tap a day. The week repeats for all ${b.weeks} weeks of the block.</p>
       ${sessionsOf(b.id).length ? '' : `<div class="msg warn">This block has no sessions yet. <button type="button" class="link" data-page="sessions">Add them in step ${stepNo('sessions')}</button> first.</div>`}
       ${tabs}<section class="card" id="blockform">${programmeBoard()}</section>`);
-    gfoot({ note: `${g && gs.length > 1 ? 'A session can be in more than one group\'s week. ' : ''}One-off swaps (a match, a holiday) go in During the block.`, next: nextG ? `Save and go to ${esc(nextG.name)}'s week →` : 'Save and continue →' });
+    gfoot({ note: `${g && gs.length > 1 ? 'A session can be in more than one group\'s week. ' : ''}One-off swaps (a match, a holiday) go in During the block.`, next: nextG ? `Save and go to ${esc(nextG.name)}'s week →` : 'Save and continue →', keep: !!nextG });
   }
   function programmeBoard() { return patternBoard(sessionsOf(block().id)); }
 
   // ---- clicks for the step pages ----
   async function stepClicks(q) {
     const gt0 = q('[data-go]');
-    if (gt0) { if (!leave()) return true; go(gt0.dataset.go, gt0.dataset.gid ? { gid: +gt0.dataset.gid } : {}); return true; }
+    if (gt0) { if (!(await saveCurrent())) return true; go(gt0.dataset.go, gt0.dataset.gid ? { gid: +gt0.dataset.gid } : {}); return true; }
     const gt = q('[data-gtab]');
-    if (gt) { if (String(gtab) === gt.dataset.gtab || !leave()) return true; gtab = +gt.dataset.gtab; F = null; draw(); return true; }
+    if (gt) { if (String(gtab) === gt.dataset.gtab || !(await saveCurrent())) return true; gtab = +gt.dataset.gtab; F = null; draw(); remember(true); return true; }
     const es = q('[data-editsess]');
     if (es) {
       // Opening a session from the week keeps the week: it is saved first.
-      if (page === 'programmes' ? !(await saveCurrent()) : !leave()) return true;
+      if (!(await saveCurrent())) return true;
       go('sessions', { sess: +es.dataset.editsess, from: STEPS.includes(page) || page === 'overview' ? page : 'sessions' }); return true;
     }
     if (q('[data-addgroup]')) { groupPop(null); return true; }
@@ -702,7 +753,12 @@
     return false;
   }
   // The preview page reloads itself when a second preview arrives (account.js).
-  function sendPreviewReload() { const fr = $('#pvframe'); if (fr) { fr.src = '../?preview=1&g=' + encodeURIComponent(pvGroup); } }
+  // Reloaded in place, so the preview adds nothing to the browser's Back button.
+  function sendPreviewReload() {
+    const fr = $('#pvframe'); if (!fr) return;
+    const u = '../?preview=1&g=' + encodeURIComponent(pvGroup);
+    try { fr.contentWindow.location.replace(u); } catch (e) { fr.src = u; }
+  }
 
   // Weekly pattern board: the block's sessions on the left, a column per day on the right.
   // Drag a session onto a day (or tap it, then tap a day), drag a card to another day to move it,
@@ -863,7 +919,7 @@
           : await call({ action: 'block_save', block: { team_id: teamId, name: fv(f, 'name'), start_on: fv(f, 'start_on'), weeks: +fv(f, 'weeks'), plan_by: fv(f, 'plan_by'), pattern: [], ready: false } });
         blockId = j.block.id; F = null; dirty = false;
         await load(true);
-        go(copyOf ? 'overview' : 'sessions');
+        go(copyOf ? 'overview' : 'sessions', copyOf ? {} : { flow: 'wizard' });
         toast(copyOf ? 'Block copied. Players get it once you publish it.' : 'Block created. Next, add its sessions.');
       }
     });
@@ -1335,12 +1391,13 @@
     const q = s => t.closest(s);
     if (q('#out')) { if (!leave()) return; await sb.auth.signOut(); location.reload(); return; }
     if (q('#retry')) { load(); return; }
+    if (q('[data-oldlayout]')) store('diary-admin-layout', 'old');
     if (q('[data-headpub]')) {
-      if (!leave()) return;
-      page = 'publish'; history.replaceState(null, '', '#publish'); F = null; draw(); window.scrollTo(0, 0); return;
+      if (!(await saveCurrent())) return;
+      go('publish'); return;
     }
     const pg = q('[data-page]');
-    if (pg) { if ((pg.dataset.page === page && !editSess) || !leave()) return; go(pg.dataset.page); return; }
+    if (pg) { if ((pg.dataset.page === page && !editSess) || !(await saveCurrent())) return; go(pg.dataset.page); return; }
     // In the session builder a tap inside a section makes it the one the club list adds to.
     const sc = q('.sec2');
     if (sc && F && F._kind === 'session' && +sc.dataset.sec !== F._sec && !q('[data-secdel],[data-secup],[data-addto]')) {
@@ -1351,7 +1408,11 @@
 
     // Programmes
     const bl = q('[data-block]');
-    if (bl) { if (+bl.dataset.block === blockId || !leave()) return; blockId = +bl.dataset.block; F = null; draw(); return; }
+    if (bl) {
+      if (+bl.dataset.block === blockId || !leave()) return;
+      blockId = +bl.dataset.block; sessionId = null; F = null; gtab = null; editSess = false; sel.clear(); PV = null;
+      draw(); remember(); return;
+    }
     if (q('[data-newblock]')) { if (leave()) newBlock(); return; }
     if (q('[data-copyblock]')) { if (leave()) newBlock(block()); return; }
     const lb = q('#blockform [data-lib]');
@@ -1369,10 +1430,10 @@
     if (q('[data-delblock]')) {
       const b = block();
       if (!confirm(`Delete ${b.name} and its ${sessionsOf(b.id).length} session(s)? This can't be undone.`)) return;
-      try { await call({ action: 'block_delete', id: b.id }); dirty = false; F = null; blockId = null; await load(true); toast('Block deleted.'); } catch (x) { toast(x.message, 7000); }
+      try { await call({ action: 'block_delete', id: b.id }); dirty = false; F = null; blockId = null; page = 'overview'; flow = 'home'; await load(true); remember(true); toast('Block deleted.'); } catch (x) { toast(x.message, 7000); }
       return;
     }
-    if (q('[data-gosessions]')) { if (!leave()) return; page = 'sessions'; sessionId = null; F = null; history.replaceState(null, '', '#sessions'); draw(); return; }
+    if (q('[data-gosessions]')) { if (!(await saveCurrent())) return; go('sessions'); return; }
 
     // Sessions
     const se = q('[data-session]');
@@ -1505,10 +1566,6 @@
   // Ctrl/Cmd+S saves the form in front of you.
   document.addEventListener('keydown', e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && dirty) { e.preventDefault(); saveCurrent(); }
-  });
-  window.addEventListener('hashchange', () => {
-    const p = pageFromHash();
-    if (p !== page) { if (!leave()) { history.replaceState(null, '', '#' + page); return; } page = p; F = null; editSess = false; draw(); }
   });
 
   boot();
