@@ -37,7 +37,9 @@ const PROMPT = `You read short spoken commands from a GAA (Gaelic games) coach k
 The words came from phone speech recognition, so they are often misheard: Irish names come out as
 English words or other names (e.g. "Kieran"/"keera" for Ciarán, "Shawn" for Seán, "Fin" for Fionn,
 "Eoin"/"Owen"), and stat words get mangled ("pint"/"pointy"/"appoint" = Point, "gold"/"go" = Goal,
-"two pointer"/"to pointer"/"2.0" = 2 Pointer, "white"/"wild" = Wide, "puckout"/"puck out" = Kickout,
+"two pointer"/"to pointer"/"2.0" = 2 Pointer, "white"/"wild" = Wide, "puckout"/"puck out" = Kickout
+(a kickout or puckout said on its own, or one we "won"/"kept"/"got", is "Kickout won"; "lost the kickout",
+"kickout lost" or "they won our kickout" is "Kickout lost"; side is whose kickout it was),
 "sixty five"/"65" = 45, "throw-in"/"throw ball in" = Throw in). Work out what the coach meant.
 
 You get our team name, the opposition name, the stat types (id, name, value) and our players (id, name,
