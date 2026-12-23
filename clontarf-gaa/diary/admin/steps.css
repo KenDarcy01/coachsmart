@@ -142,6 +142,18 @@ table.t tr.inblock td { background: var(--navy-soft); }
 .bchip.on { background: var(--navy); border-color: var(--navy); box-shadow: 0 2px 8px rgba(27,58,107,.3); cursor: default; }
 .bchip.on b { color: #fff; } .bchip.on small { color: rgba(255,255,255,.8); }
 .bchip.new { border-style: dashed; border-color: #b9c3d8; }
+.bchip.more { background: var(--paper); border-color: var(--line); }
+.bchip.more b::before { content: "\2630\00a0\00a0"; font-weight: 400; }
+.elist { max-height: min(60vh, 520px); overflow-y: auto; margin-top: 6px; }
+.elist h3 { font: 800 12px -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: .1em; color: var(--muted); margin: 14px 0 6px; }
+.elist h3:first-child { margin-top: 4px; }
+.erow { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 6px; cursor: pointer; }
+.erow:hover, .erow:focus-visible { border-color: var(--navy); background: var(--navy-soft); }
+.erow.on { border-color: var(--navy); }
+.erow span { flex: 1; min-width: 0; }
+.erow b { display: block; font-size: 15px; color: var(--navy); }
+.erow small { display: block; color: var(--muted); font-size: 13px; }
+.erow i { font-style: normal; font-weight: 700; font-size: 13px; color: var(--navy); white-space: nowrap; }
 .prog { display: flex; background: #fff; border-bottom: 1px solid var(--line); padding: 16px 24px 0; }
 .prog .p { all: unset; box-sizing: border-box; cursor: pointer; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; position: relative; padding-bottom: 13px; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: center; }
 .prog .p i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-weight: 800; font-size: 13px; background: #fff; border: 2px solid #c3cbdc; color: #8c96ad; position: relative; z-index: 1; }

@@ -231,10 +231,32 @@
       const d = Math.round((Date.parse(x.start_on) - Date.parse(t)) / 864e5);
       return d === 1 ? 'Starts tomorrow' : d <= 21 ? `Starts in ${d} days` : 'Coming up';
     };
+    // The row holds what is current: the last block that finished, the one on now and those coming up
+    // (and the one being looked at, if it is older). The rest are behind "Earlier blocks".
+    const past = list.filter(x => t > endOf(x)), keep = past.slice(-1).concat(list.filter(x => t <= endOf(x)));
+    const earlier = past.slice(0, -1), open = earlier.find(x => x.id === blockId);
+    const chip = x => `<button type="button" class="bchip${x.id === blockId ? ' on' : ''}${t > endOf(x) ? ' past' : ''}" data-block="${x.id}"${x.id === blockId ? ' aria-current="true"' : ''}>
+        <b>${esc(x.name)}</b><small>${short(x.start_on)} to ${short(endOf(x))}${x.start_on.slice(0, 4) !== t.slice(0, 4) && t > endOf(x) ? ' ' + x.start_on.slice(0, 4) : ''} · ${when(x)}${x.ready ? '' : ' · draft'}</small></button>`;
     return `<div class="bstrip"><div class="bstrip-in"><span class="bl">Blocks</span>
-      <div class="bchips">${list.map(x => `<button type="button" class="bchip${x.id === blockId ? ' on' : ''}${t > endOf(x) ? ' past' : ''}" data-block="${x.id}"${x.id === blockId ? ' aria-current="true"' : ''}>
-        <b>${esc(x.name)}</b><small>${short(x.start_on)} to ${short(endOf(x))} · ${when(x)}${x.ready ? '' : ' · draft'}</small></button>`).join('')}
+      <div class="bchips">${earlier.length ? `<button type="button" class="bchip more" data-earlier><b>Earlier blocks</b><small>${earlier.length} older, tap to see ${earlier.length === 1 ? 'it' : 'them'}</small></button>` : ''}
+        ${open ? chip(open) : ''}${keep.map(chip).join('')}
         <button type="button" class="bchip new" data-newblock><b>+ New block</b><small>Start the next one</small></button></div></div></div>`;
+  }
+  // Every finished block that is not in the row, newest first, under its year. Picking one opens it.
+  function earlierPop() {
+    const t = todayIso(), past = blocksOf(teamId).filter(x => t > endOf(x)).slice(0, -1).reverse();
+    const el = document.createElement('div');
+    el.className = 'pop';
+    let year = '';
+    el.innerHTML = `<div class="pop-in" role="dialog" aria-label="Earlier blocks"><h2>Earlier blocks</h2>
+      <p class="help">Finished blocks for ${esc(teamShort(team().name))}, newest first. Open one to look at it, or to copy it to make the next one.</p>
+      <div class="elist">${past.map(x => {
+        const y = x.start_on.slice(0, 4), head = y !== year ? `<h3>${y}</h3>` : ''; year = y;
+        return `${head}<button type="button" class="erow${x.id === blockId ? ' on' : ''}" data-block="${x.id}"><span><b>${esc(x.name)}</b><small>${short(x.start_on)} to ${short(endOf(x))} · ${x.weeks} week${x.weeks === 1 ? '' : 's'} · ${plural(sessionsOf(x.id).length, 'session')}${x.id === blockId ? ' · open now' : ''}</small></span><i>Open →</i></button>`;
+      }).join('')}</div>
+      <div class="row end" style="margin-top:14px"><button type="button" class="btn ghost" data-popclose>Close</button></div></div>`;
+    el.addEventListener('click', e => { if (e.target === el || e.target.closest('[data-popclose]')) el.remove(); });
+    document.body.appendChild(el);
   }
   // ---- the guided steps: helpers ----
   const stepList = () => STEPS.filter(k => k !== 'testing' || showTesting());
@@ -1408,8 +1430,11 @@
 
     // Programmes
     const bl = q('[data-block]');
+    if (q('[data-earlier]')) { earlierPop(); return; }
     if (bl) {
-      if (+bl.dataset.block === blockId || !leave()) return;
+      const ep = bl.closest('.pop');
+      if (+bl.dataset.block === blockId || !leave()) { if (ep) ep.remove(); return; }
+      if (ep) ep.remove();
       blockId = +bl.dataset.block; sessionId = null; F = null; gtab = null; editSess = false; sel.clear(); PV = null;
       draw(); remember(); return;
     }
