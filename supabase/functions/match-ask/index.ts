@@ -1,0 +1,121 @@
+// match-ask (Ken 2026-12-23): "Ask about this game" on the v3 coach stats.
+//
+// A coach asks a question about the match in their own words ("How many
+// wides in the last 10 minutes?"). This function only works out WHAT is
+// being asked and answers with a small query. The app then does the counting
+// from the score keeper's rows, so the numbers are always right and no match
+// data or stats are ever made up here.
+//
+// Gemini Flash, thinking off: well under €0.001 a question. Logged in
+// ai_usage (feature "match-ask") for the nightly cost email.
+//
+// Body: { question, us, opp, players[], half_minutes, now_minute, finished,
+//         miss_word, kickout_word }
+// Answer: { query: { ok, stat, side, player, half, last_minutes,
+//                    from_minute, to_minute, by_player } } or { error }.
+import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.43.4";
+import { aiFetch } from "../_shared/ai-usage.ts";
+
+const GEMINI_MODEL = Deno.env.get("GEMINI_MODEL") ?? "gemini-2.5-flash";
+const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const STATS = ["scores", "goals", "points", "wides", "shots", "frees", "45s", "kickouts", "turnovers"];
+
+function prompt(b: {
+  us: string; opp: string; players: string[]; halfMinutes: number; nowMinute: number;
+  finished: boolean; missWord: string; kickoutWord: string;
+}): string {
+  return [
+    "You turn a coach's question about a match into a small JSON query. You never answer the question and never give numbers: an app runs the query on the recorded stats.",
+    `Our team is "${b.us}" (also: us, we, our, ours). The opposition is "${b.opp}" (also: them, they, their).`,
+    `Each half is ${b.halfMinutes} minutes. Match minutes run on through the 2nd half, so the 2nd half starts at minute ${b.halfMinutes}. ${b.finished ? "The match is over." : `It is minute ${b.nowMinute} now.`}`,
+    b.players.length ? `Our players: ${b.players.join(", ")}.` : "No players are named.",
+    "Return ONLY this JSON:",
+    `{"ok": true, "stat": "<one of ${STATS.join(" | ")}>", "side": "us" | "opp" | "both", "player": "<one of our players, spelt as listed>" | null, "half": 1 | 2 | null, "last_minutes": <number> | null, "from_minute": <number> | null, "to_minute": <number> | null, "by_player": true | false}`,
+    "Rules:",
+    `- stat: "scores" for the score, scoring or who scored; "goals"; "points"; "wides" for ${b.missWord}, misses or shots missed; "shots" for shots or attempts (scores and ${b.missWord} together) and for accuracy or conversion; "frees"; "45s" (also 65s); "kickouts" for ${b.kickoutWord}s, kick-outs, puck-outs or restarts; "turnovers".`,
+    '- side: "us" or "opp" only when the question is clearly about one team; otherwise "both". A question naming one of our players is "us".',
+    '- player: only when one of our players is named. Use the full name from the list. Fix a mis-heard name to the closest one on the list.',
+    '- by_player: true for "who" questions and anything asking for a list or the top player ("who scored", "who has the most wides", "top scorer"). Then side is "us" unless they ask about the opposition.',
+    '- Time: "last 10 minutes" -> last_minutes 10. "this half" -> the half being played now. "first half" -> half 1, "second half" -> half 2. "since the 20th minute" -> from_minute 20. "between 10 and 20 minutes" -> from_minute 10, to_minute 20. "since half time" -> half 2. Leave all of them null for the whole match.',
+    '- If the question is not about these stats (tactics, opinions, other matches, anything else), return {"ok": false}.',
+  ].join("\n");
+}
+
+serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  if (req.method !== "POST") return json({ error: "POST only" }, 405);
+  try {
+    const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
+    const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const sb = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+
+    // Signed-in users only.
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    const { data: { user } } = await sb.auth.getUser(jwt);
+    if (!user) return json({ error: "Please sign in" }, 401);
+
+    const body = await req.json().catch(() => ({}));
+    const question = String(body.question ?? "").trim().slice(0, 400);
+    if (!question) return json({ error: "question required" }, 400);
+    const players: string[] = Array.isArray(body.players)
+      ? body.players.map((n: unknown) => String(n).trim().slice(0, 60)).filter(Boolean).slice(0, 60)
+      : [];
+    const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : d);
+    const halfMinutes = Math.min(Math.max(num(body.half_minutes, 30), 5), 60);
+
+    const apiKey = Deno.env.get("GEMINI_API_KEY");
+    if (!apiKey) return json({ error: "GEMINI_API_KEY not configured" }, 500);
+
+    const sys = prompt({
+      us: String(body.us ?? "Us").slice(0, 60),
+      opp: String(body.opp ?? "Opposition").slice(0, 60),
+      players,
+      halfMinutes,
+      nowMinute: Math.max(num(body.now_minute, 0), 0),
+      finished: body.finished === true,
+      missWord: String(body.miss_word ?? "wides").slice(0, 20),
+      kickoutWord: String(body.kickout_word ?? "kickout").slice(0, 20),
+    });
+    const res = await aiFetch("match-ask", `${GEMINI_URL}?key=${apiKey}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: sys }] },
+        contents: [{ parts: [{ text: `Coach asked: "${question}"` }] }],
+        generationConfig: {
+          maxOutputTokens: 300, temperature: 0, responseMimeType: "application/json",
+          thinkingConfig: { thinkingBudget: 0 }, // reading a question: fast and cheap
+        },
+      }),
+    });
+    if (!res.ok) {
+      console.warn("match-ask gemini", res.status, (await res.text()).slice(0, 200));
+      return json({ error: "Ask failed" }, 502);
+    }
+    const j = await res.json();
+    const raw: string = j?.candidates?.[0]?.content?.parts?.map((p: any) => p.text ?? "").join("") ?? "";
+    let q: any = null;
+    try {
+      q = JSON.parse(raw.replace(/^```json\s*/i, "").replace(/\s*```$/i, "").trim());
+    } catch {
+      q = null;
+    }
+    if (!q || typeof q !== "object" || q.ok === false || !STATS.includes(String(q.stat))) {
+      return json({ query: { ok: false } });
+    }
+    return json({ query: q });
+  } catch (e) {
+    console.error("match-ask", e);
+    return json({ error: "Ask failed" }, 500);
+  }
+});
