@@ -459,4 +459,60 @@ void widgetTests() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 6));
   });
+
+  test('the typed opposition is checked against the event', () {
+    expect(skSameOpposition('Raheny', 'raheny'), isTrue);
+    expect(skSameOpposition('Naomh Barróg / Raheny', 'Raheny'), isTrue);
+    expect(skSameOpposition('St Vincents', 'Vincents'), isTrue);
+    expect(skSameOpposition('Douglas', 'Raheny'), isFalse);
+    expect(skSameOpposition('Douglas GAA', 'Btown'), isFalse);
+  });
+
+  test('Ready asks again when the match is not today or the opposition differs',
+      () {
+    final ctl = SkController(
+        eventId: 1,
+        backend: SkMemoryBackend(state()),
+        store: MemorySkStore(),
+        device: SkDevice(quiet: true),
+        mic: SkMic(enabled: false));
+    ctl.c = info();
+    ctl.s = SkState();
+    final d = ctl.draft()..opp = 'Raheny';
+    expect(ctl.readyCheck(d, DateTime(2026, 11, 15)), isNull);
+    expect(ctl.readyCheck(d, DateTime(2026, 11, 13)),
+        'This match is v Raheny on Sun 15 Nov, not today.');
+    d.opp = 'Douglas';
+    expect(ctl.readyCheck(d, DateTime(2026, 11, 15)),
+        'This match is v Raheny on Sun 15 Nov, but you typed Douglas.');
+    // A match already set up is never asked about
+    ctl.s = SkState(setup: SkSetup(opp: 'Douglas'));
+    expect(ctl.readyCheck(d, DateTime(2026, 11, 13)), isNull);
+  });
+
+  testWidgets('setup offers a way back to the live game on another match',
+      (tester) async {
+    await big(tester);
+    final st = state()
+      ..['other_live'] = {
+        'event_id': 2,
+        'opposition': 'Raheny',
+        'event_date_time': '2026-11-21T11:00:00+00:00',
+        'phase': 'play',
+        'current_half': 1
+      };
+    await tester.pumpWidget(
+        MaterialApp(home: V3ScoreKeeperPage(eventId: 1, testData: st)));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.textContaining("You're scoring"), findsOneWidget);
+    expect(find.text('Under the match on Sat 21 Nov'), findsOneWidget);
+    expect(find.text('Go to it'), findsOneWidget);
+    expect(find.text('Event says: Raheny'), findsOneWidget);
+    await tester.tap(find.text('Event says: Raheny'));
+    await tester.pump();
+    expect(find.text('Event says: Raheny'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 6));
+  });
 }

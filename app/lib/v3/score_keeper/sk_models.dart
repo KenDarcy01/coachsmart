@@ -154,6 +154,7 @@ class SkInfo {
         'score_types': srv['score_types'] ?? [],
         'lineup': srv['lineup'],
         'players': srv['players'] ?? [],
+        'other_live': srv['other_live'],
       };
 
   int get teamId => _int(event['team_id']);
@@ -163,6 +164,11 @@ class SkInfo {
   String get eventDateTime => _str(event['event_date_time']);
   String get eventCode => _str(event['event_code']);
   String get eventType => _str(event['event_type']);
+
+  /// The scorer's live game for another match of this team (get_score_keeper_state
+  /// other_live), so setup can offer "Go to it" when the wrong match was opened.
+  Map? get otherLive =>
+      raw['other_live'] is Map ? raw['other_live'] as Map : null;
 
   /// The team's sport (get_score_keeper_state sends sport_id; GAA if not).
   V3Sport get sport => V3Sport.fromId(_intOrNull(event['sport_id']));
@@ -1134,3 +1140,74 @@ String skPdfName(String us, String opp, String usScore, String oppScore) =>
 /// How an upload failed: offline (no signal), auth (sign-in), error
 /// (server trouble, retry) or bad (the server can't read this entry).
 enum SkFail { offline, auth, error, bad }
+
+// ------------------------------------------------------------ opposition
+
+const _skOppFiller = {
+  'gaa',
+  'clg',
+  'cumann',
+  'club',
+  'the',
+  'of',
+  'and',
+  'st',
+  'saint',
+  'naomh',
+  'gfc',
+  'hc',
+  'hurling',
+  'football',
+  'camogie',
+  'lgfa',
+  'ladies',
+  'boys',
+  'girls',
+  'u8',
+  'u9',
+  'u10',
+  'u11',
+  'u12',
+  'u13',
+  'u14',
+  'u15',
+  'u16',
+  'minor',
+  'senior',
+  'junior',
+  'a',
+  'b',
+  'v',
+  'vs'
+};
+
+String _skFold(String s) {
+  const from = 'áéíóúàèìòùâêîôûäëïöü';
+  const to = 'aeiouaeiouaeiouaeiou';
+  final b = StringBuffer();
+  for (final ch in s.toLowerCase().split('')) {
+    final i = from.indexOf(ch);
+    b.write(i >= 0 ? to[i] : ch);
+  }
+  return b.toString().replaceAll(RegExp(r'[^a-z0-9 ]'), ' ');
+}
+
+/// True when the typed opposition plausibly is the one the event names
+/// (the event box can list several teams, and names are often shortened).
+bool skSameOpposition(String event, String typed) {
+  final e = _skFold(event).trim(), t = _skFold(typed).trim();
+  if (e.isEmpty || t.isEmpty) return true;
+  final ec = e.replaceAll(' ', ''), tc = t.replaceAll(' ', '');
+  if (ec.contains(tc) || tc.contains(ec)) return true;
+  Set<String> words(String x) => x
+      .split(' ')
+      .where((w) => w.length >= 3 && !_skOppFiller.contains(w))
+      .toSet();
+  final ew = words(e), tw = words(t);
+  for (final a in tw) {
+    for (final b in ew) {
+      if (a.startsWith(b) || b.startsWith(a)) return true;
+    }
+  }
+  return false;
+}

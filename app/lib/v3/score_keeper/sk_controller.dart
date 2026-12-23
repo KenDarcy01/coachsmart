@@ -5,6 +5,8 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
+import '/v3/v3_event_time.dart';
 
 import '../match_stats/v3_match_stats_models.dart';
 import 'sk_models.dart';
@@ -572,6 +574,31 @@ class SkController extends ChangeNotifier {
       venue: st?.venue ?? '',
       squadPicked: st != null,
     );
+  }
+
+  /// Before Ready on a new match: a reason to double-check it is the right
+  /// match (not today, or not the opposition the event names), else null.
+  /// Ken 2026-12-23: a demo was scored under Saturday's match by mistake.
+  String? readyCheck(SkDraft d, [DateTime? today]) {
+    final info = c;
+    if (info == null || s?.setup != null) return null;
+    final ev = v3EventClock(info.eventDateTime);
+    final t = today ?? DateTime.fromMillisecondsSinceEpoch(nowMs);
+    final notToday = ev != null &&
+        (ev.year != t.year || ev.month != t.month || ev.day != t.day);
+    final evOpp = info.eventOpposition.trim();
+    final typed = d.opp.trim();
+    final oppDiffers =
+        evOpp.isNotEmpty && typed.isNotEmpty && !skSameOpposition(evOpp, typed);
+    if (!notToday && !oppDiffers) return null;
+    final when = ev == null ? '' : DateFormat('EEE d MMM').format(ev);
+    final match = [
+      if (evOpp.isNotEmpty) 'v $evOpp',
+      if (when.isNotEmpty) 'on $when',
+    ].join(' ');
+    return notToday
+        ? 'This match is $match, not today.'
+        : 'This match is $match, but you typed $typed.';
   }
 
   /// False when the opposition (or, for teams with squads, the squad) is missing.

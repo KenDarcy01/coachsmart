@@ -22,6 +22,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+
+import '/v3/v3_event_time.dart';
 
 import '../match_report/v3_match_report_page.dart';
 import '../match_report/v3_voice_sheet.dart' show V3Dictation;
@@ -389,6 +392,8 @@ class _V3ScoreKeeperPageState extends State<V3ScoreKeeperPage>
     final s = ctl.s!;
     final ph = s.phase;
     return [
+      if (ph == 'setup' && ctl.c?.otherLive != null)
+        _otherLive(ctl.c!.otherLive!),
       if (ph == 'setup') SkSetupForm(ctl: ctl, draft: _draft ??= ctl.draft()),
       if (ph == 'play') ...[
         _Clock(ctl),
@@ -410,6 +415,60 @@ class _V3ScoreKeeperPageState extends State<V3ScoreKeeperPage>
       if (ph != 'setup' && ph != 'play') ..._phase(),
       if (ph != 'setup') ..._recent(),
     ];
+  }
+
+  /// Setup opened on one match while the scorer is live on another match of
+  /// the same team (Ken 2026-12-23): one tap back to the live game.
+  Widget _otherLive(Map o) {
+    final id = int.tryParse('${o['event_id']}');
+    final opp = '${o['opposition'] ?? ''}'.trim();
+    final ev = v3EventClock(o['event_date_time']);
+    final when = ev == null ? '' : DateFormat('EEE d MMM').format(ev);
+    final ph = '${o['phase'] ?? ''}';
+    final state = ph == 'ht'
+        ? 'at half time'
+        : (int.tryParse('${o['current_half']}') ?? 1) == 2
+            ? 'in the 2nd half'
+            : 'live now';
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      padding: const EdgeInsets.fromLTRB(16, 14, 14, 14),
+      decoration: BoxDecoration(
+          color: V3.card,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: V3.green.withValues(alpha: 0.6))),
+      child: Row(children: [
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(
+                "You're scoring ${ctl.us}${opp.isEmpty ? '' : ' v $opp'} $state",
+                style: V3.inter(16, weight: FontWeight.w600)),
+            if (when.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Text('Under the match on $when',
+                    style: V3.inter(14, color: V3.muted)),
+              ),
+          ]),
+        ),
+        const SizedBox(width: 10),
+        SizedBox(
+          width: 116,
+          child: SkButton(
+              label: 'Go to it',
+              height: 44,
+              tone: SkTone.green,
+              onTap: id == null
+                  ? null
+                  : () => Navigator.of(context).pushReplacement(
+                      MaterialPageRoute(
+                          settings:
+                              const RouteSettings(name: 'V3ScoreKeeperPage'),
+                          builder: (_) => V3ScoreKeeperPage(eventId: id)))),
+        ),
+      ]),
+    );
   }
 
   // ----------------------------------------------------------------- tap
@@ -960,9 +1019,12 @@ class _V3ScoreKeeperPageState extends State<V3ScoreKeeperPage>
       buttons.add(SkButton(
           label: 'Ready',
           tone: SkTone.green,
-          onTap: () {
+          onTap: () async {
             final d = _draft;
-            if (d != null && ctl.applySetup(d)) _draft = null;
+            if (d == null) return;
+            final why = d.opp.trim().isEmpty ? null : ctl.readyCheck(d);
+            if (why != null && !await confirmSkReady(context, why)) return;
+            if (ctl.applySetup(d)) _draft = null;
           }));
     } else if (ph == 'play') {
       final endLabel = 'End ${h == 1 ? 'half' : 'match'}';

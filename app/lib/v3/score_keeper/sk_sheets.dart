@@ -259,6 +259,28 @@ Future<String?> showSkMenu(BuildContext context, SkController ctl) {
           ));
 }
 
+/// Ready on a match that may be the wrong one: true = score it anyway.
+Future<bool> confirmSkReady(BuildContext context, String why) async {
+  final go = await showSkSheet<bool>(context,
+      close: false,
+      title: 'Is this the right match?',
+      body: (ctx) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _sub('$why Scores go on this match for everyone following it.'),
+              SkSheetButtons(
+                left: _close(ctx, 'Go back'),
+                right: SkButton(
+                    label: 'Score it anyway',
+                    height: 54,
+                    tone: SkTone.green,
+                    onTap: () => Navigator.of(ctx).pop(true)),
+              ),
+            ],
+          ));
+  return go == true;
+}
+
 Future<void> confirmSkReset(
     BuildContext context, SkController ctl, bool again) async {
   final go = await showSkSheet<bool>(context,

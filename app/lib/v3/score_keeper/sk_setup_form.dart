@@ -118,6 +118,25 @@ class _SkSetupFormState extends State<SkSetupForm> {
         decoration: _dec('Who are you playing?'),
         onChanged: (v) => setState(() => d.opp = v),
       ),
+      // The event's own opposition, one tap to use it (the box stays empty
+      // so a list of teams isn't taken as the name).
+      if (c.eventOpposition.trim().isNotEmpty && opp.isEmpty)
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Wrap(children: [
+            ActionChip(
+              backgroundColor: V3.card2,
+              side: BorderSide.none,
+              shape: const StadiumBorder(),
+              label: Text('Event says: ${c.eventOpposition.trim()}',
+                  style: V3.inter(14, color: V3.text)),
+              onPressed: () => setState(() {
+                _opp.text = c.eventOpposition.trim();
+                d.opp = _opp.text;
+              }),
+            ),
+          ]),
+        ),
       if (c.squads.isNotEmpty) ...[
         _label('Squad'),
         // Starts empty on a new match: the scorer taps a squad or Whole team
