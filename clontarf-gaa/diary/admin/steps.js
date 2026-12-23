@@ -779,7 +779,7 @@
       return true;
     }
     const ad = q('[data-addto]');
-    if (ad && F && F._kind === 'session') { F._sec = +ad.dataset.addto; redrawSession(); const sr = $('#sbsearch'); if (sr) { sr.focus(); sr.select(); } toast(`Pick from the club exercises: they go into ${secLabel(F._sec)}.`, 2600); return true; }
+    if (ad && F && F._kind === 'session') { F._sec = +ad.dataset.addto; redrawSession(); exPickPop(F._sec); return true; }
     return false;
   }
   // The preview page reloads itself when a second preview arrives (account.js).
@@ -990,7 +990,7 @@
       ? `<div class="doses">${Array.from({ length: W }, (_, w) => `<label><span>Wk ${w + 1}</span><input type="text" data-bind="sections.${si}.rows.${ri}.doses.${w}" data-live="dose" value="${esc(r.doses[w] || '')}" placeholder="${esc(w ? carried(r.doses, w) : '3 × 8')}"></label>`).join('')}</div>`
       : `<div class="doses one"><label><span>Sets × reps</span><input type="text" data-bind="sections.${si}.rows.${ri}.doses.0" value="${esc(r.doses[0] || '')}" placeholder="e.g. 3 × 8"></label></div>`;
     const secs = F.sections.map((sec, si) => `<div class="sec2${si === F._sec ? ' on' : ''}" data-sec="${si}" style="--wks:${W}">
-        <div class="sh"><input type="text" class="stt" data-bind="sections.${si}.title" value="${esc(sec.title)}" placeholder="Section name (e.g. Warm-up)" aria-label="Section name">
+        <div class="sh"><input type="text" class="stt" data-bind="sections.${si}.title" value="${esc(sec.title)}" placeholder="Name this section" aria-label="Section name">
           <input type="text" class="sn" data-bind="sections.${si}.note" value="${esc(sec.note)}" placeholder="Note for this section (optional)" aria-label="Note for this section">
           <button type="button" data-secup="${si}" title="Move this section up"${si ? '' : ' disabled'}>↑</button><button type="button" data-secdel="${si}" title="Remove this section">✕</button></div>
         ${sec.rows.length ? `<div class="exrow exhead${weeks ? ' wk' : ''}"><span>Exercise</span><span>${weeks ? 'Sets × reps, week by week' : 'Sets × reps'}</span><span>Rest</span><span>Players type in</span><span></span></div>` : ''}
@@ -1034,6 +1034,40 @@
     const list = D.exercises.filter(e => !q || [e.name, e.type].join(' ').toLowerCase().includes(q)).sort((a, c) => a.name.localeCompare(c.name));
     return list.map(e => `<button type="button" class="li" data-libadd="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.type || '')}${used.has(e.name.toLowerCase()) ? `${e.type ? ' · ' : ''}in this session` : ''}</small></span><i>+</i></button>`).join('')
       || '<p class="muted small">Nothing matches. Add it with + New exercise.</p>';
+  }
+  // "+ Add exercise" under a section: the club's exercises in a box, right where you pressed.
+  // Each tap adds one to that section; the box stays open until Done.
+  function exPickPop(si) {
+    const el = document.createElement('div');
+    el.className = 'pop';
+    let find = '', added = 0;
+    const list = () => {
+      const q = find.trim().toLowerCase();
+      const n = name => F.sections[si].rows.filter(r => (r.exercise || '').trim().toLowerCase() === name.toLowerCase()).length;
+      return D.exercises.filter(e => !q || [e.name, e.type].join(' ').toLowerCase().includes(q)).sort((a, c) => a.name.localeCompare(c.name))
+        .map(e => `<button type="button" class="li${n(e.name) ? ' in' : ''}" data-pick="${e.id}"><span><b>${esc(e.name)}</b><small>${esc(e.type || '')}${n(e.name) ? `${e.type ? ' · ' : ''}added` : ''}</small></span><i>${n(e.name) ? '✓' : '+'}</i></button>`).join('')
+        || `<p class="muted small">Nothing in the club's exercises matches “${esc(find.trim())}”. Use + New exercise to add it.</p>`;
+    };
+    el.innerHTML = `<div class="pop-in" role="dialog" aria-label="Add exercises"><h2>Add to ${esc(secLabel(si))}</h2>
+      <p class="help">Tap an exercise to add it. Add as many as you like, then press Done.</p>
+      <input type="search" class="xpfind" placeholder="Search ${D.exercises.length} exercises" autocomplete="off" aria-label="Search exercises">
+      <div class="xplist">${list()}</div>
+      <div class="row" style="margin-top:14px"><button type="button" class="btn ghost dashed" data-xpnew>+ New exercise</button><span class="spacer"></span>
+        <span class="muted small xpn"></span><button type="button" class="btn" data-popclose>Done</button></div></div>`;
+    const input = el.querySelector('.xpfind');
+    input.addEventListener('input', () => { find = input.value; el.querySelector('.xplist').innerHTML = list(); });
+    el.addEventListener('click', e => {
+      if (e.target === el || e.target.closest('[data-popclose]')) { el.remove(); return; }
+      if (e.target.closest('[data-xpnew]')) { el.remove(); F._sec = si; exercisePop(null, find.trim()); return; }
+      const pk = e.target.closest('[data-pick]'); if (!pk) return;
+      const x = D.exercises.find(y => y.id === +pk.dataset.pick); if (!x) return;
+      F.sections[si].rows.push({ exercise: x.name, rest: '', doses: [], log: '' }); dirty = true; added++;
+      const y = el.querySelector('.xplist').scrollTop;
+      redrawSession(); el.querySelector('.xplist').innerHTML = list(); el.querySelector('.xplist').scrollTop = y;
+      el.querySelector('.xpn').textContent = `${added} added`;
+    });
+    document.body.appendChild(el);
+    if (matchMedia('(min-width: 761px)').matches) input.focus();
   }
   function redrawSession() { const el = $('#sessform'); if (el) { const y = window.scrollY; el.innerHTML = sessionForm(block()); sessFoot(); window.scrollTo(0, y); } }
   function liveUpdate(el) {
@@ -1472,7 +1506,10 @@
     const se = q('[data-session]');
     if (se) { if (+se.dataset.session === sessionId && F && F.id || !leave()) return; sessionId = +se.dataset.session; F = null; draw(); return; }
     if (q('[data-newsession]')) { if (leave()) newSessionPop(); return; }
-    if (q('[data-addsec]')) { F.sections.push({ title: '', note: '', rows: [{ exercise: '', rest: '', doses: [] }] }); setDirty(true); redrawSession(); return; }
+    if (q('[data-addsec]')) {
+      F.sections.push({ title: '', note: '', rows: [] }); F._sec = F.sections.length - 1; setDirty(true); redrawSession();
+      const nt = $(`[data-bind="sections.${F._sec}.title"]`); if (nt) nt.focus(); return;
+    }
     const ar = q('[data-addrow]');
     if (ar) { F.sections[+ar.dataset.addrow].rows.push({ exercise: '', rest: '', doses: [] }); setDirty(true); redrawSession(); const ins = $$(`[data-bind^="sections.${ar.dataset.addrow}.rows."][data-live=ex]`); if (ins.length) ins[ins.length - 1].focus(); return; }
     const arp = q('[data-addrowpop]'); if (arp) { rowPop(+arp.dataset.addrowpop); return; }
