@@ -4,7 +4,9 @@
 // then shows what they ticked and the numbers they logged. One team at a time.
 (function () {
   // The old Set up tab is the diary admin webpage now.
-  if (location.hash === '#setup') { location.replace('../admin/'); return; }
+  // People who use the admin's new layout (admin/steps.html) go back to it.
+  const ADMIN = (() => { try { return localStorage.getItem('diary-admin-layout') === 'steps' ? '../admin/steps.html' : '../admin/'; } catch (e) { return '../admin/'; } })();
+  if (location.hash === '#setup') { location.replace(ADMIN); return; }
   const SUPABASE_URL = 'https://gyfporsbdftvtakdvukt.supabase.co';
   const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
   const SDK = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.43.4/dist/umd/supabase.min.js';
@@ -195,7 +197,7 @@
             <div class="menu"><small>Signed in as</small><strong>${esc(D.me)}</strong><a class="mi narrow" href="../">← Open the diary</a><button class="mi narrow" data-refresh="1">↻ Refresh</button><button id="out">Sign out</button></div></details>
         </div>
       </div>
-      <nav class="tabs">${tab('squad', 'Squad')}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="../admin/" style="text-decoration:none">Plan admin ↗</a></nav></header>
+      <nav class="tabs">${tab('squad', 'Squad')}${TH ? tab('testing', 'Testing') : ''}${tab('admins', 'Admins')}<a class="tab" href="${ADMIN}" style="text-decoration:none">Plan admin ↗</a></nav></header>
       <main class="wrap">${msg ? `<p class="msg">${esc(msg)}</p>` : ''}${body}</main>
       <p class="foot">${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}. ` : 'No plan published for this team yet. '}Session ticks only; exercise ticks inside a session are not counted.</p>`;
     msg = '';
@@ -340,13 +342,13 @@
   }
 
   // ---- Set up: moved to the diary admin webpage (../admin/) ----
-  function setupView() { location.replace('../admin/'); }
+  function setupView() { location.replace(ADMIN); }
 
   function render() {
     if (view === 'setup') return setupView();
     if (view === 'testing' && TH) return testingView();
     if (D.team.juvenile && view !== 'admins') return shell(`<section class="card"><h2>Juvenile team: information only</h2><p class="muted">${esc(D.team.team_name)} is a juvenile team, so players use the diary to see their plan and nothing they do is recorded. Ticks stay on each player's own phone and no player details are collected. ${D.plan ? `Plan published ${esc(short(D.plan.published_at.slice(0, 10)))}${D.plan.published_by ? ' by ' + esc(D.plan.published_by) : ''}.` : 'No plan published for this team yet.'}</p></section>`);
-    if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} yet: build and publish it on the <a href="../admin/">diary admin page</a>. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
+    if (!P && view !== 'admins') return shell(`<section class="card"><h2>No plan yet</h2><p class="muted">Nothing has been published for ${esc(D.team.team_name)} yet: build and publish it on the <a href="${ADMIN}">diary admin page</a>. ${D.players.length} player(s) have signed in to the diary.</p></section>`);
     if (view === 'player' && player) playerView();
     else if (view === 'admins') adminsView();
     else { view = 'squad'; squad(); }
