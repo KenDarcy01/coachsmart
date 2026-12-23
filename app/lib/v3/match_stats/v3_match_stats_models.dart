@@ -208,7 +208,11 @@ class MsEvent {
     required this.count,
     required this.member,
     required this.order,
+    this.from = '',
   });
+
+  /// What a score came from ("Free", "45"), when the score keeper said.
+  final String from;
 
   final int half;
   final int second;
@@ -248,10 +252,17 @@ class MsSession {
     required this.events,
     required this.subs,
     this.sport = V3Sport.gaa,
+    this.coach = false,
+    this.teamId,
   });
 
   final int id;
   final V3Sport sport;
+
+  /// The server's word that this user may open the coach stats: a coach or
+  /// admin of the team, a club officer or a super user.
+  final bool coach;
+  final int? teamId;
   final int eventId;
   final String teamName;
   final String opposition;
@@ -294,6 +305,7 @@ class MsSession {
         count: e['count'] == null ? 1 : _int(e['count'], 1),
         member: _str(e['member_name']),
         order: i,
+        from: _str(e['from_name']),
       ));
     }
     final subs = <MsSub>[
@@ -313,6 +325,8 @@ class MsSession {
       events: evs,
       subs: subs,
       sport: V3Sport.fromId(r['sport_id'] == null ? 1 : _int(r['sport_id'])),
+      coach: r['coach'] == true,
+      teamId: r['team_id'] == null ? null : _int(r['team_id']),
     );
   }
 }

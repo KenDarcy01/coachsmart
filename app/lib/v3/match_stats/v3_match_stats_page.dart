@@ -23,6 +23,7 @@ import 'package:pdf/widgets.dart' as pw;
 import '/backend/supabase/supabase.dart';
 import '/v3/sport/v3_team_gender.dart';
 import '../v3_theme.dart';
+import 'coach/v3_coach_stats_page.dart';
 import 'v3_match_charts.dart';
 import 'v3_match_stats_models.dart';
 import '../v3_share.dart';
@@ -66,6 +67,9 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
   bool _exporting = false;
   final _shotKey = GlobalKey();
 
+  /// The open session, for the coach stats page to follow while it is open.
+  final _sessionN = ValueNotifier<MsSession?>(null);
+
   RealtimeChannel? _channel;
   RealtimeChannel? _waitChannel;
   Timer? _waitPoll;
@@ -88,6 +92,7 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
     WidgetsBinding.instance.removeObserver(this);
     _stopWaiting();
     _stopLive();
+    _sessionN.dispose();
     super.dispose();
   }
 
@@ -204,6 +209,7 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
       _session = s;
       _screen = _Screen.chart;
     });
+    _sessionN.value = s;
     _startTick();
     _subscribe(id);
   }
@@ -231,6 +237,7 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
       if (s == null || !mounted || _sessionId != id) return;
       s.timer = mergeRefresh(_session?.timer, s.timer);
       setState(() => _session = s);
+      _sessionN.value = s;
       _startTick();
     } catch (_) {}
   }
@@ -544,60 +551,100 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
       onRefresh: _refresh,
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
-        child: RepaintBoundary(
-          key: _shotKey,
-          child: ColoredBox(
-            color: V3.bg,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(children: [
-                    Expanded(
-                        child: Text(s.title.toUpperCase(),
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: V3.inter(13,
-                                weight: FontWeight.w600,
-                                color: V3.muted,
-                                letterSpacing: 1.5))),
-                    if (live) const _LiveBadge(),
-                  ]),
-                  const SizedBox(height: 12),
-                  if (clock != null) ...[
-                    _LiveClockCard(clock),
+        child: Column(children: [
+          if (s.coach) _coachButton(),
+          RepaintBoundary(
+            key: _shotKey,
+            child: ColoredBox(
+              color: V3.bg,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(children: [
+                      Expanded(
+                          child: Text(s.title.toUpperCase(),
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: V3.inter(13,
+                                  weight: FontWeight.w600,
+                                  color: V3.muted,
+                                  letterSpacing: 1.5))),
+                      if (live) const _LiveBadge(),
+                    ]),
                     const SizedBox(height: 12),
-                  ],
-                  _ScoreBoard(m: m, w: w),
-                  const SizedBox(height: 12),
-                  _LeadChip(chip.$1, chip.$2),
-                  if (m.events.isEmpty)
+                    if (clock != null) ...[
+                      _LiveClockCard(clock),
+                      const SizedBox(height: 12),
+                    ],
+                    _ScoreBoard(m: m, w: w),
+                    const SizedBox(height: 12),
+                    _LeadChip(chip.$1, chip.$2),
+                    if (m.events.isEmpty)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 30),
+                        child: Text('Waiting for the first score…',
+                            textAlign: TextAlign.center,
+                            style: V3.inter(15, color: V3.muted)),
+                      )
+                    else
+                      ..._chartSection(m),
                     Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 30),
-                      child: Text('Waiting for the first score…',
-                          textAlign: TextAlign.center,
-                          style: V3.inter(15, color: V3.muted)),
-                    )
-                  else
-                    ..._chartSection(m),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 22, bottom: 4),
-                    child: Text('TIMELINE',
-                        style: V3.inter(13,
-                            weight: FontWeight.w600,
-                            color: V3.muted,
-                            letterSpacing: 2)),
-                  ),
-                  for (final it in timeline(m)) _TimelineRow(it),
-                ],
+                      padding: const EdgeInsets.only(top: 22, bottom: 4),
+                      child: Text('TIMELINE',
+                          style: V3.inter(13,
+                              weight: FontWeight.w600,
+                              color: V3.muted,
+                              letterSpacing: 2)),
+                    ),
+                    for (final it in timeline(m)) _TimelineRow(it),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
+        ]),
       ),
     );
   }
+
+  /// Coaches, admins and club officers only (the server says who): every
+  /// stat recorded, with names, and the points for the team talk.
+  Widget _coachButton() => Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+        child: Material(
+          color: V3.greenTint,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            key: const ValueKey('coach-stats-button'),
+            borderRadius: BorderRadius.circular(16),
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(
+                settings: const RouteSettings(name: 'V3CoachStatsPage'),
+                builder: (_) => V3CoachStatsPage(
+                    session: _sessionN, onRefresh: _test ? null : _refresh))),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+              child: Row(children: [
+                const Icon(Icons.insights, color: V3.green, size: 26),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Coach stats',
+                            style: V3.tight(16, weight: FontWeight.w700)),
+                        Text(
+                            'Team talk points, every shot and player. Coaches only.',
+                            style: V3.inter(13, color: V3.muted)),
+                      ]),
+                ),
+                const Icon(Icons.chevron_right, color: V3.green, size: 28),
+              ]),
+            ),
+          ),
+        ),
+      );
 
   List<Widget> _chartSection(MatchModel full) {
     final m = full.scoresOnly();

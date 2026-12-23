@@ -499,7 +499,7 @@ class _V3ScoreKeeperPageState extends State<V3ScoreKeeperPage>
             for (final t in all)
               SkBigButton(
                 key: ValueKey('btn-$side-${t.id}'),
-                label: t.name,
+                label: skPadLabel(t.name, c.eventCode),
                 value: t.value,
                 count: countFor(ctl.s!, t.id, side),
                 dim: dim,

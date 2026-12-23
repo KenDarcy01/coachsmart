@@ -276,17 +276,36 @@ List<String> _typeWords(VoiceType t) {
   }
   // The puck-out is hurling's kick-out: either word finds whichever the
   // team has.
-  if (RegExp(r'kick ?out|puck ?out').hasMatch(n)) {
-    add([
-      'kickout',
-      'kick out',
-      'kickouts',
-      'kick outs',
-      'puckout',
-      'puck out',
-      'puckouts',
-      'puck outs'
-    ]);
+  // "Kickout lost" only answers to its own words ("kickout lost", "lost
+  // the kickout"); a plain "kickout" is the one that was won.
+  if (RegExp(r'kick ?out|puck ?out|^ko (won|lost)$').hasMatch(n)) {
+    if (n.contains('lost')) {
+      add([
+        for (final k in ['kickout', 'kick out', 'puckout', 'puck out']) ...[
+          '$k lost',
+          'lost $k',
+          'lost the $k',
+          'lost our $k',
+          'lost their $k'
+        ]
+      ]);
+    } else {
+      add([
+        'kickout',
+        'kick out',
+        'kickouts',
+        'kick outs',
+        'puckout',
+        'puck out',
+        'puckouts',
+        'puck outs',
+        for (final k in ['kickout', 'kick out', 'puckout', 'puck out']) ...[
+          '$k won',
+          'won $k',
+          'won the $k'
+        ]
+      ]);
+    }
   }
   final list = out.map(voiceNorm).where((w) => w.isNotEmpty).toList();
   list.sort((x, y) => y.length - x.length);

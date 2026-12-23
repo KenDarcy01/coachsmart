@@ -1,0 +1,389 @@
+// v3 Coach stats: "Ask about this game" (Ken 2026-12-23).
+//
+// The coach says or types a question ("How many wides in the last 10
+// minutes?"). The match-ask edge function (Gemini Flash, thinking off, about
+// €0.0007 a question) only works out WHAT is being asked and sends back a
+// small query. The counting is done here from the score keeper's rows, so
+// the numbers are always right. The quick questions under the ask bar are
+// ready-made queries and use no AI at all.
+import '/backend/supabase/supabase.dart';
+import '/v3/tracking/v3_track.dart';
+import '../v3_match_stats_models.dart';
+import 'coach_stats_models.dart';
+
+/// What a question is about.
+enum AskStat {
+  scores,
+  goals,
+  points,
+  misses,
+  shots,
+  frees,
+  fortyFives,
+  kickouts,
+  turnovers
+}
+
+const _statKeys = {
+  'scores': AskStat.scores,
+  'goals': AskStat.goals,
+  'points': AskStat.points,
+  'wides': AskStat.misses,
+  'misses': AskStat.misses,
+  'shots': AskStat.shots,
+  'frees': AskStat.frees,
+  '45s': AskStat.fortyFives,
+  'kickouts': AskStat.kickouts,
+  'turnovers': AskStat.turnovers,
+};
+
+/// The query behind a question.
+class AskQuery {
+  const AskQuery({
+    required this.stat,
+    this.side = 'both',
+    this.player,
+    this.half,
+    this.lastMinutes,
+    this.fromMinute,
+    this.toMinute,
+    this.byPlayer = false,
+  });
+
+  final AskStat stat;
+  final String side; // us | opp | both
+  final String? player;
+  final int? half;
+  final int? lastMinutes;
+  final int? fromMinute;
+  final int? toMinute;
+  final bool byPlayer;
+
+  /// Null when the answer is not a query we can run ({"ok": false} or junk).
+  static AskQuery? fromJson(dynamic j) {
+    if (j is! Map || j['ok'] == false) return null;
+    final stat = _statKeys['${j['stat']}'.toLowerCase().trim()];
+    if (stat == null) return null;
+    int? n(dynamic v) {
+      if (v is num) return v.round();
+      if (v is String) return int.tryParse(v.trim());
+      return null;
+    }
+
+    final side = '${j['side'] ?? 'both'}'.toLowerCase();
+    final half = n(j['half']);
+    final p = j['player'] == null ? '' : '${j['player']}'.trim();
+    return AskQuery(
+      stat: stat,
+      side: side == 'us' || side == 'opp' ? side : 'both',
+      player: p.isEmpty || p.toLowerCase() == 'null' ? null : p,
+      half: half == 1 || half == 2 ? half : null,
+      lastMinutes:
+          (n(j['last_minutes']) ?? 0) > 0 ? n(j['last_minutes']) : null,
+      fromMinute: n(j['from_minute']),
+      toMinute: n(j['to_minute']),
+      byPlayer: j['by_player'] == true,
+    );
+  }
+}
+
+/// What the coach sees: a big number, a line or two, or rows.
+class AskAnswer {
+  AskAnswer(this.question,
+      {this.big = '',
+      this.unit = '',
+      this.lines = const [],
+      this.rows = const [],
+      this.failed = false});
+  final String question;
+  final String big;
+  final String unit;
+  final List<String> lines;
+  final List<(String, String)> rows;
+  final bool failed;
+
+  factory AskAnswer.sorry(String q, [String? why]) => AskAnswer(q,
+      lines: [
+        why ??
+            'I can only answer from what the score keeper recorded: scores, shots, wides, frees, 45s and kickouts. Try asking it another way.'
+      ],
+      failed: true);
+}
+
+String _cap(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
+
+bool _nameHit(String member, String asked) {
+  final m = member.toLowerCase().trim(), a = asked.toLowerCase().trim();
+  if (m.isEmpty || a.isEmpty) return false;
+  if (m == a || m.contains(a)) return true;
+  final first = m.split(RegExp(r'\s+')).first;
+  final aw = a.split(RegExp(r'\s+'));
+  // "James O" finds "James O'Brien"; "James" finds every James.
+  if (aw.first != first) return false;
+  if (aw.length == 1) return true;
+  final last = m.split(RegExp(r'\s+')).last;
+  return last.startsWith(aw.last);
+}
+
+/// Run a query over the match. Pure: no network.
+AskAnswer runAsk(MatchModel m, CsWords w, AskQuery q, String question) {
+  final now = csNow(m);
+
+  // The time window.
+  double lo = -1, hi = double.infinity;
+  var scope = m.finished ? 'full game' : 'so far';
+  if (q.lastMinutes != null) {
+    lo = now - q.lastMinutes! * 60;
+    scope = 'last ${q.lastMinutes} min';
+  } else if (q.fromMinute != null || q.toMinute != null) {
+    if (q.fromMinute != null) lo = q.fromMinute! * 60.0;
+    if (q.toMinute != null) hi = q.toMinute! * 60.0;
+    scope = q.toMinute == null
+        ? 'since ${q.fromMinute} min'
+        : '${q.fromMinute ?? 0} to ${q.toMinute} min';
+  }
+  if (q.half != null) {
+    scope = q.lastMinutes == null && q.fromMinute == null && q.toMinute == null
+        ? (q.half == 1 ? '1st half' : '2nd half')
+        : scope;
+  }
+
+  bool kindOk(MsEvent e) {
+    final k = csKind(e);
+    return switch (q.stat) {
+      AskStat.scores => k == CsKind.score,
+      AskStat.goals => k == CsKind.score && m.sport.isBigScore(e.value),
+      AskStat.points => k == CsKind.score && !m.sport.isBigScore(e.value),
+      AskStat.misses => k == CsKind.miss,
+      AskStat.shots => k == CsKind.score || k == CsKind.miss,
+      AskStat.frees => k == CsKind.free,
+      AskStat.fortyFives => k == CsKind.fortyFive,
+      AskStat.kickouts => k == CsKind.kickoutWon || k == CsKind.kickoutLost,
+      AskStat.turnovers => k == CsKind.turnover,
+    };
+  }
+
+  bool inWindow(MsEvent e) {
+    if (q.half != null && e.half != q.half) return false;
+    final a = absSec(m, e.half, e.second);
+    return a > lo && a <= hi;
+  }
+
+  final player = q.player;
+  bool where(MsEvent e) {
+    if (!inWindow(e) || !kindOk(e)) return false;
+    if (player != null) return _nameHit(e.member, player);
+    return true;
+  }
+
+  final statWord = switch (q.stat) {
+    AskStat.scores => 'scores',
+    AskStat.goals => 'goals',
+    AskStat.points => 'points',
+    AskStat.misses => w.misses,
+    AskStat.shots => 'shots',
+    AskStat.frees => 'frees',
+    AskStat.fortyFives => '45s',
+    AskStat.kickouts => '${w.kickout}s',
+    AskStat.turnovers => 'turnovers',
+  };
+  final t = csTotals(m, where: where);
+  final rows = [...m.events.where((e) => where(e) && !e.isCorrection)]..sort(
+      (a, b) =>
+          absSec(m, a.half, a.second).compareTo(absSec(m, b.half, b.second)));
+
+  String value(CsSide s) => switch (q.stat) {
+        AskStat.scores => s.text,
+        AskStat.goals => '${s.goals}',
+        AskStat.points => '${s.scores - s.goals}',
+        AskStat.misses => '${s.misses}',
+        AskStat.shots => '${s.shotCount}',
+        AskStat.frees => '${s.freesWon}',
+        AskStat.fortyFives => '${s.fortyFives}',
+        AskStat.kickouts => '${s.koWon} of ${s.kickouts}',
+        AskStat.turnovers => '${s.turnovers}',
+      };
+  final unitFor = q.stat == AskStat.kickouts ? 'won' : '';
+
+  String when(MsEvent e) =>
+      '${(absSec(m, e.half, e.second) / 60).floor() + 1} min';
+  String listOf(Iterable<MsEvent> evs) => evs
+      .map((e) =>
+          e.member.isEmpty ? when(e) : '${csShortName(e.member)} at ${when(e)}')
+      .join(', ');
+
+  // One player.
+  if (player != null) {
+    // Frees: the ones won, and the ones given away (named on their side).
+    if (q.stat == AskStat.frees) {
+      final won = rows.where((e) => e.isUs).toList();
+      final gave = rows.where((e) => !e.isUs).toList();
+      return AskAnswer(question, big: '${won.length}', unit: 'won', lines: [
+        '${_cap(statWord)} for $player, $scope.',
+        if (won.isNotEmpty) 'Won: ${won.map(when).join(', ')}.',
+        if (gave.isNotEmpty)
+          'Gave away ${gave.length}: ${gave.map(when).join(', ')}.',
+      ]);
+    }
+    final mine = rows.where((e) => e.isUs).toList();
+    if (mine.isEmpty) {
+      return AskAnswer(question,
+          big: '0', lines: ['No $statWord recorded for $player, $scope.']);
+    }
+    final s = csTotals(m, where: (e) => where(e) && e.isUs).us;
+    final shots = csTotals(m,
+        where: (e) => inWindow(e) && e.isUs && _nameHit(e.member, player)).us;
+    return AskAnswer(question, big: value(s), unit: unitFor, lines: [
+      '${_cap(statWord)} for ${csShortName(mine.first.member)}, $scope.',
+      if (q.stat == AskStat.scores || q.stat == AskStat.shots)
+        '${shots.scores} scored from ${shots.shotCount} shots.',
+      if (mine.length <= 8) '${mine.map(when).join(', ')}.',
+    ]);
+  }
+
+  // Player by player (ours).
+  if (q.byPlayer) {
+    final by = <String, CsSide>{};
+    var unnamed = 0;
+    for (final e in rows.where((e) => e.isUs)) {
+      if (e.member.isEmpty) {
+        unnamed++;
+        continue;
+      }
+      by.putIfAbsent(
+          e.member,
+          () => csTotals(m,
+              where: (x) => where(x) && x.isUs && x.member == e.member).us);
+    }
+    int rank(CsSide s) => switch (q.stat) {
+          AskStat.scores => s.total * 100 + s.scores,
+          AskStat.goals => s.goals,
+          AskStat.points => s.scores - s.goals,
+          AskStat.misses => s.misses,
+          AskStat.shots => s.shotCount,
+          AskStat.frees => s.freesWon,
+          AskStat.fortyFives => s.fortyFives,
+          AskStat.kickouts => s.kickouts,
+          AskStat.turnovers => s.turnovers,
+        };
+    final list = by.entries.toList()
+      ..sort((a, b) => rank(b.value).compareTo(rank(a.value)));
+    if (list.isEmpty) {
+      return AskAnswer(question, big: '0', lines: [
+        unnamed > 0
+            ? '$unnamed ${m.usName} $statWord $scope, but no player was named on them.'
+            : 'No ${m.usName} $statWord recorded, $scope.'
+      ]);
+    }
+    return AskAnswer(question, rows: [
+      for (final x in list) (csShortName(x.key), value(x.value)),
+    ], lines: [
+      '${m.usName} $statWord by player, $scope.',
+      if (unnamed > 0) '$unnamed more had no player named.',
+    ]);
+  }
+
+  // Team numbers.
+  final us = value(t.us), opp = value(t.opp);
+  final usRows = rows.where((e) => e.isUs),
+      oppRows = rows.where((e) => !e.isUs);
+  final detail = q.stat != AskStat.kickouts && rows.length <= 8;
+  if (q.side == 'us' || q.side == 'opp') {
+    final mine = q.side == 'us';
+    final name = mine ? m.usName : m.oppName;
+    final r = mine ? usRows : oppRows;
+    return AskAnswer(question, big: mine ? us : opp, unit: unitFor, lines: [
+      '$name $statWord, $scope.',
+      if (detail && r.isNotEmpty) '${listOf(r)}.',
+    ]);
+  }
+  final same =
+      us == opp && q.stat != AskStat.scores && q.stat != AskStat.kickouts;
+  return AskAnswer(question,
+      big: same ? us : '$us v $opp',
+      unit: same ? 'each' : unitFor,
+      lines: [
+        '${_cap(statWord)}, $scope: ${m.usName} $us, ${m.oppName} $opp.',
+        if (detail && usRows.isNotEmpty) '${m.usName}: ${listOf(usRows)}.',
+        if (detail && oppRows.isNotEmpty) '${m.oppName}: ${listOf(oppRows)}.',
+      ]);
+}
+
+/// The ready-made questions under the ask bar: no AI, no network.
+List<(String, AskQuery)> askPresets(MatchModel m, CsWords w) {
+  final t = csTotals(m);
+  return [
+    if (!m.finished)
+      (
+        '${_cap(w.misses)} in the last 10 min?',
+        const AskQuery(stat: AskStat.misses, lastMinutes: 10)
+      ),
+    (
+      'Who has scored?',
+      const AskQuery(stat: AskStat.scores, side: 'us', byPlayer: true)
+    ),
+    (
+      'Who has taken most shots?',
+      const AskQuery(stat: AskStat.shots, side: 'us', byPlayer: true)
+    ),
+    if (t.us.freesWon + t.opp.freesWon > 0)
+      (
+        'Who won our frees?',
+        const AskQuery(stat: AskStat.frees, side: 'us', byPlayer: true)
+      ),
+    if (m.hasH2)
+      (
+        'Scores in the 2nd half?',
+        const AskQuery(stat: AskStat.scores, half: 2)
+      ),
+  ];
+}
+
+/// Sends the question to the match-ask edge function and runs the query it
+/// sends back.
+class CoachAsk {
+  /// Tests set this to answer without the network.
+  static Future<dynamic> Function(String question, Map<String, dynamic> body)?
+      override;
+
+  static Future<AskAnswer> ask(
+      String question, MatchModel m, CsWords w, int? teamId) async {
+    final q = question.trim();
+    if (q.isEmpty) return AskAnswer.sorry(q);
+    final now = csNow(m);
+    final names = <String>{
+      for (final e in m.events)
+        if (e.member.isNotEmpty) e.member
+    }.toList();
+    final body = <String, dynamic>{
+      'question': q,
+      'us': m.usName,
+      'opp': m.oppName,
+      'players': names,
+      'half_minutes': (m.duration / 60).round(),
+      'now_minute': (now / 60).floor(),
+      'finished': m.finished,
+      'miss_word': w.misses,
+      'kickout_word': w.kickout,
+      if (teamId != null) 'team_id': teamId,
+    };
+    try {
+      dynamic data;
+      final o = override;
+      if (o != null) {
+        data = await o(q, body);
+      } else {
+        V3Track.feature('match-ask', 'ask');
+        data = (await SupaFlow.client.functions.invoke('match-ask', body: body))
+            .data;
+      }
+      final query = AskQuery.fromJson(data is Map ? data['query'] : null);
+      if (query == null) return AskAnswer.sorry(q);
+      return runAsk(m, w, query, q);
+    } catch (_) {
+      return AskAnswer.sorry(q,
+          'That did not go through. Check your signal and ask again, or tap one of the quick questions.');
+    }
+  }
+}

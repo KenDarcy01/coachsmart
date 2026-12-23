@@ -1211,3 +1211,18 @@ bool skSameOpposition(String event, String typed) {
   }
   return false;
 }
+
+/// The name on a pad button. The kickout types are stored short ("KO won",
+/// "KO lost") so they fit the buttons of older app versions; here they are
+/// written in full, and hurling and camogie get puckouts. The column says
+/// whose kickout it was.
+String skPadLabel(String name, String eventCode) {
+  final c = eventCode.toLowerCase();
+  final word =
+      c.contains('hurl') || c.contains('camogie') ? 'Puckout' : 'Kickout';
+  final n = name.trim().toLowerCase();
+  if (n == 'ko won' || n == 'kickout won') return '$word won';
+  if (n == 'ko lost' || n == 'kickout lost') return '$word lost';
+  if (n == 'kickout') return word;
+  return name;
+}

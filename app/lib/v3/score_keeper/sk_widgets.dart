@@ -93,10 +93,19 @@ class _SkBigButtonState extends State<SkBigButton> {
               ),
               child: Row(children: [
                 Expanded(
+                    // A long two-word name ("Kickout won") goes on two
+                    // lines so it is never cut off.
                     child: Text(widget.label,
-                        maxLines: 1,
+                        maxLines: widget.label.length > 9 &&
+                                widget.label.contains(' ')
+                            ? 2
+                            : 1,
                         overflow: TextOverflow.ellipsis,
-                        style: V3.inter(19, weight: FontWeight.w700))),
+                        style: widget.label.length > 9 &&
+                                widget.label.contains(' ')
+                            ? V3.inter(16,
+                                weight: FontWeight.w700, height: 1.15)
+                            : V3.inter(19, weight: FontWeight.w700))),
                 const SizedBox(width: 6),
                 Text('${widget.count}', style: skNum(34, color: num)),
               ]),
