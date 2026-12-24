@@ -223,6 +223,90 @@ void main() {
     expect(a.lines[2], 'Raheny: 19 min, 25 min.');
   });
 
+  test('ask: first half against second half', () {
+    final m = _model();
+    AskAnswer ask(String q, Map j) =>
+        runAsk(m, _w, AskQuery.fromJson(j)!.checkedAgainst(q), q);
+    // Ken's two questions, 2026-12-24.
+    const more = 'Were there more frees in the first half or the second half?';
+    const gave =
+        'How many frees did we concede in the first half versus the second half?';
+    final a = ask(more, {'stat': 'frees', 'side': 'both', 'split': 'half'});
+    expect(a.rows, [
+      ('1st half', '4  (3 v 1)'),
+      ('2nd half', '15  (9 v 6)'),
+    ]);
+    expect(a.lines, ['Frees: Clontarf v Raheny.', 'More in the 2nd half.']);
+    final b = ask(gave,
+        {'stat': 'frees', 'side': 'us', 'conceded': true, 'split': 'half'});
+    expect(b.rows, [('1st half', '1'), ('2nd half', '6')]);
+    expect(b.lines.first, 'Clontarf frees conceded.');
+    // The same answers when the AI forgets to say "both halves" or "conceded".
+    expect(ask(more, {'stat': 'frees', 'side': 'both'}).rows, a.rows);
+    expect(ask(gave, {'stat': 'frees', 'side': 'us'}).rows, b.rows);
+    // Questions about one half are left alone.
+    for (final q in [
+      'Who scored first in the second half?',
+      'Frees in the 2nd half?',
+      'When was the first wide of the second half?'
+    ]) {
+      expect(
+          const AskQuery(stat: AskStat.frees, half: 2).checkedAgainst(q).split,
+          isNull,
+          reason: q);
+    }
+    expect(
+        const AskQuery(stat: AskStat.frees)
+            .checkedAgainst('More frees in the second half than the first?')
+            .split,
+        'half');
+    // At half time the 2nd half is not a zero.
+    final ht = runAsk(_model(halfTime: true), _w,
+        const AskQuery(stat: AskStat.frees, split: 'half'), more);
+    expect(ht.rows.last, ('2nd half', 'not played yet'));
+    expect(ht.lines.length, 1);
+  });
+
+  test('ask: quarters, conceded, shooting, last score, their scorers', () {
+    final m = _model();
+    AskAnswer run(AskQuery q) => runAsk(m, _w, q, '');
+    // The four quarters add up to the full score.
+    final qs = run(const AskQuery(stat: AskStat.scores, split: 'quarter'));
+    expect(qs.rows.length, 4);
+    final last = run(const AskQuery(stat: AskStat.scores, quarter: 4));
+    expect(last.big, '1-03 v 0-01');
+    expect(last.lines.first, startsWith('Scores, last quarter:'));
+    expect(qs.rows.last.$2, last.big);
+    final gave =
+        run(const AskQuery(stat: AskStat.frees, side: 'us', conceded: true));
+    expect(gave.big, '7');
+    expect(gave.lines.first, 'Clontarf frees conceded, full game.');
+    expect(
+        run(const AskQuery(stat: AskStat.frees, conceded: true)).big, '7 v 12');
+    final acc = run(const AskQuery(stat: AskStat.accuracy, side: 'us'));
+    expect((acc.big, acc.unit), ('17 of 29', '59%'));
+    final when =
+        run(const AskQuery(stat: AskStat.scores, side: 'us', pick: 'last'));
+    expect(when.big, '47 min');
+    expect(when.lines[1], 'Point, Clontarf, Finn R.');
+    // Never list our scorers as theirs.
+    final them =
+        run(const AskQuery(stat: AskStat.scores, side: 'opp', byPlayer: true));
+    expect(them.rows, isEmpty);
+    expect(them.big, '2-11');
+  });
+
+  testWidgets('ask: a question it cannot answer says so', (t) async {
+    CoachAsk.override = (q, body) async => {
+          'query': {'ok': false, 'missing': 'Passes are not recorded.'}
+        };
+    addTearDown(() => CoachAsk.override = null);
+    final (a, q) = await CoachAsk.ask('How many passes?', _model(), _w, 9);
+    expect(q, isNull);
+    expect(a.failed, true);
+    expect(a.lines.single, contains('Passes are not recorded.'));
+  });
+
   test('ask: who scored, one player, and junk', () {
     final m = _model(halfTime: true);
     final who = runAsk(
