@@ -82,7 +82,7 @@ supabase db push
 Before drawing or animating any game, read `website/drills/DRILL-RULES.md` (Ken's standing rules: receivers never stop, always run through the pass; no hurleys; club colour v white; set-up pictures without arrows).
 
 ## Voice input rule (Ken, 2026-12-24)
-Anywhere a user talks to the app, the words go through Gemini (`tidy-speech`) before they read them back. In v3 always use `showV3VoiceSheet` with a `V3SpeechTidy` context; never open the mic directly from a screen. The score keeper is the one exception: `score-voice` turns speech into scores to confirm.
+Anywhere a user talks to the app, the words go through Gemini (`tidy-speech`) before they read them back. The words are tidied while they are still speaking (`V3LiveTidy`, Ken 2026-12-24). In v3 always use `showV3VoiceSheet` (or `V3VoiceBar` for a one-line chat input) with a `V3SpeechTidy` context; never open the mic directly from a screen. The score keeper is the one exception: `score-voice` turns speech into scores to confirm.
 
 ## Stack
 - **Frontend**: FlutterFlow (Dart/Flutter) — source in `flutterflow/`
