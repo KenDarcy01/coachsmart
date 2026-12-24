@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Coach guide — CoachSmart</title>
+<meta name="claude:search" content="A step-by-step user guide for coaches using the CoachSmart GAA team app, with phone screenshots beside each step. Covers getting a team in, adding training and matches, replies and reminders, picking teams, the score keeper, live scores, match reports, games, session plans and attendance stats. Dark page with green accents that prints to an A4 PDF.">
+<meta name="description" content="A step-by-step guide for coaches: get your team into CoachSmart, add training and matches, see who's coming, pick teams, keep the score and plan sessions.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--g:#87c232;--bg:#0f1215;--card:#1e222b;--card2:#252a35;--line:rgba(255,255,255,.08);--text:#f1f4f8;--muted:#a1a1a2;--soft:#c9ced6}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--g);text-decoration:none}
+a:hover{text-decoration:underline}
+b{color:var(--text);font-weight:600}
+
+.top{display:flex;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Bebas Neue';font-size:26px;letter-spacing:1px;color:var(--text)}
+.logo:hover{text-decoration:none}
+.logo img{width:32px;height:32px}
+.logo span{color:var(--g)}
+.pdf{border:1.5px solid var(--g);color:var(--g);background:none;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:10px;cursor:pointer}
+
+.hero{position:relative;text-align:center;padding:40px 20px 30px;overflow:hidden}
+.hero::before{content:"";position:absolute;left:0;right:0;top:-220px;height:600px;background:radial-gradient(520px 320px at 50% 40%,rgba(135,194,50,.2),transparent 70%);pointer-events:none}
+.hero>*{position:relative}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--g);background:rgba(135,194,50,.12);border:1px solid rgba(135,194,50,.3);padding:3px 12px;border-radius:999px;letter-spacing:1px;text-transform:uppercase;margin-bottom:14px}
+.hero h1{font-size:clamp(36px,5.5vw,58px);line-height:1.05;letter-spacing:-1.5px}
+.hero p{color:var(--soft);font-size:19px;max-width:640px;margin:14px auto 0}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 10px}
+.toc a{background:var(--card);border-radius:14px;padding:14px 16px;color:var(--text);display:block}
+.toc a:hover{background:var(--card2);text-decoration:none}
+.toc .n{font:28px/1 'Bebas Neue';color:var(--g);display:block}
+.toc .t{font-weight:600;font-size:15.5px;line-height:1.3;display:block;margin-top:4px}
+
+.ch{margin-top:56px;scroll-margin-top:20px}
+.ch-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+.ch-head .n{font:54px/0.9 'Bebas Neue';color:var(--g)}
+.ch-head h2{font-size:30px;letter-spacing:-.6px;line-height:1.15}
+.ch-intro{color:var(--soft);margin:10px 0 0;max-width:760px}
+
+.step{display:grid;grid-template-columns:1fr 250px;gap:34px;align-items:start;padding:28px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step.noimg{grid-template-columns:1fr}
+.step h3{font-size:21px;letter-spacing:-.3px;line-height:1.25;margin-bottom:8px}
+.step p,.step li{color:var(--soft)}
+.step p+p,.step p+ol,.step ol+p,.step p+ul,.step ul+p{margin-top:10px}
+.step ol,.step ul{padding-left:22px}
+.step li{margin:5px 0}
+.step li::marker{color:var(--g);font-weight:700}
+.phone{width:250px;border-radius:30px;border:6px solid #000;box-shadow:0 0 0 1.5px #3a3f48,0 18px 40px rgba(0,0,0,.45);overflow:hidden;background:#14181b}
+.phone img{display:block;width:100%}
+.cap{color:var(--muted);font-size:13.5px;text-align:center;margin-top:10px;line-height:1.4}
+.two{display:flex;gap:14px}
+.two .phone{width:200px}
+.step.wide{grid-template-columns:1fr 414px}
+.tip{background:rgba(135,194,50,.08);border:1px solid rgba(135,194,50,.3);border-radius:14px;padding:12px 16px;margin-top:14px;color:#e2e6ea;font-size:15.5px}
+.tip b{color:var(--g)}
+.has{display:inline-block;font-size:11.5px;font-weight:700;background:rgba(135,194,50,.15);color:var(--g);padding:2px 8px;border-radius:6px;letter-spacing:.03em;vertical-align:3px;margin-left:6px;white-space:nowrap}
+.k{display:inline-block;background:var(--card2);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:0 7px;font-weight:600;color:var(--text);font-size:15px;white-space:nowrap}
+
+.end{background:var(--card);border-radius:18px;padding:24px;text-align:center;margin-top:56px}
+.end h3{font-size:20px}.end p{color:var(--muted);margin:4px 0 14px}
+.obtn{display:inline-block;border:1.5px solid var(--g);color:var(--g);padding:10px 20px;border-radius:12px;font-weight:600;margin:4px}
+.obtn:hover{text-decoration:none;background:rgba(135,194,50,.1)}
+@media print{footer{display:none}}
+footer{color:var(--muted);font-size:14px;text-align:center;padding:24px 20px 40px}
+
+@media(max-width:860px){.toc{grid-template-columns:1fr 1fr}.step,.step.wide{grid-template-columns:1fr;gap:18px}.step .shots{justify-self:center}}
+@media(max-width:480px){.two .phone{width:46vw}.phone{width:72vw;max-width:270px}}
+
+/* Print / Save as PDF: A4, light paper, one chapter per page */
+@media print{
+  @page{size:A4;margin:14mm 14mm 16mm}
+  :root{--text:#14181b;--soft:#2d3238;--muted:#5f646a;--line:#dde1e5;--card:#f3f5f7;--card2:#eceff2}
+  body{background:#fff;font-size:11.5pt;line-height:1.5}
+  .pdf,.hero::before{display:none}
+  .top{padding:0 0 6mm}
+  .hero{padding:4mm 0 6mm}
+  .hero h1{font-size:30pt}
+  .hero p{font-size:13pt}
+  .wrap{padding:0}
+  .toc{grid-template-columns:repeat(4,1fr)}
+  .toc a{border:1px solid var(--line)}
+  .ch{break-before:page;margin-top:0}
+  .ch-head .n{font-size:40pt}
+  .ch-head h2{font-size:20pt}
+  .step{grid-template-columns:1fr 40mm;gap:7mm;padding:4mm 0;break-inside:avoid}
+  .step.wide{grid-template-columns:1fr 72mm}
+  .cap{font-size:8.5pt;margin-top:4px}
+  .step h3{font-size:14pt}
+  .phone{width:40mm;border-width:3px;border-radius:16px;box-shadow:0 0 0 1px #9aa0a6}
+  .two{gap:4mm}.two .phone{width:34mm}
+  .tip{background:#f1f7e8;border-color:#c5e09b;color:#2d3238}
+  .tip b{color:#4d7a12}
+  .has{background:#e8f3d8;color:#4d7a12}
+  .k{background:#eef0f2;border-color:#d5d9dd}
+  .end{break-inside:avoid;border:1px solid var(--line)}
+  a{color:#4d7a12}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="logo" href="https://coachsmart.app/"><img src="img/logo.svg" alt="">COACH<span>SMART</span></a>
+  <button class="pdf" onclick="window.print()">Save as PDF</button>
+</div>
+
+<header class="hero">
+  <div class="tag">Coach guide</div>
+  <h1>Running your team<br>in CoachSmart</h1>
+  <p>Everything a coach needs, step by step: get your team in, add training and matches, see who's coming, pick teams, keep the score and plan sessions.</p>
+</header>
+
+<main class="wrap">
+
+<nav class="toc">
+  <a href="#start"><span class="n">1</span><span class="t">Get started</span></a>
+  <a href="#team"><span class="n">2</span><span class="t">Bring your team in</span></a>
+  <a href="#events"><span class="n">3</span><span class="t">Training and matches</span></a>
+  <a href="#replies"><span class="n">4</span><span class="t">See who's coming</span></a>
+  <a href="#matchday"><span class="n">5</span><span class="t">Pick your teams</span></a>
+  <a href="#score"><span class="n">6</span><span class="t">Score, live and reports</span></a>
+  <a href="#coaching"><span class="n">7</span><span class="t">Games and session plans</span></a>
+  <a href="#stats"><span class="n">8</span><span class="t">Attendance and stats</span></a>
+</nav>
+
+<!-- 1 -->
+<section class="ch" id="start">
+  <div class="ch-head"><span class="n">1</span><h2>Get started</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Download the app and sign in</h3>
+      <p>CoachSmart is free on the <a href="https://apps.apple.com/ie/app/coachsmart/id6747903007">App Store</a> and <a href="https://play.google.com/store/apps/details?id=my.coachsmartV2">Google Play</a>. Create an account with your email and a password.</p>
+      <p>The bar at the bottom has three tabs. <b>Events</b> shows the week ahead for every team you're on. <b>Home</b> is your club's page, with club news. <b>Coaching</b> has games, drills and session plans.</p>
+      <p>On <b>Events</b>, tap a team chip at the top to see just that team, or tap a day to see just that day. Tap <b>Month</b> to see the whole month.</p>
+      <p>Each event card shows the time, the venue and a bar of replies: <b>green</b> going, <b>grey</b> not replied, <b>red</b> can't go.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/home.jpg" alt="Events tab with the week strip and event cards" loading="lazy"></div><div class="cap">Events: your week at a glance</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Find your way around</h3>
+      <p>The <b>☰</b> menu at the top left opens everything else:</p>
+      <ul>
+        <li><b>Teams</b>: your teams, team codes, members and requests.</li>
+        <li><b>Matches</b>: live scores and results for your club.</li>
+        <li><b>Search events</b>: find an old training or match.</li>
+        <li><b>Analytics</b>: attendance and game time for your teams.</li>
+        <li><b>Profile and settings</b>: your details and notification settings.</li>
+      </ul>
+      <p>The green <b>+</b> at the bottom right adds an event.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/menu.jpg" alt="The side menu" loading="lazy"></div><div class="cap">The ☰ menu</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Is your team set up?</h3>
+      <p>Open <b>☰ › Teams</b>. If your club already uses CoachSmart, the club secretary or another coach may have set your team up already. Ask them for the <b>team code</b> and tap <b>Join a team</b>. They then make you a coach.</p>
+      <p>Starting a new team? Tap <b>Create a team</b>, pick your club, name the team, and choose its codes (football, hurling and so on) and squads. You become the team's admin and get a team code to share.</p>
+      <div class="tip"><b>Club not listed?</b> Contact us and we'll set your club up, crest and colours included, usually within a day.</div>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/teams.jpg" alt="Teams page" loading="lazy"></div><div class="cap">Teams: your role on each team</div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="ch" id="team">
+  <div class="ch-head"><span class="n">2</span><h2>Bring your team in</h2></div>
+  <p class="ch-intro">Parents add their own children to the team, and you approve them. You never need to type in a list of players.</p>
+
+  <div class="step">
+    <div>
+      <h3>Share your team code</h3>
+      <ol>
+        <li>Open <b>☰ › Teams</b> and tap your team.</li>
+        <li>Tap <b>Share</b> beside the team code.</li>
+        <li>Send it to your parents' WhatsApp group.</li>
+      </ol>
+      <p>Each parent downloads the app, taps <b>Join a team</b>, enters the code and adds their child. A second parent can ask to link to the same child, so both get the events.</p>
+      <div class="tip"><b>Tip:</b> players under 18 are added by a parent or guardian, not with their own login.</div>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/team.jpg" alt="Team page with the team code and Share button" loading="lazy"></div><div class="cap">Your team page</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Approve the requests</h3>
+      <p>You get a notification for every request, and your team page shows how many are waiting. Tap the yellow bar to open them.</p>
+      <ul>
+        <li><b>Join requests</b> are new players. Tap <b>Approve</b>, or <b>Decline</b> if you don't know them.</li>
+        <li><b>Access requests</b> are a parent asking to see a player who is already on the team, like a second parent. Tap <b>Give access</b>.</li>
+      </ul>
+      <p>Each request shows who asked and their email, so you can check before you say yes.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/requests.jpg" alt="Requests page with Approve and Give access buttons" loading="lazy"></div><div class="cap">Requests waiting for you</div></div>
+  </div>
+
+  <div class="step noimg">
+    <div>
+      <h3>Look after your team list</h3>
+      <p>On the team page, tap <b>Players</b> or <b>Coaches</b> to see each group, or search for a name. Tap someone to see their details, change their role (make another parent a coach, for example), see who is linked to them, or remove them from the team. Tap <b>⋮ › Email me the team list</b> for an Excel copy.</p>
+      <p><b>Squads</b> split a big panel into groups, each with a colour, like Red, Blue and White. A player can be in a different squad for each code. Squads let you send an event to one group and see attendance and game time per squad.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="ch" id="events">
+  <div class="ch-head"><span class="n">3</span><h2>Add training and matches</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Add an event</h3>
+      <ol>
+        <li>Tap the green <b>+</b> at the bottom right.</li>
+        <li>Pick the <b>team</b>, and the <b>squad</b> if it's just for one group. Leave it on <b>All</b> for everyone.</li>
+        <li>Pick the <b>code</b> and <b>what</b> it is: Training, Match, Meeting and so on.</li>
+        <li>Set the <b>date</b>, <b>start time</b> and <b>venue</b>. Add a <b>meet at</b> time if you want people there early.</li>
+        <li>For a match, add the <b>opposition</b> and home or away.</li>
+        <li>Add notes like "full kit, bring water", then tap <b>Create event</b>.</li>
+      </ol>
+      <p>Leave the title empty and CoachSmart makes one for you, like "Football Training".</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/new-event.jpg" alt="New event form" loading="lazy"></div><div class="cap">New event</div></div>
+  </div>
+
+  <div class="step noimg">
+    <div>
+      <h3>Set up weekly training once</h3>
+      <p>In the new event form, under <b>Repeat</b>, choose <b>Every week</b> or <b>Every second week</b> and say for how many weeks. The sessions are linked, so when you edit one you can change <b>just this event</b> or <b>this and later events</b>.</p>
+      <h3 style="margin-top:22px">Tell the team</h3>
+      <p>When you create, change or cancel an event, CoachSmart asks if you want to tell the team, and shows how many people it will reach. You can add a short note, like "pitch waterlogged, moved to the astro".</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Everything about one event</h3>
+      <p>Tap any event to open it. Parents see the time, meeting point, venue with directions, and their reply buttons. As a coach you also get the tool row:</p>
+      <ul>
+        <li><b>Score</b>: the score keeper (chapter 6).</li>
+        <li><b>Stats</b>: the match stats once it's played.</li>
+        <li><b>Report</b>: write the match report.</li>
+        <li><b>Lineup</b>: put your players on the pitch (chapter 5).</li>
+      </ul>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/event.jpg" alt="Match event page with Score, Stats, Report and Lineup" loading="lazy"></div><div class="cap">A match, as the coach sees it</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Change or cancel an event</h3>
+      <p>Open the event and tap <b>⋮</b> at the top right to open <b>Manage event</b>:</p>
+      <ul>
+        <li><b>Edit event</b>: title, time, venue, squad and details.</li>
+        <li><b>Cancel event</b>: it stays on everyone's list marked cancelled, and you can bring it back later.</li>
+        <li><b>Delete event</b>: removes it completely. Only use it for mistakes.</li>
+      </ul>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/manage.jpg" alt="Manage event menu" loading="lazy"></div><div class="cap">Manage event</div></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="ch" id="replies">
+  <div class="ch-head"><span class="n">4</span><h2>See who's coming</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Check the replies</h3>
+      <p>Open the event and scroll to <b>Attendance</b>, then tap <b>Attending</b>, <b>No reply</b> or <b>Declined</b>. Players are grouped by squad, with coaches listed separately.</p>
+      <p>Replies update live, so you can watch the numbers change before training. A parent forgot to reply at the gate? Tap <b>⋮</b> beside a player to mark them attending or declined yourself.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/attending.jpg" alt="Attending list grouped by squad" loading="lazy"></div><div class="cap">Who's going, by squad</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Chase the people who haven't replied</h3>
+      <p>Reminders go out on their own before each event. To send one now, open the event and tap <b>⋮ › Send reminder</b>.</p>
+      <p>CoachSmart shows how many people it will reach and how (push or email), and whether a reminder has already gone. It only goes to people who haven't replied. Tap <b>See who</b> for the names.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/remind.jpg" alt="Send a reminder sheet" loading="lazy"></div><div class="cap">Send a reminder</div></div>
+  </div>
+
+  <div class="step noimg">
+    <div>
+      <h3>Choose what you hear about</h3>
+      <p>In <b>⋮ › Manage event</b> you'll find two switches. <b>Alert admins on changes</b> tells you when someone who said yes changes to no (and back). <b>Alert admins on every reply</b> tells you about every single reply. Turn them on for matches and off for ordinary training, so your phone stays quiet.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="ch" id="matchday">
+  <div class="ch-head"><span class="n">5</span><h2>Pick your teams</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Split the players into match day squads</h3>
+      <ol>
+        <li>Open the match and tap <b>Attending</b>.</li>
+        <li>Tap the squad under each player's name to move them, for example from Blue to Red. The counts at the top update as you go.</li>
+        <li>When you're happy, tap <b>Publish</b> at the top.</li>
+      </ol>
+      <p>Once published, parents see their child's squad on the event. Changed your mind? Move players and tap <b>Republish</b>. You can also <b>Export</b> the squads to Excel, CSV or Google Sheets.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/attending.jpg" alt="Match day squads with Publish button" loading="lazy"></div><div class="cap">Publish your match day squads</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Set your lineup</h3>
+      <p>Tap <b>Lineup</b> on the match. Pick the format (9, 11, 13 or 15 a side), then drag players onto positions, or tap a position to choose who plays there. Add your subs along the bottom.</p>
+      <p>Tap <b>Save</b> to keep it, or <b>Share</b> to send a picture of the team to your coaches or parents.</p>
+      <p><b>Teamsheet</b> <span class="has">If your team has it</span> makes the referee's teamsheet as a PDF, with your players already in position.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/lineup.jpg" alt="Lineup on a pitch" loading="lazy"></div><div class="cap">Lineup: drag players onto the pitch</div></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="ch" id="score">
+  <div class="ch-head"><span class="n">6</span><h2>Keep the score, go live, write the report</h2></div>
+
+  <div class="step wide">
+    <div>
+      <h3>Keep the score</h3>
+      <ol>
+        <li>Open the match and tap <b>Score</b>.</li>
+        <li>Check the half length and pick the squad that's playing, so followers know which match it is.</li>
+        <li>Start the clock at the throw-in. It counts down each half and stops itself.</li>
+        <li>Tap <b>Goal</b>, <b>Point</b> or <b>Wide</b> for either side. Name the scorer if you want.</li>
+      </ol>
+      <p>Tapped one by mistake? Tap it in the recent list to change or delete it. Lost signal? Keep going: every score is saved on your phone and sent when the signal comes back. The screen stays on while you score.</p>
+      <p><b>Voice</b> <span class="has">If your team has it</span>: switch to Voice, hold the mic and say what happened, like "point Dunmara, Seán". CoachSmart turns it into the score for you to check.</p>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/sk-tap-r.jpg" alt="Score keeper, tap mode" loading="lazy"></div><div class="cap">Tap to score</div></div><div><div class="phone"><img src="img/sk-voice-r.jpg" alt="Score keeper, voice mode" loading="lazy"></div><div class="cap">Or say it</div></div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Finish the match</h3>
+      <p>At full time CoachSmart asks if your score matches the referee's. Fix anything with <b>Edit</b>, then tap <b>Save match</b>. Ended a half by mistake? Tap <b>Back to the clock</b>.</p>
+      <p>The match then shows under <b>Results</b> in Matches, and its stats open from the <b>Stats</b> tile on the event.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/sk-ft-r.jpg" alt="Full time screen" loading="lazy"></div><div class="cap">Full time</div></div>
+  </div>
+
+  <div class="step wide">
+    <div>
+      <h3>Everyone can follow it live</h3>
+      <p>As soon as you start the score keeper, the match goes live for your club in <b>☰ › Matches</b>. Parents watch the clock, the score and every score as it happens, and can turn on alerts for every score or just half time and full time.</p>
+      <p>Tap <b>Share link</b> to send the match to family outside the club. It opens in any browser, no app needed.</p>
+      <div class="tip"><b>Children's names are never shown</b> on live scores, the share link or score alerts. Your club's name is shown instead. Names only appear for adult teams.</div>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/lm-matches-r.jpg" alt="Matches list" loading="lazy"></div><div class="cap">Matches</div></div><div><div class="phone"><img src="img/lm-live-r.jpg" alt="Live match" loading="lazy"></div><div class="cap">Live score</div></div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Write the match report</h3>
+      <ol>
+        <li>Tap <b>Report</b> on the match.</li>
+        <li>Pick the squad and check the opposition.</li>
+        <li>Type the report, or hold the mic under <b>Talk through the match</b> <span class="has">If your team has it</span> and say how it went. CoachSmart tidies it up but keeps your words.</li>
+        <li>Tap <b>Save Match Report</b>.</li>
+      </ol>
+      <p>The other coaches on the team can read every report for the match.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/report.jpg" alt="Match report" loading="lazy"></div><div class="cap">Match report</div></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="ch" id="coaching">
+  <div class="ch-head"><span class="n">7</span><h2>Games and session plans</h2></div>
+
+  <div class="step wide">
+    <div>
+      <h3>Find games and drills</h3>
+      <p>Tap the <b>Coaching</b> tab at the bottom. Under <b>Games</b> you'll find warm-ups, drills and games, with your club's own games too. Search, or filter by age and code.</p>
+      <p>Tap a game to see the set-up, how to play, coaching points and the diagram. Many have an animation showing the movement. Tap the <b>♥</b> to save it for later, or <b>+</b> to add it to a session plan. <b>PDF Card</b> gives you a printable card in your club colours.</p>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/coaching.jpg" alt="Coaching games list" loading="lazy"></div><div class="cap">Games</div></div><div><div class="phone"><img src="img/gdetail-r.jpg" alt="Game details" loading="lazy"></div><div class="cap">One game</div></div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Add your own game</h3>
+      <p>Got a drill on a whiteboard or in a notebook? Tap add a game, then take a photo of it, or describe it by typing or talking: the set-up, how it's played and what to watch for.</p>
+      <p>CoachSmart writes it up and draws a clean diagram for your club's library. Check it and save.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/add-game.jpg" alt="Add a game" loading="lazy"></div><div class="cap">Add a game from a photo or description</div></div>
+  </div>
+
+  <div class="step wide">
+    <div>
+      <h3>Build a session plan <span class="has">If your team has it</span></h3>
+      <ol>
+        <li>Open a training event and tap <b>Create plan</b>, or start from <b>Coaching › Plans</b>.</li>
+        <li>Set the length and pick the games you want, in order.</li>
+        <li>Tap <b>Generate Session Plan</b>. You get a full plan with timings, set-up and coaching points, and the weather forecast.</li>
+      </ol>
+      <p>Want a change? Tap <b>Change</b> and say it, like "make the warm-up 15 minutes". Tap any text to edit it yourself. <b>Share</b> sends the plan to your coaches as a link or a PDF.</p>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/plan-build-r.jpg" alt="Session plan set-up" loading="lazy"></div><div class="cap">Pick the games</div></div><div><div class="phone"><img src="img/plan-view-r.jpg" alt="Finished session plan" loading="lazy"></div><div class="cap">Your plan</div></div></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="ch" id="stats">
+  <div class="ch-head"><span class="n">8</span><h2>Attendance and stats</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>See how your teams are doing</h3>
+      <p>Open <b>☰ › Analytics</b>. <b>Teams</b> shows training and match attendance for each of your teams, with how many replied. <b>Players</b> lists everyone, and <b>Squads</b> shows game time: who has been picked and how often, including anyone who hasn't had a game yet.</p>
+      <p>Switch between this month, three months, the season or all time at the top.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/an-teams-r.jpg" alt="Club analytics" loading="lazy"></div><div class="cap">Analytics</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>One player's record</h3>
+      <p>Tap a player in Analytics, or on your team list, to see their attendance for training and matches, their last ten events, and their squad selections for each code.</p>
+      <div class="tip"><b>Tip:</b> a dip in a player's attendance is often the first sign they're drifting away. A quick word with the parent can keep them playing.</div>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/player-r.jpg" alt="Player record" loading="lazy"></div><div class="cap">A player's record</div></div>
+  </div>
+</section>
+
+<div class="end">
+  <h3>Still stuck?</h3>
+  <p>Search the help page, or send us a message and a real person will get back to you.</p>
+  <a class="obtn" href="https://coachsmart.app/help/?who=c">Help for coaches</a><a class="obtn" href="https://coachsmart.app/contact.html">Contact us</a>
+</div>
+
+</main>
+
+<footer>© 2026 CoachSmart · Coaching Made Simple</footer>
+</body>
+</html>
