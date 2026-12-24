@@ -8,7 +8,7 @@
 //
 // Body: { transcript, context?, code?, team_id?, sport?, names?[] }
 //   context: plan_change | plan_focus | drill_describe | drill_revise |
-//            drawing_fix | match_report | notes | general
+//            drawing_fix | match_report | match_question | notes | general
 //   code:    the event/game code if known ("Hurling", "Camogie", "Football",
 //            "Ladies Football"); hurling/camogie never get football words.
 //   names:   optional player names, so mis-heard names are spelt right.
@@ -37,6 +37,7 @@ const CONTEXT: Record<string, string> = {
   drill_revise: "asking for changes to the draft of a training drill or game",
   drawing_fix: "saying what is wrong with a drawing of a training drill",
   match_report: "talking through a match for a match report: scores, scorers, key moments and players",
+  match_question: "asking a question about the stats of a match they are watching: scores, wides, shots, frees, kickouts and players. Keep it a question and do not answer it",
   notes: "dictating their own coaching notes",
   general: "speaking into a coaching app",
 };

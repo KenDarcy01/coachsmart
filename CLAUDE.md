@@ -81,6 +81,9 @@ supabase db push
 ## Drill pictures and animations
 Before drawing or animating any game, read `website/drills/DRILL-RULES.md` (Ken's standing rules: receivers never stop, always run through the pass; no hurleys; club colour v white; set-up pictures without arrows).
 
+## Voice input rule (Ken, 2026-12-24)
+Anywhere a user talks to the app, the words go through Gemini (`tidy-speech`) before they read them back. In v3 always use `showV3VoiceSheet` with a `V3SpeechTidy` context; never open the mic directly from a screen. The score keeper is the one exception: `score-voice` turns speech into scores to confirm.
+
 ## Stack
 - **Frontend**: FlutterFlow (Dart/Flutter) — source in `flutterflow/`
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)
