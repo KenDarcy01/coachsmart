@@ -1,5 +1,5 @@
 // v3 Coach stats (Ken 2026-12-23): the coach-only view of a match. Parents
-// and followers keep the scores-only Match Stats page; this one has every
+// and followers keep the scores-only view; this one has every
 // stat recorded, real names, and the things to say at half time.
 //
 // Top: one screen a manager can read in 30 seconds. Three cards, picked by
@@ -9,9 +9,10 @@
 // and each player's shots. "Ask about this game" answers any question from
 // the recorded stats, in a slide-up chat (see coach_chat.dart).
 //
-// The page is only opened when get_match_stats_session says coach = true,
-// and the server only sends names to coaches. It stays live: it listens to
-// the Match Stats page's session.
+// This is the Coach tab of the Match Stats page (Ken 2026-12-24: one stats
+// page, tabs Coach and Scores). It only shows when get_match_stats_session
+// says coach = true, and the server only sends names to coaches. It stays
+// live: it listens to the page's session.
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -27,18 +28,18 @@ import 'coach_stats_models.dart';
 const kCsOpp = Color(0xFFAEB6C4);
 const _hollow = Color(0xFF6A707C);
 
-class V3CoachStatsPage extends StatefulWidget {
-  const V3CoachStatsPage({super.key, required this.session, this.onRefresh});
+class V3CoachStatsView extends StatefulWidget {
+  const V3CoachStatsView({super.key, required this.session, this.onRefresh});
 
   /// The Match Stats page's session; it keeps refreshing while we are open.
   final ValueListenable<MsSession?> session;
   final Future<void> Function()? onRefresh;
 
   @override
-  State<V3CoachStatsPage> createState() => _V3CoachStatsPageState();
+  State<V3CoachStatsView> createState() => _V3CoachStatsViewState();
 }
 
-class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
+class _V3CoachStatsViewState extends State<V3CoachStatsView> {
   @override
   void initState() {
     super.initState();
@@ -47,53 +48,22 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: V3.bg,
-      appBar: AppBar(
-        backgroundColor: V3.bg,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        centerTitle: false,
-        titleSpacing: 0,
-        leading: IconButton(
-            tooltip: 'Back',
-            icon: const Icon(Icons.chevron_left, color: V3.green, size: 40),
-            onPressed: () => Navigator.of(context).maybePop()),
-        title:
-            Text('Coach stats', style: V3.tight(19, weight: FontWeight.w700)),
-        actions: [
-          Container(
-            margin: const EdgeInsets.only(right: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-                color: V3.greenTint, borderRadius: BorderRadius.circular(99)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              const Icon(Icons.lock, size: 13, color: V3.green),
-              const SizedBox(width: 4),
-              Text('Coaches only',
-                  style:
-                      V3.inter(12, weight: FontWeight.w600, color: V3.green)),
-            ]),
-          ),
-        ],
-      ),
-      body: ValueListenableBuilder<MsSession?>(
-        valueListenable: widget.session,
-        builder: (context, s, _) {
-          if (s == null) {
-            return const Center(
-                child: CircularProgressIndicator(color: V3.green));
-          }
-          final m = chartModel(s, DateTime.now());
-          final w = CsWords.of(s.sport, s.title);
-          return Column(children: [
-            Expanded(child: _body(s, m, w)),
-            _AskBar(
-                chat: CoachChat.of(s.id),
-                onTap: () => showCoachChat(context, widget.session)),
-          ]);
-        },
-      ),
+    return ValueListenableBuilder<MsSession?>(
+      valueListenable: widget.session,
+      builder: (context, s, _) {
+        if (s == null) {
+          return const Center(
+              child: CircularProgressIndicator(color: V3.green));
+        }
+        final m = chartModel(s, DateTime.now());
+        final w = CsWords.of(s.sport, s.title);
+        return Column(children: [
+          Expanded(child: _body(s, m, w)),
+          _AskBar(
+              chat: CoachChat.of(s.id),
+              onTap: () => showCoachChat(context, widget.session)),
+        ]);
+      },
     );
   }
 

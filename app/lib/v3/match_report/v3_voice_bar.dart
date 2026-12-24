@@ -1,11 +1,12 @@
 // v3 voice bar: the one-line version of the shared voice panel, for chats.
-// Type and tap the arrow, or hold the mic and let go to send. The raw words
-// show while you speak; what is sent is always the tidied version (Ken's
+// Type and tap the arrow, or hold the mic and let go to send. The words are
+// tidied while you speak (V3LiveTidy); what is sent is always the tidied version (Ken's
 // rule 2026-12-24: everything spoken to the app goes through Gemini first).
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../v3_live_tidy.dart';
 import '../v3_speech_tidy.dart';
 import '../v3_theme.dart';
 import 'v3_voice_sheet.dart';
@@ -44,15 +45,17 @@ class _V3VoiceBarState extends State<V3VoiceBar> {
   String _heard = '';
   String _error = '';
   bool _wantStop = false;
+  V3LiveTidy? _tidy;
 
   @override
   void initState() {
     super.initState();
     _text.addListener(() => setState(() {}));
     _dict.onInterim = (t) {
-      if (mounted && _state != _Bar.idle) setState(() => _heard = t);
+      if (mounted && _state != _Bar.idle) _tidy?.heard(t);
     };
     _dict.onError = (m) {
+      _tidy?.close();
       if (!mounted) return;
       setState(() {
         _state = _Bar.idle;
@@ -64,6 +67,7 @@ class _V3VoiceBarState extends State<V3VoiceBar> {
 
   @override
   void dispose() {
+    _tidy?.close();
     _dict.dispose();
     _text.dispose();
     super.dispose();
@@ -84,6 +88,10 @@ class _V3VoiceBarState extends State<V3VoiceBar> {
       _state = _Bar.preparing;
       _heard = '';
       _error = '';
+    });
+    _tidy?.close();
+    _tidy = V3LiveTidy(widget.speechTidy.call, onText: (t) {
+      if (mounted && _state != _Bar.idle) setState(() => _heard = t);
     });
     final ok = await _dict.start();
     if (!mounted) return;
@@ -113,10 +121,9 @@ class _V3VoiceBarState extends State<V3VoiceBar> {
       });
       return;
     }
-    setState(() => _heard = words);
-    String? clean;
+    String? clean = _tidy?.finish(words);
     try {
-      clean = await widget
+      clean ??= await widget
           .speechTidy(words)
           .timeout(const Duration(seconds: 8), onTimeout: () => null);
     } catch (_) {

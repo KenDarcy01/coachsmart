@@ -10,6 +10,7 @@ import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
+import '../v3_live_tidy.dart';
 import '../v3_speech_tidy.dart';
 import '../v3_theme.dart';
 import 'v3_match_report_models.dart' show appendSpoken, cleanSpeech;
@@ -87,8 +88,8 @@ class V3VoiceSheet extends StatefulWidget {
   final V3Dictation? dictation;
 
   /// Optional clean-up of each spoken chunk (fixes mis-heard words such as
-  /// "hodal" for "huddle"). The raw words show at once and are swapped for
-  /// the tidied ones when they come back; null or a failure keeps the raw.
+  /// "hodal" for "huddle"), run while the coach is still speaking. Null or a
+  /// failure keeps the raw words.
   final Future<String?> Function(String spoken)? tidy;
 
   @override
@@ -113,6 +114,7 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
   bool _busy = false;
   bool _wantStop = false;
   int _tidying = 0;
+  V3LiveTidy? _liveTidy;
 
   bool get _recording => _mic != _Mic.idle;
   bool get _canSend =>
@@ -123,9 +125,12 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
     super.initState();
     _text.addListener(() => setState(() {}));
     _dict.onInterim = (t) {
-      if (mounted && _recording) setState(() => _live = t);
+      if (!mounted || !_recording) return;
+      final live = _liveTidy;
+      live == null ? setState(() => _live = t) : live.heard(t);
     };
     _dict.onError = (msg) {
+      _liveTidy?.close();
       if (!mounted) return;
       setState(() {
         _mic = _Mic.idle;
@@ -137,6 +142,7 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
 
   @override
   void dispose() {
+    _liveTidy?.close();
     _dict.dispose();
     if (widget.note == null) _note.dispose();
     _text.dispose();
@@ -163,6 +169,13 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
       _mic = _Mic.preparing;
       _live = '';
     });
+    _liveTidy?.close();
+    final tidy = widget.tidy;
+    _liveTidy = tidy == null
+        ? null
+        : V3LiveTidy(tidy, onText: (t) {
+            if (mounted && _recording) setState(() => _live = t);
+          });
     final ok = await _dict.start();
     if (!mounted) return;
     if (!ok) {
@@ -183,12 +196,17 @@ class _V3VoiceSheetState extends State<V3VoiceSheet> {
     setState(() => _mic = _Mic.finishing);
     final words = await _dict.stop();
     if (!mounted) return;
+    // Often the last words are tidied already and there is nothing to swap.
+    final ready = words.isEmpty ? null : _liveTidy?.finish(words);
+    if (words.isEmpty) _liveTidy?.close();
     setState(() {
       _mic = _Mic.idle;
       _live = '';
-      if (words.isNotEmpty) _text.text = appendSpoken(_text.text, words);
+      if (words.isNotEmpty)
+        _text.text = appendSpoken(_text.text, ready ?? words);
     });
-    if (words.isNotEmpty && widget.tidy != null) unawaited(_tidyUp(words));
+    if (ready == null && words.isNotEmpty && widget.tidy != null)
+      unawaited(_tidyUp(words));
   }
 
   /// Swaps the words just spoken for the tidied version, if the coach has

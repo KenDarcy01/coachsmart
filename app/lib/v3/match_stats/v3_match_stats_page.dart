@@ -67,7 +67,11 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
   bool _exporting = false;
   final _shotKey = GlobalKey();
 
-  /// The open session, for the coach stats page to follow while it is open.
+  /// Coaches start on the Coach tab.
+  bool _scoresTab = false;
+  bool get _coach => _session?.coach ?? false;
+
+  /// The open session, for the Coach tab to follow.
   final _sessionN = ValueNotifier<MsSession?>(null);
 
   RealtimeChannel? _channel;
@@ -483,7 +487,8 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
               onPressed: _goBack),
           title: Text('Match Stats', style: V3.tight(17)),
           actions: [
-            if (_screen == _Screen.chart)
+            // The PDF is a picture of the scores, so it goes with that tab.
+            if (_screen == _Screen.chart && (!_coach || _scoresTab))
               Padding(
                 padding: const EdgeInsets.only(right: 8),
                 child: TextButton.icon(
@@ -517,7 +522,7 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
           _Screen.error => _ErrorView(_error),
           _Screen.waiting => const _WaitingView(),
           _Screen.picker => _picker(),
-          _Screen.chart => _chart(),
+          _Screen.chart => _coach ? _coachTabs() : _chart(),
         },
       ),
     );
@@ -552,7 +557,6 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         child: Column(children: [
-          if (s.coach) _coachButton(),
           RepaintBoundary(
             key: _shotKey,
             child: ColoredBox(
@@ -609,42 +613,60 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
     );
   }
 
-  /// Coaches, admins and club officers only (the server says who): every
-  /// stat recorded, with names, and the points for the team talk.
-  Widget _coachButton() => Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-        child: Material(
-          color: V3.greenTint,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            key: const ValueKey('coach-stats-button'),
-            borderRadius: BorderRadius.circular(16),
-            onTap: () => Navigator.of(context).push(MaterialPageRoute(
-                settings: const RouteSettings(name: 'V3CoachStatsPage'),
-                builder: (_) => V3CoachStatsPage(
-                    session: _sessionN, onRefresh: _test ? null : _refresh))),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
-              child: Row(children: [
-                const Icon(Icons.insights, color: V3.green, size: 26),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Coach stats',
-                            style: V3.tight(16, weight: FontWeight.w700)),
-                        Text(
-                            'Team talk points, every shot and player. Coaches only.',
-                            style: V3.inter(13, color: V3.muted)),
-                      ]),
-                ),
-                const Icon(Icons.chevron_right, color: V3.green, size: 28),
+  /// Coaches, admins and club officers (the server says who) get two tabs,
+  /// opening on Coach: every stat recorded, with names. Everyone else sees
+  /// the scores only, with no tabs (Ken 2026-12-24).
+  Widget _coachTabs() {
+    Widget seg(bool scores, String label, {IconData? icon}) {
+      final on = _scoresTab == scores;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            key: ValueKey(scores ? 'stats-tab-scores' : 'stats-tab-coach'),
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _scoresTab = scores),
+            child: Container(
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                  color: on ? V3.card2 : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10)),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 14, color: on ? V3.green : V3.muted),
+                  const SizedBox(width: 6),
+                ],
+                Text(label,
+                    style: V3.inter(15,
+                        weight: FontWeight.w600,
+                        color: on ? V3.text : V3.muted)),
               ]),
             ),
           ),
         ),
       );
+    }
+
+    return Column(children: [
+      Container(
+        margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+            color: V3.card, borderRadius: BorderRadius.circular(13)),
+        child: Row(children: [
+          seg(false, 'Coach', icon: Icons.lock),
+          seg(true, 'Scores'),
+        ]),
+      ),
+      Expanded(
+          child: _scoresTab
+              ? _chart()
+              : V3CoachStatsView(
+                  session: _sessionN, onRefresh: _test ? null : _refresh)),
+    ]);
+  }
 
   List<Widget> _chartSection(MatchModel full) {
     final m = full.scoresOnly();

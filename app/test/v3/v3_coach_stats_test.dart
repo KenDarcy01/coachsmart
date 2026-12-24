@@ -341,7 +341,8 @@ void main() {
     addTearDown(t.view.reset);
     final n =
         ValueNotifier<MsSession?>(MsSession.fromJson(_session(halfTime: true)));
-    await t.pumpWidget(MaterialApp(home: V3CoachStatsPage(session: n)));
+    await t.pumpWidget(
+        MaterialApp(home: Scaffold(body: V3CoachStatsView(session: n))));
     await t.pump();
     expect(find.text('HALF TIME'), findsOneWidget);
     expect(find.text('THREE THINGS FOR THE TEAM TALK'), findsOneWidget);
@@ -396,7 +397,9 @@ void main() {
     final mic = await t
         .startGesture(t.getCenter(find.byKey(const ValueKey('voice-bar-mic'))));
     await t.pump();
-    expect(find.text('how many whites'), findsOneWidget);
+    // Tidied while still speaking: the raw words never show.
+    expect(find.text('how many whites'), findsNothing);
+    expect(find.text('How many wides have we had?'), findsOneWidget);
     await mic.up();
     await t.pumpAndSettle();
     expect(find.text('How many wides have we had?'), findsOneWidget);
@@ -467,9 +470,20 @@ void main() {
     }
 
     await open(false);
-    expect(find.byKey(const ValueKey('coach-stats-button')), findsNothing);
+    // Scores only, and no sign that anything else exists.
+    expect(find.byKey(const ValueKey('stats-tab-coach')), findsNothing);
+    expect(find.text('Who was ahead'), findsOneWidget);
+    expect(find.text('Ask about this game'), findsNothing);
     await open(true);
-    expect(find.byKey(const ValueKey('coach-stats-button')), findsOneWidget);
+    // Straight to the coach stats; the scores and PDF are one tap away.
+    expect(find.text('THREE THINGS FROM THIS GAME'), findsOneWidget);
+    expect(find.text('Who was ahead'), findsNothing);
+    expect(find.text('PDF'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('stats-tab-scores')));
+    await t.pump();
+    expect(find.text('Who was ahead'), findsOneWidget);
+    expect(find.text('TIMELINE'), findsOneWidget);
+    expect(find.text('PDF'), findsOneWidget);
   });
 
   // Rule (Ken 2026-12-24): everything spoken to the app is tidied before it
