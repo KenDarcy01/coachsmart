@@ -2,14 +2,18 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:coach_smart_v2/v3/match_report/v3_voice_sheet.dart';
 import 'package:coach_smart_v2/v3/match_stats/coach/coach_ask.dart';
+import 'package:coach_smart_v2/v3/match_stats/coach/coach_chat.dart';
 import 'package:coach_smart_v2/v3/match_stats/coach/coach_stats_models.dart';
 import 'package:coach_smart_v2/v3/match_stats/coach/v3_coach_stats_page.dart';
 import 'package:coach_smart_v2/v3/match_stats/v3_match_stats_models.dart';
 import 'package:coach_smart_v2/v3/match_stats/v3_match_stats_page.dart';
 import 'package:coach_smart_v2/v3/score_keeper/sk_models.dart';
 import 'package:coach_smart_v2/v3/sport/v3_sport.dart';
+import 'package:coach_smart_v2/v3/v3_speech_tidy.dart';
 
 // A real game's rows with made-up names: half second side type who.
 const _rows = '''
@@ -71,7 +75,25 @@ MatchModel _model(
 
 const _w = CsWords(miss: 'wide', misses: 'wides', kickout: 'kickout');
 
+class _FakeMic extends V3Dictation {
+  @override
+  Future<bool> start() async {
+    onInterim?.call('how many whites');
+    return true;
+  }
+
+  @override
+  Future<String> stop() async => 'how many whites have we had';
+  @override
+  void dispose() {}
+}
+
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+    CoachChat.resetAll();
+  });
+
   test('totals, shots and shooting rate', () {
     final t = csTotals(_model());
     expect(t.us.text, '7-10');
@@ -243,9 +265,104 @@ void main() {
     expect(find.text('KEEP DOING'), findsWidgets);
     expect(find.text('Ask about this game'), findsOneWidget);
     expect(find.text('Players'), findsOneWidget);
+    // The chat slides up over the stats; nothing underneath moves.
+    final before = t.getTopLeft(find.text('HALF TIME'));
+    await t.tap(find.byKey(const ValueKey('coach-ask')));
+    await t.pumpAndSettle();
+    await t.ensureVisible(find.text('Who has scored?'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Who has scored?'));
-    await t.pump(const Duration(milliseconds: 400));
+    await t.pumpAndSettle();
     expect(find.text('Clontarf scores by player, so far.'), findsOneWidget);
+    expect(t.getTopLeft(find.text('HALF TIME')), before);
+    // Closed and opened again, the conversation is still there.
+    await t.tap(find.byTooltip('Close'));
+    await t.pumpAndSettle();
+    expect(find.text('Carry on your questions (1)'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('coach-ask')));
+    await t.pumpAndSettle();
+    expect(find.text('Clontarf scores by player, so far.'), findsOneWidget);
+  });
+
+  testWidgets('chat: speech is tidied, and follow-ups carry the history',
+      (t) async {
+    CoachChat.resetAll();
+    final bodies = <Map<String, dynamic>>[];
+    final replies = [
+      {'ok': true, 'stat': 'wides', 'side': 'us'},
+      {'ok': true, 'stat': 'wides', 'side': 'opp'},
+    ];
+    CoachAsk.override = (q, body) async {
+      bodies.add(body);
+      return {'query': replies[bodies.length - 1]};
+    };
+    V3SpeechTidy.override = (words, tidy) async {
+      expect(tidy.context, V3SpeechContext.matchQuestion);
+      return 'How many wides have we had?';
+    };
+    addTearDown(() {
+      CoachAsk.override = null;
+      V3SpeechTidy.override = null;
+    });
+    final n =
+        ValueNotifier<MsSession?>(MsSession.fromJson(_session(halfTime: true)));
+    await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+            body: CoachChatDrawer(session: n, dictation: _FakeMic()))));
+    final mic = await t
+        .startGesture(t.getCenter(find.byKey(const ValueKey('voice-bar-mic'))));
+    await t.pump();
+    expect(find.text('how many whites'), findsOneWidget);
+    await mic.up();
+    await t.pumpAndSettle();
+    expect(find.text('How many wides have we had?'), findsOneWidget);
+    expect(find.text('Clontarf wides, so far.'), findsOneWidget);
+    expect(bodies.first.containsKey('history'), false);
+
+    await t.enterText(
+        find.byKey(const ValueKey('voice-bar-text')), 'And them?');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('voice-bar-send')));
+    await t.pumpAndSettle();
+    expect(find.text('Raheny wides, so far.'), findsOneWidget);
+    final h = bodies.last['history'] as List;
+    expect(h.length, 1);
+    expect(h.first['question'], 'How many wides have we had?');
+    expect(h.first['query']['stat'], 'wides');
+    expect(h.first['query']['side'], 'us');
+    expect(h.first['answer'], contains('4'));
+
+    await t.tap(find.text('Clear'));
+    await t.pump();
+    expect(find.text('Raheny wides, so far.'), findsNothing);
+  });
+
+  test('the chat is still there after the app is closed and reopened',
+      () async {
+    final m = _model(halfTime: true);
+    CoachChat.of(205)
+      ..quick(m, _w, 'Who has scored?',
+          const AskQuery(stat: AskStat.scores, side: 'us', byPlayer: true))
+      ..quick(m, _w, 'Their wides?',
+          const AskQuery(stat: AskStat.misses, side: 'opp'));
+    await pumpEventQueue();
+    CoachChat.resetAll(); // the app starts again
+    final again = CoachChat.of(205);
+    await pumpEventQueue();
+    expect(again.turns.length, 2);
+    expect(again.turns.first.answer!.rows.first, ('Sam O', '3-00'));
+    expect(again.turns.last.answer!.big, '9');
+    expect(again.busy, false);
+    // Follow-ups still know what came before.
+    expect(again.history.last['query']['side'], 'opp');
+    // Another match has its own chat; Clear forgets this one for good.
+    expect(CoachChat.of(206).turns, isEmpty);
+    again.clear();
+    await pumpEventQueue();
+    CoachChat.resetAll();
+    final gone = CoachChat.of(205);
+    await pumpEventQueue();
+    expect(gone.turns, isEmpty);
   });
 
   testWidgets('only coaches get the Coach stats button', (t) async {
@@ -275,7 +392,9 @@ void main() {
   // is read back. The shared voice panel always does it, so no other screen
   // may open the microphone itself. The score keeper is the one exception:
   // it turns speech into scores to confirm (score-voice).
-  test('only the shared voice panel and the score keeper use the mic', () {
+  test(
+      'only the shared voice panel, voice bar and the score keeper use the mic',
+      () {
     final own = [
       for (final f in Directory('lib/v3').listSync(recursive: true))
         if (f is File &&
@@ -285,6 +404,7 @@ void main() {
           f.path.replaceAll('\\', '/').split('lib/v3/').last
     ]..sort();
     expect(own, [
+      'match_report/v3_voice_bar.dart',
       'match_report/v3_voice_sheet.dart',
       'score_keeper/sk_services.dart',
       'score_keeper/v3_score_keeper_page.dart',

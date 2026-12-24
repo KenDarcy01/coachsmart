@@ -7,7 +7,7 @@
 // who is on form; four numbers. Then the story of the game: how far ahead
 // we were with every shot marked, every shot as a dot, frees and kickouts,
 // and each player's shots. "Ask about this game" answers any question from
-// the recorded stats (see coach_ask.dart).
+// the recorded stats, in a slide-up chat (see coach_chat.dart).
 //
 // The page is only opened when get_match_stats_session says coach = true,
 // and the server only sends names to coaches. It stays live: it listens to
@@ -17,12 +17,10 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-import '/v3/match_report/v3_voice_sheet.dart';
 import '/v3/tracking/v3_track.dart';
-import '/v3/v3_speech_tidy.dart';
 import '../../v3_theme.dart';
 import '../v3_match_stats_models.dart';
-import 'coach_ask.dart';
+import 'coach_chat.dart';
 import 'coach_stats_models.dart';
 
 /// The other team: grey, so amber only ever means "work on this".
@@ -41,62 +39,10 @@ class V3CoachStatsPage extends StatefulWidget {
 }
 
 class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
-  final List<AskAnswer> _answers = [];
-  bool _asking = false;
-  final _scroll = ScrollController();
-
   @override
   void initState() {
     super.initState();
     V3Track.feature('coach-stats', 'open');
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  void _show(AskAnswer a) {
-    if (!mounted) return;
-    setState(() {
-      _answers.insert(0, a);
-      if (_answers.length > 6) _answers.removeLast();
-    });
-    if (_scroll.hasClients) {
-      _scroll.animateTo(0,
-          duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
-    }
-  }
-
-  Future<void> _ask(MatchModel m, CsWords w, int? teamId, String title) async {
-    await showV3VoiceSheet(
-      context,
-      title: 'Ask about this game',
-      subtitle:
-          'Say it or type it. Answers come from what the score keeper has recorded.',
-      placeholder: 'How many ${w.misses} in the last 10 minutes?',
-      submitLabel: 'Ask',
-      busyLabel: 'Working it out…',
-      speechTidy: V3SpeechTidy(V3SpeechContext.matchQuestion,
-          code: title,
-          teamId: teamId,
-          sportId: m.sport.id,
-          names: <String>{
-            m.usName,
-            m.oppName,
-            for (final e in m.events)
-              if (e.member.isNotEmpty) e.member
-          }.toList()),
-      onSubmit: (text) async {
-        if (text.trim().isEmpty) return false;
-        setState(() => _asking = true);
-        final a = await CoachAsk.ask(text, m, w, teamId);
-        if (mounted) setState(() => _asking = false);
-        _show(a);
-        return true;
-      },
-    );
   }
 
   @override
@@ -142,7 +88,9 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
           final w = CsWords.of(s.sport, s.title);
           return Column(children: [
             Expanded(child: _body(s, m, w)),
-            _AskBar(busy: _asking, onTap: () => _ask(m, w, s.teamId, s.title)),
+            _AskBar(
+                chat: CoachChat.of(s.id),
+                onTap: () => showCoachChat(context, widget.session)),
           ]);
         },
       ),
@@ -154,18 +102,14 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
     final focus = csFocus(m, w);
     final form = csForm(m, w);
     final strip = csStrip(m, w);
-    final presets = askPresets(m, w);
     final hasShots = t.us.shotCount + t.opp.shotCount > 0;
 
     final list = ListView(
-      controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
         _Scoreboard(s: s, m: m, t: t),
         const SizedBox(height: 14),
-        for (final a in _answers) _AnswerCard(a),
-        if (_answers.isNotEmpty) const SizedBox(height: 6),
         _Eyebrow(m.finished
             ? 'Three things from this game'
             : 'Three things for the team talk'),
@@ -185,14 +129,6 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
         ],
         const SizedBox(height: 14),
         _Strip(strip),
-        const SizedBox(height: 14),
-        Wrap(spacing: 6, runSpacing: 6, children: [
-          for (final p in presets)
-            _QuickChip(p.$1, onTap: () {
-              V3Track.feature('coach-stats', 'quick-question');
-              _show(runAsk(m, w, p.$2, p.$1));
-            }),
-        ]),
         if (hasShots) ...[
           const SizedBox(height: 20),
           _Card(children: [
@@ -498,101 +434,10 @@ class _Strip extends StatelessWidget {
       );
 }
 
-class _QuickChip extends StatelessWidget {
-  const _QuickChip(this.text, {required this.onTap});
-  final String text;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Colors.transparent,
-        shape: const StadiumBorder(side: BorderSide(color: Color(0xFF3A404C))),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-            child: Text(text, style: V3.inter(13)),
-          ),
-        ),
-      );
-}
-
-class _AnswerCard extends StatelessWidget {
-  const _AnswerCard(this.a);
-  final AskAnswer a;
-  @override
-  Widget build(BuildContext context) =>
-      Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Align(
-          alignment: Alignment.centerRight,
-          child: Container(
-            constraints: const BoxConstraints(maxWidth: 290),
-            margin: const EdgeInsets.only(bottom: 8),
-            padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
-            decoration: const BoxDecoration(
-                color: V3.green,
-                borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(16),
-                    topRight: Radius.circular(16),
-                    bottomLeft: Radius.circular(16),
-                    bottomRight: Radius.circular(4))),
-            child: Text(a.question,
-                style: V3.inter(14, weight: FontWeight.w600, color: V3.bg)),
-          ),
-        ),
-        Container(
-          margin: const EdgeInsets.only(right: 30, bottom: 12),
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-          decoration: const BoxDecoration(
-              color: V3.card2,
-              borderRadius: BorderRadius.only(
-                  topLeft: Radius.circular(4),
-                  topRight: Radius.circular(16),
-                  bottomLeft: Radius.circular(16),
-                  bottomRight: Radius.circular(16))),
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            if (a.big.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text.rich(TextSpan(children: [
-                  TextSpan(
-                      text: a.big,
-                      style: V3.tight(30, weight: FontWeight.w800, height: 1)),
-                  if (a.unit.isNotEmpty)
-                    TextSpan(
-                        text: '  ${a.unit}',
-                        style: V3.inter(14,
-                            weight: FontWeight.w600, color: V3.muted)),
-                ])),
-              ),
-            for (var i = 0; i < a.lines.length; i++)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 3),
-                child: Text(a.lines[i],
-                    style: V3.inter(13.5,
-                        height: 1.4,
-                        color: i == 0 && !a.failed ? V3.muted : V3.text)),
-              ),
-            for (var i = 0; i < a.rows.length; i++)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                decoration: const BoxDecoration(
-                    border: Border(top: BorderSide(color: Color(0xFF343A46)))),
-                child: Row(children: [
-                  Expanded(child: Text(a.rows[i].$1, style: V3.inter(14))),
-                  Text(a.rows[i].$2,
-                      style: V3.inter(14, weight: FontWeight.w800)),
-                ]),
-              ),
-          ]),
-        ),
-      ]);
-}
-
+/// Opens the chat drawer. It says when there is a conversation to go back to.
 class _AskBar extends StatelessWidget {
-  const _AskBar({required this.busy, required this.onTap});
-  final bool busy;
+  const _AskBar({required this.chat, required this.onTap});
+  final CoachChat chat;
   final VoidCallback onTap;
   @override
   Widget build(BuildContext context) => SafeArea(
@@ -606,25 +451,27 @@ class _AskBar extends StatelessWidget {
             child: InkWell(
               key: const ValueKey('coach-ask'),
               customBorder: const StadiumBorder(),
-              onTap: busy ? null : onTap,
+              onTap: onTap,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
                 child: Row(children: [
                   Expanded(
-                      child: Text(
-                          busy ? 'Working it out…' : 'Ask about this game',
-                          style: V3.inter(15, color: V3.muted))),
+                    child: ListenableBuilder(
+                      listenable: chat,
+                      builder: (_, __) => Text(
+                          chat.turns.isEmpty
+                              ? 'Ask about this game'
+                              : 'Carry on your questions (${chat.turns.length})',
+                          style: V3.inter(15, color: V3.muted)),
+                    ),
+                  ),
                   Container(
                     width: 40,
                     height: 40,
                     decoration: const BoxDecoration(
                         color: V3.green, shape: BoxShape.circle),
-                    child: busy
-                        ? const Padding(
-                            padding: EdgeInsets.all(11),
-                            child: CircularProgressIndicator(
-                                strokeWidth: 2, color: V3.bg))
-                        : const Icon(Icons.mic, color: V3.bg, size: 22),
+                    child: const Icon(Icons.chat_bubble_outline,
+                        color: V3.bg, size: 20),
                   ),
                 ]),
               ),

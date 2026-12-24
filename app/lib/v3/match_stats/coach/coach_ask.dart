@@ -59,6 +59,19 @@ class AskQuery {
   final int? toMinute;
   final bool byPlayer;
 
+  /// Sent back with the next question, so a follow-up ("and them?") knows
+  /// what came before.
+  Map<String, dynamic> toJson() => {
+        'stat': _statKeys.entries.firstWhere((e) => e.value == stat).key,
+        'side': side,
+        'player': player,
+        'half': half,
+        'last_minutes': lastMinutes,
+        'from_minute': fromMinute,
+        'to_minute': toMinute,
+        'by_player': byPlayer,
+      };
+
   /// Null when the answer is not a query we can run ({"ok": false} or junk).
   static AskQuery? fromJson(dynamic j) {
     if (j is! Map || j['ok'] == false) return null;
@@ -101,6 +114,36 @@ class AskAnswer {
   final List<String> lines;
   final List<(String, String)> rows;
   final bool failed;
+
+  Map<String, dynamic> toJson() => {
+        'big': big,
+        'unit': unit,
+        'lines': lines,
+        'rows': [
+          for (final r in rows) [r.$1, r.$2]
+        ],
+        'failed': failed,
+      };
+
+  factory AskAnswer.fromJson(String question, Map j) => AskAnswer(question,
+      big: '${j['big'] ?? ''}',
+      unit: '${j['unit'] ?? ''}',
+      lines: [
+        for (final l in (j['lines'] is List ? j['lines'] : const [])) '$l'
+      ],
+      rows: [
+        for (final r in (j['rows'] is List ? j['rows'] : const []))
+          if (r is List && r.length == 2) ('${r[0]}', '${r[1]}')
+      ],
+      failed: j['failed'] == true);
+
+  /// The answer in one line, for the next question to refer back to.
+  String get summary => [
+        if (big.isNotEmpty) '$big $unit'.trim(),
+        ...lines,
+        if (rows.isNotEmpty)
+          rows.take(8).map((r) => '${r.$1} ${r.$2}').join(', '),
+      ].join(' ');
 
   factory AskAnswer.sorry(String q, [String? why]) => AskAnswer(q,
       lines: [
@@ -347,10 +390,13 @@ class CoachAsk {
   static Future<dynamic> Function(String question, Map<String, dynamic> body)?
       override;
 
-  static Future<AskAnswer> ask(
-      String question, MatchModel m, CsWords w, int? teamId) async {
+  /// [history] is the conversation so far, oldest first (question, query,
+  /// answer); the last few go along so follow-ups make sense.
+  static Future<(AskAnswer, AskQuery?)> ask(
+      String question, MatchModel m, CsWords w, int? teamId,
+      {List<Map<String, dynamic>> history = const []}) async {
     final q = question.trim();
-    if (q.isEmpty) return AskAnswer.sorry(q);
+    if (q.isEmpty) return (AskAnswer.sorry(q), null);
     final now = csNow(m);
     final names = <String>{
       for (final e in m.events)
@@ -367,6 +413,7 @@ class CoachAsk {
       'miss_word': w.misses,
       'kickout_word': w.kickout,
       if (teamId != null) 'team_id': teamId,
+      if (history.isNotEmpty) 'history': history,
     };
     try {
       dynamic data;
@@ -379,11 +426,14 @@ class CoachAsk {
             .data;
       }
       final query = AskQuery.fromJson(data is Map ? data['query'] : null);
-      if (query == null) return AskAnswer.sorry(q);
-      return runAsk(m, w, query, q);
+      if (query == null) return (AskAnswer.sorry(q), null);
+      return (runAsk(m, w, query, q), query);
     } catch (_) {
-      return AskAnswer.sorry(q,
-          'That did not go through. Check your signal and ask again, or tap one of the quick questions.');
+      return (
+        AskAnswer.sorry(q,
+            'That did not go through. Check your signal and ask again, or tap one of the quick questions.'),
+        null
+      );
     }
   }
 }
