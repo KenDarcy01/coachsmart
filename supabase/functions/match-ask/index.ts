@@ -10,7 +10,10 @@
 // ai_usage (feature "match-ask") for the nightly cost email.
 //
 // Body: { question, us, opp, players[], half_minutes, now_minute, finished,
-//         miss_word, kickout_word }
+//         miss_word, kickout_word,
+//         history?: [{ question, query, answer }] oldest first }
+// history is the chat so far, so "And them?" carries on from the question
+// before it.
 // Answer: { query: { ok, stat, side, player, half, last_minutes,
 //                    from_minute, to_minute, by_player } } or { error }.
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
@@ -47,6 +50,7 @@ function prompt(b: {
     '- player: only when one of our players is named. Use the full name from the list. Fix a mis-heard name to the closest one on the list.',
     '- by_player: true for "who" questions and anything asking for a list or the top player ("who scored", "who has the most wides", "top scorer"). Then side is "us" unless they ask about the opposition.',
     '- Time: "last 10 minutes" -> last_minutes 10. "this half" -> the half being played now. "first half" -> half 1, "second half" -> half 2. "since the 20th minute" -> from_minute 20. "between 10 and 20 minutes" -> from_minute 10, to_minute 20. "since half time" -> half 2. Leave all of them null for the whole match.',
+    '- Follow-ups: when earlier questions are given, a short or incomplete question carries on from the latest one. Start from its query, keep everything the coach did not change, and change only what they said. "And them?" -> same query, side "opp". "What about the 2nd half?" -> same query, half 2 and the other time fields null. "Just the last 10?" -> same query, last_minutes 10. "And Jack?" -> same query, player Jack, side "us", by_player false. "Who got them?" -> same query, by_player true. "He", "him" or "that player" is the player in the latest question or answer (the top one if it is a list). A complete new question stands alone: do not carry over old times, players or sides.',
     '- If the question is not about these stats (tactics, opinions, other matches, anything else), return {"ok": false}.',
   ].join("\n");
 }
@@ -73,6 +77,18 @@ serve(async (req) => {
     const num = (v: unknown, d: number) => (Number.isFinite(Number(v)) ? Math.round(Number(v)) : d);
     const halfMinutes = Math.min(Math.max(num(body.half_minutes, 30), 5), 60);
 
+    // The chat so far, as earlier turns of the same conversation.
+    const contents: any[] = [];
+    for (const h of (Array.isArray(body.history) ? body.history : []).slice(-6)) {
+      const asked = String(h?.question ?? "").trim().slice(0, 400);
+      if (!asked || !h?.query || typeof h.query !== "object") continue;
+      contents.push({ role: "user", parts: [{ text: `Coach asked: "${asked}"` }] });
+      contents.push({ role: "model", parts: [{ text: JSON.stringify({ ok: true, ...h.query }).slice(0, 400) }] });
+    }
+    const lastAnswer = contents.length ? String(body.history[body.history.length - 1]?.answer ?? "").slice(0, 300) : "";
+    contents.push({ role: "user", parts: [{ text:
+      `${lastAnswer ? `(The app answered the last question: ${lastAnswer})\n` : ""}Coach asked: "${question}"` }] });
+
     const apiKey = Deno.env.get("GEMINI_API_KEY");
     if (!apiKey) return json({ error: "GEMINI_API_KEY not configured" }, 500);
 
@@ -91,7 +107,7 @@ serve(async (req) => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         system_instruction: { parts: [{ text: sys }] },
-        contents: [{ parts: [{ text: `Coach asked: "${question}"` }] }],
+        contents,
         generationConfig: {
           maxOutputTokens: 300, temperature: 0, responseMimeType: "application/json",
           thinkingConfig: { thinkingBudget: 0 }, // reading a question: fast and cheap
