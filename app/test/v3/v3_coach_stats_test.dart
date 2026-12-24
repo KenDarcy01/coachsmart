@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -267,5 +269,25 @@ void main() {
     expect(find.byKey(const ValueKey('coach-stats-button')), findsNothing);
     await open(true);
     expect(find.byKey(const ValueKey('coach-stats-button')), findsOneWidget);
+  });
+
+  // Rule (Ken 2026-12-24): everything spoken to the app is tidied before it
+  // is read back. The shared voice panel always does it, so no other screen
+  // may open the microphone itself. The score keeper is the one exception:
+  // it turns speech into scores to confirm (score-voice).
+  test('only the shared voice panel and the score keeper use the mic', () {
+    final own = [
+      for (final f in Directory('lib/v3').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            RegExp(r'V3Dictation\(|SpeechToText\(|AudioRecorder\(')
+                .hasMatch(f.readAsStringSync()))
+          f.path.replaceAll('\\', '/').split('lib/v3/').last
+    ]..sort();
+    expect(own, [
+      'match_report/v3_voice_sheet.dart',
+      'score_keeper/sk_services.dart',
+      'score_keeper/v3_score_keeper_page.dart',
+    ]);
   });
 }

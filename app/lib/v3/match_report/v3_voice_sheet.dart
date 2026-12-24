@@ -31,7 +31,7 @@ Future<void> showV3VoiceSheet(
   ValueNotifier<V3SheetNote?>? note,
   V3Dictation? dictation,
   Future<String?> Function(String spoken)? tidy,
-  V3SpeechTidy? speechTidy = const V3SpeechTidy(V3SpeechContext.general),
+  V3SpeechTidy speechTidy = const V3SpeechTidy(V3SpeechContext.general),
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -50,9 +50,11 @@ Future<void> showV3VoiceSheet(
       onError: onError,
       note: note,
       dictation: dictation,
-      // Every panel tidies speech the same way (Ken 2026-12-12); a page
-      // may pass its own [tidy] instead, or speechTidy: null to turn it off.
-      tidy: tidy ?? speechTidy?.call,
+      // Rule (Ken 2026-12-12, 2026-12-24): everything spoken to the app is
+      // tidied before the coach reads it back, so this can't be turned off.
+      // A page may only say what is being spoken about, or pass its own
+      // [tidy].
+      tidy: tidy ?? speechTidy.call,
     ),
   );
 }

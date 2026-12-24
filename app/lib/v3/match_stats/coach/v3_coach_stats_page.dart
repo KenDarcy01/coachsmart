@@ -19,6 +19,7 @@ import 'package:flutter/material.dart';
 
 import '/v3/match_report/v3_voice_sheet.dart';
 import '/v3/tracking/v3_track.dart';
+import '/v3/v3_speech_tidy.dart';
 import '../../v3_theme.dart';
 import '../v3_match_stats_models.dart';
 import 'coach_ask.dart';
@@ -68,7 +69,7 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
     }
   }
 
-  Future<void> _ask(MatchModel m, CsWords w, int? teamId) async {
+  Future<void> _ask(MatchModel m, CsWords w, int? teamId, String title) async {
     await showV3VoiceSheet(
       context,
       title: 'Ask about this game',
@@ -77,7 +78,16 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
       placeholder: 'How many ${w.misses} in the last 10 minutes?',
       submitLabel: 'Ask',
       busyLabel: 'Working it out…',
-      speechTidy: null,
+      speechTidy: V3SpeechTidy(V3SpeechContext.matchQuestion,
+          code: title,
+          teamId: teamId,
+          sportId: m.sport.id,
+          names: <String>{
+            m.usName,
+            m.oppName,
+            for (final e in m.events)
+              if (e.member.isNotEmpty) e.member
+          }.toList()),
       onSubmit: (text) async {
         if (text.trim().isEmpty) return false;
         setState(() => _asking = true);
@@ -132,7 +142,7 @@ class _V3CoachStatsPageState extends State<V3CoachStatsPage> {
           final w = CsWords.of(s.sport, s.title);
           return Column(children: [
             Expanded(child: _body(s, m, w)),
-            _AskBar(busy: _asking, onTap: () => _ask(m, w, s.teamId)),
+            _AskBar(busy: _asking, onTap: () => _ask(m, w, s.teamId, s.title)),
           ]);
         },
       ),
