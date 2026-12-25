@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Club admin guide — ClubSmart</title>
+<meta name="claude:search" content="A step-by-step guide for GAA club officers using ClubSmart, the club tools that work with the CoachSmart app, with laptop screenshots beside each step. Covers signing in, the club dashboard, messages and push notices, the weekly newsletter, club partners, the Home layout, the pitch planner and officer access. Dark page with green accents that prints to an A4 PDF.">
+<meta name="description" content="A step-by-step guide for club officers: the club dashboard, messages, the weekly newsletter, club partners, the pitch planner and who can open what.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--g:#87c232;--bg:#0f1215;--card:#1e222b;--card2:#252a35;--line:rgba(255,255,255,.08);--text:#f1f4f8;--muted:#a1a1a2;--soft:#c9ced6}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--g);text-decoration:none}
+a:hover{text-decoration:underline}
+b{color:var(--text);font-weight:600}
+
+.top{display:flex;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Bebas Neue';font-size:26px;letter-spacing:1px;color:var(--text)}
+.logo:hover{text-decoration:none}
+.logo img{width:32px;height:32px}
+.logo span{color:var(--g)}
+.pdf{border:1.5px solid var(--g);color:var(--g);background:none;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:10px;cursor:pointer}
+
+.hero{position:relative;text-align:center;padding:40px 20px 30px;overflow:hidden}
+.hero::before{content:"";position:absolute;left:0;right:0;top:-220px;height:600px;background:radial-gradient(520px 320px at 50% 40%,rgba(135,194,50,.2),transparent 70%);pointer-events:none}
+.hero>*{position:relative}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--g);background:rgba(135,194,50,.12);border:1px solid rgba(135,194,50,.3);padding:3px 12px;border-radius:999px;letter-spacing:1px;text-transform:uppercase;margin-bottom:14px}
+.hero h1{font-size:clamp(36px,5.5vw,58px);line-height:1.05;letter-spacing:-1.5px}
+.hero p{color:var(--soft);font-size:19px;max-width:640px;margin:14px auto 0}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 10px}
+.toc a{background:var(--card);border-radius:14px;padding:14px 16px;color:var(--text);display:block}
+.toc a:hover{background:var(--card2);text-decoration:none}
+.toc .n{font:28px/1 'Bebas Neue';color:var(--g);display:block}
+.toc .t{font-weight:600;font-size:15.5px;line-height:1.3;display:block;margin-top:4px}
+
+.ch{margin-top:56px;scroll-margin-top:20px}
+.ch-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+.ch-head .n{font:54px/0.9 'Bebas Neue';color:var(--g)}
+.ch-head h2{font-size:30px;letter-spacing:-.6px;line-height:1.15}
+.ch-intro{color:var(--soft);margin:10px 0 0;max-width:760px}
+
+.step{display:grid;grid-template-columns:1fr 250px;gap:34px;align-items:start;padding:28px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step.noimg{grid-template-columns:1fr}
+.step h3{font-size:21px;letter-spacing:-.3px;line-height:1.25;margin-bottom:8px}
+.step p,.step li{color:var(--soft)}
+.step p+p,.step p+ol,.step ol+p,.step p+ul,.step ul+p{margin-top:10px}
+.step ol,.step ul{padding-left:22px}
+.step li{margin:5px 0}
+.step li::marker{color:var(--g);font-weight:700}
+.phone{width:250px;border-radius:30px;border:6px solid #000;box-shadow:0 0 0 1.5px #3a3f48,0 18px 40px rgba(0,0,0,.45);overflow:hidden;background:#14181b}
+.phone img{display:block;width:100%}
+.cap{color:var(--muted);font-size:13.5px;text-align:center;margin-top:10px;line-height:1.4}
+.two{display:flex;gap:14px}
+.lap{width:100%;border-radius:12px;border:1px solid #3a3f48;box-shadow:0 18px 40px rgba(0,0,0,.45);overflow:hidden;background:#fff}
+.lap img{display:block;width:100%}
+.step.web{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr)}
+.two .phone{width:200px}
+.step.wide{grid-template-columns:1fr 414px}
+.tip{background:rgba(135,194,50,.08);border:1px solid rgba(135,194,50,.3);border-radius:14px;padding:12px 16px;margin-top:14px;color:#e2e6ea;font-size:15.5px}
+.tip b{color:var(--g)}
+.has{display:inline-block;font-size:11.5px;font-weight:700;background:rgba(135,194,50,.15);color:var(--g);padding:2px 8px;border-radius:6px;letter-spacing:.03em;vertical-align:3px;margin-left:6px;white-space:nowrap}
+.k{display:inline-block;background:var(--card2);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:0 7px;font-weight:600;color:var(--text);font-size:15px;white-space:nowrap}
+
+.end{background:var(--card);border-radius:18px;padding:24px;text-align:center;margin-top:56px}
+.end h3{font-size:20px}.end p{color:var(--muted);margin:4px 0 14px}
+.obtn{display:inline-block;border:1.5px solid var(--g);color:var(--g);padding:10px 20px;border-radius:12px;font-weight:600;margin:4px}
+.obtn:hover{text-decoration:none;background:rgba(135,194,50,.1)}
+@media print{footer{display:none}}
+footer{color:var(--muted);font-size:14px;text-align:center;padding:24px 20px 40px}
+
+@media(max-width:860px){.toc{grid-template-columns:1fr 1fr}.step,.step.wide,.step.web{grid-template-columns:1fr;gap:18px}.step .shots{justify-self:center}}
+@media(max-width:480px){.two .phone{width:46vw}.phone{width:72vw;max-width:270px}}
+
+/* Print / Save as PDF: A4, light paper, one chapter per page */
+@media print{
+  @page{size:A4;margin:14mm 14mm 16mm}
+  :root{--text:#14181b;--soft:#2d3238;--muted:#5f646a;--line:#dde1e5;--card:#f3f5f7;--card2:#eceff2}
+  body{background:#fff;font-size:11.5pt;line-height:1.5}
+  .pdf,.hero::before{display:none}
+  .top{padding:0 0 6mm}
+  .hero{padding:4mm 0 6mm}
+  .hero h1{font-size:30pt}
+  .hero p{font-size:13pt}
+  .wrap{padding:0}
+  .toc{grid-template-columns:repeat(4,1fr)}
+  .toc a{border:1px solid var(--line)}
+  .ch{break-before:page;margin-top:0}
+  .ch-head .n{font-size:40pt}
+  .ch-head h2{font-size:20pt}
+  .step{grid-template-columns:1fr 40mm;gap:7mm;padding:4mm 0;break-inside:avoid}
+  .step.wide{grid-template-columns:1fr 72mm}
+  .step.web{grid-template-columns:1fr 100mm}
+  .lap{box-shadow:none;border-color:#c5cad0}
+  .cap{font-size:8.5pt;margin-top:4px}
+  .step h3{font-size:14pt}
+  .phone{width:40mm;border-width:3px;border-radius:16px;box-shadow:0 0 0 1px #9aa0a6}
+  .two{gap:4mm}.two .phone{width:34mm}
+  .tip{background:#f1f7e8;border-color:#c5e09b;color:#2d3238}
+  .tip b{color:#4d7a12}
+  .has{background:#e8f3d8;color:#4d7a12}
+  .k{background:#eef0f2;border-color:#d5d9dd}
+  .end{break-inside:avoid;border:1px solid var(--line)}
+  a{color:#4d7a12}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="logo" href="https://coachsmart.app/"><img src="img/logo.svg" alt="">COACH<span>SMART</span></a>
+  <button class="pdf" onclick="window.print()">Save as PDF</button>
+</div>
+
+<header class="hero">
+  <div class="tag">Club admin guide</div>
+  <h1>Running your club<br>with ClubSmart</h1>
+  <p>ClubSmart is the club side of CoachSmart: the tools for club officers to see the whole club, talk to members, look after partners and plan the pitches.</p>
+</header>
+
+<main class="wrap">
+
+<nav class="toc">
+  <a href="#start"><span class="n">1</span><span class="t">Get started</span></a>
+  <a href="#dashboard"><span class="n">2</span><span class="t">Club dashboard</span></a>
+  <a href="#messages"><span class="n">3</span><span class="t">Messages</span></a>
+  <a href="#newsletter"><span class="n">4</span><span class="t">Newsletter</span></a>
+  <a href="#partners"><span class="n">5</span><span class="t">Club partners</span></a>
+  <a href="#layout"><span class="n">6</span><span class="t">Home layout</span></a>
+  <a href="#pitches"><span class="n">7</span><span class="t">Pitch planner</span></a>
+  <a href="#officers"><span class="n">8</span><span class="t">Club officers</span></a>
+</nav>
+
+<!-- 1 -->
+<section class="ch" id="start">
+  <div class="ch-head"><span class="n">1</span><h2>Get started</h2></div>
+  <p class="ch-intro">ClubSmart works best on a laptop or tablet. Everything you send lands in the CoachSmart app your members already use, so there's nothing new for them to download.</p>
+
+  <div class="step web">
+    <div>
+      <h3>Sign in to your club</h3>
+      <ol>
+        <li>Your chairperson or CoachSmart sends you an invite by email. Open it and sign in with your CoachSmart login, or create one with the same email.</li>
+        <li>After that, go to your club's link, for example <b>coachsmart.app/club/?club=…</b>. Bookmark it.</li>
+      </ol>
+      <p>The club home shows only the tools you've been given, with a badge when something needs you, like fixture changes in the pitch planner. The menu along the top takes you between tools.</p>
+      <div class="tip"><b>Your club's crest and colours</b> are on every page, and on everything members see in the app.</div>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/home.jpg" alt="ClubSmart club home" loading="lazy"></div><div class="cap">Club home: your tools in one place</div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="ch" id="dashboard">
+  <div class="ch-head"><span class="n">2</span><h2>Club dashboard</h2></div>
+
+  <div class="step noimg">
+    <div>
+      <h3>The whole club on one page</h3>
+      <p>Open <b>Dashboard</b>. It opens on <b>This week</b>: the results and fixtures for every team, plus what happened on CoachSmart (training sessions, matches and turnout).</p>
+      <ul>
+        <li>Teams are grouped the way the club thinks: <b>CCC1</b> (U8 to U12), <b>CCC2</b> (U13 to U16) and <b>Adult and Minor</b>, then by code.</li>
+        <li>Each team shows its results, league position and attendance side by side. Teams that aren't on CoachSmart still show their league and championship results.</li>
+        <li>Switch the period to the last four weeks, three months or the whole season.</li>
+        <li>Tap a team to see its games, its table and its <b>health check</b>, which flags teams where turnout is dropping, so a club officer can have a word in time.</li>
+      </ul>
+      <p>Results and tables come from the official fixtures, so there's nothing to type in.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="ch" id="messages">
+  <div class="ch-head"><span class="n">3</span><h2>Messages to members</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>What's showing in the app</h3>
+      <p>Open <b>Messages</b> to see everything showing on members' Home screens right now, how many have seen it, and how many tapped it. Filter by <b>News</b>, <b>Important</b> or <b>Fundraisers</b>.</p>
+      <p>Tap <b>Edit</b> to change a message, or <b>Stop showing</b> to take it down straight away.</p>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/messages.jpg" alt="Messages list" loading="lazy"></div><div class="cap">Messages showing now</div></div>
+  </div>
+
+  <div class="step web">
+    <div>
+      <h3>Send a new message</h3>
+      <ol>
+        <li>Tap <b>+ New message</b> and pick the type:
+          <ul>
+            <li><b>Important</b> pops up when people open the app, until they tap Got it. Use it for things like a pitch closure.</li>
+            <li><b>News</b> shows under Club notices on the club's Home page.</li>
+            <li><b>Fundraiser</b> shows in the fundraiser row, with a button like Donate.</li>
+          </ul>
+        </li>
+        <li>Add a title, a line or two, and a photo if you have one. A wide picture (2:1) looks best.</li>
+        <li>Choose who gets it: everyone, players and parents, or coaches, and all teams or just some.</li>
+        <li>Set when it starts and stops showing, and save.</li>
+      </ol>
+      <p>For an important message you can switch on <b>Send a push too</b>, so it reaches phones straight away. Use it sparingly.</p>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/msg-new.jpg" alt="New message form" loading="lazy"></div><div class="cap">A new message</div></div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="ch" id="newsletter">
+  <div class="ch-head"><span class="n">4</span><h2>Weekly newsletter</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>A newsletter that writes itself</h3>
+      <p>Each week ClubSmart drafts the club newsletter from the week's results and the club's own social media posts. Wins, finals and big days are suggested as stories, in the club's colours with the crest.</p>
+      <ol>
+        <li>Open the newsletter and tap <b>View</b> on this week's edition.</li>
+        <li>Tick the stories you want, and change any words or photos.</li>
+        <li>Tap <b>Approve</b>. The edition is published, shows on the club's Home page in the app, and you get a link.</li>
+        <li>Tap <b>Copy share link</b> to post it on WhatsApp or social media.</li>
+      </ol>
+      <p>Under <b>Settings and regular items</b> you can add things that go in every edition, like registration or the club shop.</p>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/newsletter.jpg" alt="Newsletter" loading="lazy"></div><div class="cap">This week's edition and past ones</div></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="ch" id="partners">
+  <div class="ch-head"><span class="n">5</span><h2>Club partners</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>Give your sponsors a place in the app</h3>
+      <p>Open <b>Partners</b> and tap <b>Add a sponsor</b>. Add their logo (a wide, landscape logo works best), a short line, and a link to their website. Choose whether it's for the whole club or one team, and where it shows: the Home screen, event screens and live scores.</p>
+      <p>Each month you can see how many times the sponsor was seen, how many people saw it and how many tapped through. Tap <b>Print report</b> to send the sponsor a report.</p>
+      <div class="tip"><b>Children are left out:</b> sponsors are never shown to, or counted for, children's own logins.</div>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/partners.jpg" alt="Club partners and reach report" loading="lazy"></div><div class="cap">Sponsors and their reach</div></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="ch" id="layout">
+  <div class="ch-head"><span class="n">6</span><h2>Home layout</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>Choose what members see first</h3>
+      <p>Open <b>Home layout</b> to set the order of the club's Home page in the app: the club partner, sponsors, fundraisers, the newsletter, club notices, posts from your socials and matches.</p>
+      <p>Drag the sections into order, or switch one off. The phone preview shows how it will look. Tap <b>Save</b>, and members see the new order next time they open the app.</p>
+      <p>Important messages always stay at the very top.</p>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/layout.jpg" alt="Home layout with phone preview" loading="lazy"></div><div class="cap">Home layout with a live preview</div></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="ch" id="pitches">
+  <div class="ch-head"><span class="n">7</span><h2>Pitch planner</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>Every pitch, every slot</h3>
+      <p>Open <b>Pitches</b>. The <b>Day board</b> shows each pitch as a column, with matches (solid) and training (light) in their slots. Blue is boys, pink is girls.</p>
+      <ul>
+        <li><b>Fixtures</b> lists the week's league and championship games, pulled in for you. Home games that need a pitch are flagged.</li>
+        <li>Drag a match, or a training group, from the left onto a pitch. Clashes are flagged.</li>
+        <li><b>Close a pitch</b> when it's waterlogged, and the planner shows what needs moving.</li>
+        <li>Tap <b>Publish week</b> when you're happy, so coaches can see where they are.</li>
+      </ul>
+      <p>Set it up once under <b>Pitches and venues</b> (pitches, halves, floodlights, opening hours) and <b>Groups</b> (each team's training sessions). <b>Availability</b> shows the free slots, and <b>Insights</b> shows how busy each pitch is.</p>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/pitches.jpg" alt="Pitch planner day board" loading="lazy"></div><div class="cap">The day board</div></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="ch" id="officers">
+  <div class="ch-head"><span class="n">8</span><h2>Club officers</h2></div>
+
+  <div class="step web">
+    <div>
+      <h3>Decide who can open what</h3>
+      <p>Open <b>Officers</b> to see everyone with access to ClubSmart and which tools each can open.</p>
+      <ol>
+        <li>Tap <b>Invite an officer</b> and enter their email and title, like Secretary or Pitch officer.</li>
+        <li>Tick the tools they need: dashboard, pitch planner, newsletter, partners, messages, or officers.</li>
+        <li>They get an email to sign in. Until they do, the invite shows as waiting.</li>
+      </ol>
+      <p>Tap a person to change their ticks. Nobody can change their own, and every change is logged.</p>
+      <div class="tip"><b>Keep it tight:</b> the dashboard shows the names of players to check in with, so only give it to officers who need it.</div>
+    </div>
+    <div class="shots"><div class="lap"><img src="img/officers.jpg" alt="Club officers and their access" loading="lazy"></div><div class="cap">Who can open what</div></div>
+  </div>
+</section>
+
+<div class="end">
+  <h3>Need a hand?</h3>
+  <p>Send us a message and a real person will get back to you. We can also set up your pitches and officers with you.</p>
+  <a class="obtn" href="https://coachsmart.app/guide/coaches/">Coach guide</a><a class="obtn" href="https://coachsmart.app/contact.html">Contact us</a>
+</div>
+
+</main>
+
+<footer>© 2026 CoachSmart · ClubSmart · Coaching Made Simple</footer>
+</body>
+</html>
