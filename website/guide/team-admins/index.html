@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Team admin guide — CoachSmart</title>
+<meta name="claude:search" content="A step-by-step guide for team admins using the CoachSmart GAA team app, with phone screenshots beside each step. Covers creating a team with codes and squads, approving join requests, roles, managing members and linked parents, squads, attendance alerts and handing the team over. Dark page with green accents that prints to an A4 PDF.">
+<meta name="description" content="A step-by-step guide for team admins: create your team, bring players and parents in, set roles and squads, look after the team list and choose your alerts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--g:#87c232;--bg:#0f1215;--card:#1e222b;--card2:#252a35;--line:rgba(255,255,255,.08);--text:#f1f4f8;--muted:#a1a1a2;--soft:#c9ced6}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--g);text-decoration:none}
+a:hover{text-decoration:underline}
+b{color:var(--text);font-weight:600}
+
+.top{display:flex;align-items:center;justify-content:space-between;max-width:1080px;margin:0 auto;padding:18px 20px}
+.logo{display:flex;align-items:center;gap:10px;font-family:'Bebas Neue';font-size:26px;letter-spacing:1px;color:var(--text)}
+.logo:hover{text-decoration:none}
+.logo img{width:32px;height:32px}
+.logo span{color:var(--g)}
+.pdf{border:1.5px solid var(--g);color:var(--g);background:none;font:inherit;font-weight:600;font-size:14px;padding:8px 14px;border-radius:10px;cursor:pointer}
+
+.hero{position:relative;text-align:center;padding:40px 20px 30px;overflow:hidden}
+.hero::before{content:"";position:absolute;left:0;right:0;top:-220px;height:600px;background:radial-gradient(520px 320px at 50% 40%,rgba(135,194,50,.2),transparent 70%);pointer-events:none}
+.hero>*{position:relative}
+.tag{display:inline-block;font-size:12px;font-weight:700;color:var(--g);background:rgba(135,194,50,.12);border:1px solid rgba(135,194,50,.3);padding:3px 12px;border-radius:999px;letter-spacing:1px;text-transform:uppercase;margin-bottom:14px}
+.hero h1{font-size:clamp(36px,5.5vw,58px);line-height:1.05;letter-spacing:-1.5px}
+.hero p{color:var(--soft);font-size:19px;max-width:640px;margin:14px auto 0}
+
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px 60px}
+.toc{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:18px 0 10px}
+.toc a{background:var(--card);border-radius:14px;padding:14px 16px;color:var(--text);display:block}
+.toc a:hover{background:var(--card2);text-decoration:none}
+.toc .n{font:28px/1 'Bebas Neue';color:var(--g);display:block}
+.toc .t{font-weight:600;font-size:15.5px;line-height:1.3;display:block;margin-top:4px}
+
+.ch{margin-top:56px;scroll-margin-top:20px}
+.ch-head{display:flex;align-items:baseline;gap:14px;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:8px}
+.ch-head .n{font:54px/0.9 'Bebas Neue';color:var(--g)}
+.ch-head h2{font-size:30px;letter-spacing:-.6px;line-height:1.15}
+.ch-intro{color:var(--soft);margin:10px 0 0;max-width:760px}
+
+.step{display:grid;grid-template-columns:1fr 250px;gap:34px;align-items:start;padding:28px 0;border-bottom:1px solid var(--line)}
+.step:last-child{border-bottom:0}
+.step.noimg{grid-template-columns:1fr}
+.step h3{font-size:21px;letter-spacing:-.3px;line-height:1.25;margin-bottom:8px}
+.step p,.step li{color:var(--soft)}
+.step p+p,.step p+ol,.step ol+p,.step p+ul,.step ul+p{margin-top:10px}
+.step ol,.step ul{padding-left:22px}
+.step li{margin:5px 0}
+.step li::marker{color:var(--g);font-weight:700}
+.phone{width:250px;border-radius:30px;border:6px solid #000;box-shadow:0 0 0 1.5px #3a3f48,0 18px 40px rgba(0,0,0,.45);overflow:hidden;background:#14181b}
+.phone img{display:block;width:100%}
+.cap{color:var(--muted);font-size:13.5px;text-align:center;margin-top:10px;line-height:1.4}
+.two{display:flex;gap:14px}
+.two .phone{width:200px}
+.step.wide{grid-template-columns:1fr 414px}
+.tip{background:rgba(135,194,50,.08);border:1px solid rgba(135,194,50,.3);border-radius:14px;padding:12px 16px;margin-top:14px;color:#e2e6ea;font-size:15.5px}
+.tip b{color:var(--g)}
+.has{display:inline-block;font-size:11.5px;font-weight:700;background:rgba(135,194,50,.15);color:var(--g);padding:2px 8px;border-radius:6px;letter-spacing:.03em;vertical-align:3px;margin-left:6px;white-space:nowrap}
+.k{display:inline-block;background:var(--card2);border:1px solid rgba(255,255,255,.12);border-radius:7px;padding:0 7px;font-weight:600;color:var(--text);font-size:15px;white-space:nowrap}
+
+.end{background:var(--card);border-radius:18px;padding:24px;text-align:center;margin-top:56px}
+.end h3{font-size:20px}.end p{color:var(--muted);margin:4px 0 14px}
+.obtn{display:inline-block;border:1.5px solid var(--g);color:var(--g);padding:10px 20px;border-radius:12px;font-weight:600;margin:4px}
+.obtn:hover{text-decoration:none;background:rgba(135,194,50,.1)}
+@media print{footer{display:none}}
+footer{color:var(--muted);font-size:14px;text-align:center;padding:24px 20px 40px}
+
+@media(max-width:860px){.toc{grid-template-columns:1fr 1fr}.step,.step.wide{grid-template-columns:1fr;gap:18px}.step .shots{justify-self:center}}
+@media(max-width:480px){.two .phone{width:46vw}.phone{width:72vw;max-width:270px}}
+
+/* Print / Save as PDF: A4, light paper, one chapter per page */
+@media print{
+  @page{size:A4;margin:14mm 14mm 16mm}
+  :root{--text:#14181b;--soft:#2d3238;--muted:#5f646a;--line:#dde1e5;--card:#f3f5f7;--card2:#eceff2}
+  body{background:#fff;font-size:11.5pt;line-height:1.5}
+  .pdf,.hero::before{display:none}
+  .top{padding:0 0 6mm}
+  .hero{padding:4mm 0 6mm}
+  .hero h1{font-size:30pt}
+  .hero p{font-size:13pt}
+  .wrap{padding:0}
+  .toc{grid-template-columns:repeat(4,1fr)}
+  .toc a{border:1px solid var(--line)}
+  .ch{break-before:page;margin-top:0}
+  .ch-head .n{font-size:40pt}
+  .ch-head h2{font-size:20pt}
+  .step{grid-template-columns:1fr 40mm;gap:7mm;padding:4mm 0;break-inside:avoid}
+  .step.wide{grid-template-columns:1fr 72mm}
+  .cap{font-size:8.5pt;margin-top:4px}
+  .step h3{font-size:14pt}
+  .phone{width:40mm;border-width:3px;border-radius:16px;box-shadow:0 0 0 1px #9aa0a6}
+  .two{gap:4mm}.two .phone{width:34mm}
+  .tip{background:#f1f7e8;border-color:#c5e09b;color:#2d3238}
+  .tip b{color:#4d7a12}
+  .has{background:#e8f3d8;color:#4d7a12}
+  .k{background:#eef0f2;border-color:#d5d9dd}
+  .end{break-inside:avoid;border:1px solid var(--line)}
+  a{color:#4d7a12}
+}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <a class="logo" href="https://coachsmart.app/"><img src="img/logo.svg" alt="">COACH<span>SMART</span></a>
+  <button class="pdf" onclick="window.print()">Save as PDF</button>
+</div>
+
+<header class="hero">
+  <div class="tag">Team admin guide</div>
+  <h1>Setting up and running<br>your team</h1>
+  <p>For the person who looks after the team in CoachSmart: create it, bring everyone in, give people the right roles and keep the team list tidy.</p>
+</header>
+
+<main class="wrap">
+
+<nav class="toc">
+  <a href="#create"><span class="n">1</span><span class="t">Create your team</span></a>
+  <a href="#invite"><span class="n">2</span><span class="t">Bring everyone in</span></a>
+  <a href="#roles"><span class="n">3</span><span class="t">Roles</span></a>
+  <a href="#members"><span class="n">4</span><span class="t">Look after members</span></a>
+  <a href="#squads"><span class="n">5</span><span class="t">Squads</span></a>
+  <a href="#alerts"><span class="n">6</span><span class="t">Your alerts</span></a>
+  <a href="#events"><span class="n">7</span><span class="t">Events and replies</span></a>
+  <a href="#season"><span class="n">8</span><span class="t">Through the season</span></a>
+</nav>
+
+<!-- 1 -->
+<section class="ch" id="create">
+  <div class="ch-head"><span class="n">1</span><h2>Create your team</h2></div>
+  <p class="ch-intro">Check first: if your club already has your team on CoachSmart, ask the coach or club secretary for the team code and join it instead (chapter 2). Each team should only be set up once.</p>
+
+  <div class="step wide">
+    <div>
+      <h3>Club, name and who it's for</h3>
+      <ol>
+        <li>Open <b>☰ › Teams</b> and tap <b>Create a team</b>.</li>
+        <li>Pick your <b>club</b>. Club not there? Tap <b>Set up a new team</b> on the join screen instead and send us a request. We'll set the club up, crest and colours included, usually within a day.</li>
+        <li>Give the team a <b>name</b> people will recognise, like "Dunmara Boys 2014" or "U13 Girls".</li>
+        <li>Say if it's an <b>under 18</b> team and if it's a <b>female</b> team. This matters: it keeps children's names off live scores and gets the wording right (camogie, ladies football).</li>
+      </ol>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/c1.jpg" alt="Select your club" loading="lazy"></div><div class="cap">Step 1: your club</div></div><div><div class="phone"><img src="img/c2.jpg" alt="Team details" loading="lazy"></div><div class="cap">Step 2: team details</div></div></div>
+  </div>
+
+  <div class="step wide">
+    <div>
+      <h3>Codes and squads</h3>
+      <ol start="5">
+        <li>Tick the <b>codes</b> the team plays, like football and hurling. Events, squads and attendance are split by code.</li>
+        <li>Choose <b>how many squads</b> you want, name them and tap a colour to change it. Squads split a big panel into groups. Skip it if you don't need them yet.</li>
+        <li>Tap <b>Create Team</b>. You're the team's admin, and you get the team code to share.</li>
+      </ol>
+      <div class="tip"><b>Not sure about squads?</b> Start with none, or with simple colours like Blue, Red and Green. Everyone starts as Unassigned until you place them.</div>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/c3.jpg" alt="Pick the codes" loading="lazy"></div><div class="cap">Step 3: codes</div></div><div><div class="phone"><img src="img/c4.jpg" alt="Squads" loading="lazy"></div><div class="cap">Step 4: squads</div></div></div>
+  </div>
+</section>
+
+<!-- 2 -->
+<section class="ch" id="invite">
+  <div class="ch-head"><span class="n">2</span><h2>Bring everyone in</h2></div>
+  <p class="ch-intro">You never type in a list of players. Parents add their own children with the team code, and you approve them.</p>
+
+  <div class="step">
+    <div>
+      <h3>Share the team code</h3>
+      <p>Open <b>☰ › Teams</b>, tap your team, then tap <b>Share</b> beside the team code. Send it to the parents' WhatsApp group with a line like "Download CoachSmart, tap Join a team and enter this code".</p>
+      <p>Send the same code to your other coaches. They join as themselves, and you give them the Coach or Admin role (chapter 3).</p>
+      <p>Point parents to the <a href="https://coachsmart.app/guide/parents/">parent guide</a> if they need help.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/team.jpg" alt="Team page with the team code" loading="lazy"></div><div class="cap">Your team page</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Approve the requests</h3>
+      <p>Every request sends you a notification, and the yellow bar on the team page shows how many are waiting.</p>
+      <ul>
+        <li><b>Join requests</b> are new people for the team. Check the name and who asked, then tap <b>Approve</b>. If you're asked, pick their role. If you don't know them, tap <b>Decline</b>.</li>
+        <li><b>Access requests</b> are someone asking to link to a player already on the team, like a second parent or a grandparent who brings them to training. Tap <b>Give access</b>.</li>
+      </ul>
+      <div class="tip"><b>Watch for doubles:</b> if a second parent sends a join request for a child who's already on the team, decline it and ask them to use the child's member code instead (chapter 4). Otherwise the child is on the list twice.</div>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/requests.jpg" alt="Join and access requests" loading="lazy"></div><div class="cap">Requests waiting for you</div></div>
+  </div>
+</section>
+
+<!-- 3 -->
+<section class="ch" id="roles">
+  <div class="ch-head"><span class="n">3</span><h2>Roles: who can do what</h2></div>
+
+  <div class="step noimg">
+    <div>
+      <h3>The four roles</h3>
+      <ul>
+        <li><b>Player</b>: everyone on the panel. Their parents reply for them and see the team's events.</li>
+        <li><b>FLO</b>: an extra role some clubs give a parent helper. They're counted separately from players.</li>
+        <li><b>Coach</b>: gets the coaching tools, like games and session plans.</li>
+        <li><b>Admin</b>: runs the team. Admins add and change events, send reminders, approve requests, pick and publish teams, keep the score, and manage members and roles.</li>
+      </ul>
+      <p>A person can have more than one role, like a coach who's also a parent. Give <b>Admin</b> to each coach who'll be adding training and picking teams. Keep it to the people who need it.</p>
+      <div class="tip"><b>Have at least two admins.</b> If you're away or step back, someone else can keep the team going.</div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 -->
+<section class="ch" id="members">
+  <div class="ch-head"><span class="n">4</span><h2>Look after your members</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>One member, everything in one place</h3>
+      <p>On the team page, tap <b>Players</b> or <b>Coaches</b>, or search, then tap a name.</p>
+      <ul>
+        <li><b>Edit</b> fixes a misspelt name.</li>
+        <li><b>Linked accounts</b> shows which parents get this child's events.</li>
+        <li><b>Member code</b>: tap <b>Copy</b> and send it to a second parent. They join with the code, so the child isn't added twice.</li>
+        <li><b>Roles</b>: tap to add or remove one. Everyone keeps at least one.</li>
+        <li><b>Squads</b>: pick the squad for each code.</li>
+        <li><b>Statistics</b> shows their attendance and selections.</li>
+        <li><b>Remove from team</b> when someone has left.</li>
+      </ul>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/member.jpg" alt="Member page" loading="lazy"></div><div class="cap">A member's page</div></div>
+  </div>
+
+  <div class="step">
+    <div>
+      <h3>Get the full team list</h3>
+      <p>On the team page, tap <b>⋮</b> at the top right, then <b>Email me the team list (Excel)</b>. You get the whole team list by email, handy for registration or the club's records.</p>
+      <p><b>Pending requests</b> is in the same menu.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/menu.jpg" alt="Team menu" loading="lazy"></div><div class="cap">The team menu</div></div>
+  </div>
+</section>
+
+<!-- 5 -->
+<section class="ch" id="squads">
+  <div class="ch-head"><span class="n">5</span><h2>Squads</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Place players in squads</h3>
+      <p>The team page shows a card for each squad with how many are in it. Under each player's name is their squad: tap it to move them. You can also change it on the member page, one code at a time.</p>
+      <p>Squads let you:</p>
+      <ul>
+        <li>send an event to just one squad,</li>
+        <li>see replies and attendance by squad,</li>
+        <li>see game time per squad in Analytics.</li>
+      </ul>
+      <p>Need another squad, or to rename one? Ask CoachSmart or your club's super user to change the squads for you.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/attending.jpg" alt="Players grouped by squad" loading="lazy"></div><div class="cap">Players grouped by squad</div></div>
+  </div>
+</section>
+
+<!-- 6 -->
+<section class="ch" id="alerts">
+  <div class="ch-head"><span class="n">6</span><h2>Choose your alerts</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>How much you hear about replies</h3>
+      <p>Open the <b>bell</b>, then the <b>settings</b> icon at the top right, or <b>☰ › Profile and settings › Notification settings</b>. Under <b>Attendance alerts</b>, pick for each team:</p>
+      <ul>
+        <li><b>Alerts as set on each event</b>: follow the switches on each event (below).</li>
+        <li><b>Changes of mind</b>: only when someone changes their answer, like a yes turning to a no.</li>
+        <li><b>No attendance alerts</b>: you check the event yourself.</li>
+      </ul>
+      <p>On a single event, <b>⋮ › Manage event</b> has <b>Alert admins on changes</b> and <b>Alert admins on every reply</b>, handy for a big match.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/notif.jpg" alt="Notification settings" loading="lazy"></div><div class="cap">Attendance alerts per team</div></div>
+  </div>
+</section>
+
+<!-- 7 -->
+<section class="ch" id="events">
+  <div class="ch-head"><span class="n">7</span><h2>Events and replies</h2></div>
+
+  <div class="step wide">
+    <div>
+      <h3>The day-to-day</h3>
+      <p>As an admin you add training and matches with the green <b>+</b>, change or cancel them from <b>⋮ › Manage event</b>, and chase replies with <b>Send reminder</b>, which only goes to people who haven't replied.</p>
+      <p>The <a href="https://coachsmart.app/guide/coaches/">coach guide</a> walks through all of it step by step, including weekly training, picking and publishing teams, the lineup, the score keeper and match reports.</p>
+    </div>
+    <div class="shots two"><div><div class="phone"><img src="img/manage.jpg" alt="Manage event" loading="lazy"></div><div class="cap">Manage event</div></div><div><div class="phone"><img src="img/remind.jpg" alt="Send a reminder" loading="lazy"></div><div class="cap">Send a reminder</div></div></div>
+  </div>
+</section>
+
+<!-- 8 -->
+<section class="ch" id="season">
+  <div class="ch-head"><span class="n">8</span><h2>Through the season</h2></div>
+
+  <div class="step">
+    <div>
+      <h3>Keep an eye on turnout</h3>
+      <p><b>☰ › Analytics</b> shows training and match attendance for your teams, each player's record, and game time by squad. A drop in a player's attendance is often the first sign they're drifting away.</p>
+    </div>
+    <div class="shots"><div class="phone"><img src="img/an-teams-r.jpg" alt="Analytics" loading="lazy"></div><div class="cap">Analytics</div></div>
+  </div>
+
+  <div class="step noimg">
+    <div>
+      <h3>Tidy up and hand over</h3>
+      <ul>
+        <li><b>Someone left?</b> Open their member page and tap <b>Remove from team</b>, so they stop getting events.</li>
+        <li><b>New players mid-season?</b> Share the same team code. It doesn't change.</li>
+        <li><b>Stepping back?</b> Give another parent or coach the <b>Admin</b> role first, then remove the role from yourself, or leave the team from <b>Profile and settings</b>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<div class="end">
+  <h3>Still stuck?</h3>
+  <p>Search the help page, or send us a message and a real person will get back to you.</p>
+  <a class="obtn" href="https://coachsmart.app/guide/coaches/">Coach guide</a><a class="obtn" href="https://coachsmart.app/contact.html">Contact us</a>
+</div>
+
+</main>
+
+<footer>© 2026 CoachSmart · Coaching Made Simple</footer>
+</body>
+</html>
