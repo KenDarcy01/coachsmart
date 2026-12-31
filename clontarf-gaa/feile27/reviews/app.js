@@ -148,7 +148,8 @@
 
     main.innerHTML = `${seg()}
       <div class="chips">${squadsOf(view.code).map(s => `<button class="chip ${s.id === sq.id ? 'on' : ''}" data-sq="${s.id}">${chipLabel(s)}</button>`).join('')}</div>
-      <div class="card">
+      <div class="stack ${girls.length > 1 ? 'more' : ''}"><div class="under" id="under" hidden></div><div class="sheet" id="sheet">
+      <div class="card head">
         <button class="girl" id="pickGirl"><div class="av">${esc(initials(name))}</div>
           <div><b>${esc(name)}</b><span class="sub">${esc(sq.name)} · ${view.idx + 1} of ${girls.length} · <span id="girlDone">${done} done</span></span></div><span class="chev">⌄</span></button>
         <div class="prog"><i style="width:${Math.round(((view.idx + 1) / girls.length) * 100)}%"></i></div>
@@ -165,7 +166,8 @@
         ${groups.length ? groups.map(g => `<button class="grp ${inGroup(g) ? 'on' : ''}" data-g="${g.id}"><span class="ck">${inGroup(g) ? '✓' : ''}</span><span>${esc(g.name)}</span>${!inGroup(g) && suggested(g) ? '<span class="sug">Suggested</span>' : ''}</button>`).join('')
           : `<p class="muted small" style="margin:0">No ${view.code} groups yet. <a href="#/groups">Make one</a>.</p>`}
       </div>
-      <p class="muted small" style="text-align:center;margin:4px 0">Swipe left or right to move between girls. Your keyboard's mic works in the notes.</p>`;
+      </div></div>
+      <p class="muted small" style="text-align:center;margin:4px 0">Swipe the card left for the next girl, right to go back. Your keyboard's mic works in the notes.</p>`;
 
     const foot = document.createElement('div');
     foot.className = 'foot';
@@ -224,8 +226,68 @@
       } catch (e) { toast(e.message); }
     });
     $('#pickGirl').onclick = () => pickGirl(sq, girls);
-    $('#prev').onclick = () => go(-1);
-    $('#next').onclick = () => go(1);
+    $('#prev').onclick = () => fly(-1);
+    $('#next').onclick = () => fly(1);
+    const peek = step => {
+      const g = girls[view.idx + step]; if (!g) return '';
+      return `<div class="girl ${step > 0 ? 'rt' : ''}"><div class="av">${esc(initials(nameOf(g)))}</div><div><span class="sub">${step > 0 ? 'Next' : 'Back to'}</span><b>${esc(nameOf(g))}</b></div></div>`;
+    };
+    bindSwipe($('#sheet'), view.idx > 0, view.idx < girls.length - 1, peek);
+    if (enterFrom) { const sh = $('#sheet'), f = enterFrom; enterFrom = 0; sh.classList.add(f > 0 ? 'in-r' : 'in-l'); requestAnimationFrame(() => requestAnimationFrame(() => sh.classList.remove('in-r', 'in-l'))); }
+  }
+  // Card swipe: the card follows the finger, flies off past the line, and the next girl slides in.
+  let enterFrom = 0;
+  function fly(step, from) {
+    const sh = $('#sheet');
+    const sq = currentSquad(); if (!sq) return;
+    const i = view.idx + step;
+    if (i < 0 || i >= sq.members.length) return;
+    if (!sh) return go(step);
+    const w = window.innerWidth;
+    sh.style.transition = 'transform .22s ease-in, opacity .22s ease-in';
+    sh.style.transform = `translateX(${step > 0 ? -w * 1.15 : w * 1.15}px) rotate(${step > 0 ? -8 : 8}deg)`;
+    sh.style.opacity = '0';
+    setTimeout(() => { enterFrom = step; go(step); }, 200);
+  }
+  function bindSwipe(sh, canBack, canNext, peek) {
+    let x0 = 0, y0 = 0, dx = 0, id = null, mode = null, moved = false, side = 0;
+    const under = $('#under');
+    const reset = () => { sh.style.transition = 'transform .25s cubic-bezier(.2,.9,.3,1.2)'; sh.style.transform = ''; sh.classList.remove('drag'); setTimeout(() => { if (!id) under.hidden = true; side = 0; }, 260); };
+    sh.addEventListener('pointerdown', e => {
+      if (e.button || $('#dlg').open || e.target.closest('textarea, input, select')) return;
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; mode = null; moved = false;
+    });
+    sh.addEventListener('pointermove', e => {
+      if (e.pointerId !== id) return;
+      const ddx = e.clientX - x0, ddy = e.clientY - y0;
+      if (!mode) {
+        if (Math.abs(ddx) < 8 && Math.abs(ddy) < 8) return;
+        mode = Math.abs(ddx) > Math.abs(ddy) * 1.2 ? 'x' : 'y';
+        if (mode === 'x') { try { sh.setPointerCapture(id); } catch (err) {} sh.classList.add('drag'); sh.style.transition = 'none'; }
+      }
+      if (mode !== 'x') return;
+      moved = true;
+      dx = ddx;
+      const blocked = (dx < 0 && !canNext) || (dx > 0 && !canBack);
+      const shown = blocked ? dx * 0.25 : dx;
+      const want = blocked ? 0 : (dx < 0 ? 1 : -1);
+      if (want !== side) { side = want; under.innerHTML = want ? peek(want) : ''; under.hidden = !want; }
+      if (side) under.style.transform = `scale(${Math.min(1, 0.94 + Math.abs(dx) / 2000)})`;
+      sh.style.transform = `translateX(${shown}px) rotate(${shown / 28}deg)`;
+    });
+    const end = e => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (mode !== 'x') return;
+      const go_ = Math.abs(dx) > Math.min(110, window.innerWidth * 0.28);
+      if (go_ && dx < 0 && canNext) fly(1);
+      else if (go_ && dx > 0 && canBack) fly(-1);
+      else reset();
+    };
+    sh.addEventListener('pointerup', end);
+    sh.addEventListener('pointercancel', e => { if (e.pointerId === id) { id = null; reset(); } });
+    // A drag is not a tap on whatever was under the finger.
+    sh.addEventListener('click', e => { if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
   }
   // Re-render the review page keeping unsaved typing (used after adding a tag).
   function reviewPageKeep() { const y = window.scrollY; render(); window.scrollTo(0, y); }
@@ -265,18 +327,6 @@
     };
     draw();
   }
-
-  // swipe between girls
-  let sx = 0, sy = 0, st = null;
-  document.addEventListener('touchstart', e => {
-    st = e.target; sx = e.touches[0].clientX; sy = e.touches[0].clientY;
-  }, { passive: true });
-  document.addEventListener('touchend', e => {
-    if (route().r !== 'review' || $('#dlg').open) return;
-    if (st && st.closest && st.closest('textarea, input, .chips')) return;
-    const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
-    if (Math.abs(dx) > 80 && Math.abs(dy) < 60) go(dx < 0 ? 1 : -1);
-  }, { passive: true });
 
   // ---------- groups ----------
   function groupsPage() {

@@ -156,3 +156,19 @@ dialog::backdrop { background: rgba(27, 35, 51, .45); }
 .dsec { font: 600 11.5px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 2px; }
 .tl { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid var(--line); }
 .tl span { flex: 1; }
+
+/* girl swipe card */
+.stack { position: relative; padding-bottom: 10px; }
+.stack.more::before, .stack.more::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 30px; background: #fff; border: 1px solid var(--line); border-radius: 18px; z-index: 0; }
+.stack.more::after { left: 28px; right: 28px; bottom: -2px; opacity: .7; z-index: -1; }
+.sheet { position: relative; z-index: 1; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 4px 16px 10px; box-shadow: 0 6px 18px rgba(27, 35, 51, .08); touch-action: pan-y; will-change: transform; transition: transform .28s cubic-bezier(.2, .9, .3, 1), opacity .28s; user-select: none; -webkit-user-select: none; }
+.sheet textarea, .sheet input { user-select: text; -webkit-user-select: text; }
+.sheet.drag { box-shadow: 0 14px 34px rgba(27, 35, 51, .18); cursor: grabbing; }
+.sheet.in-r { transform: translateX(60%) rotate(4deg); opacity: 0; transition: none; }
+.sheet.in-l { transform: translateX(-60%) rotate(-4deg); opacity: 0; transition: none; }
+.sheet .card { border: 0; border-top: 1px solid var(--line); border-radius: 0; padding: 14px 0; background: none; }
+.sheet .card.head { border-top: 0; padding-top: 12px; }
+.under { position: absolute; left: 0; right: 0; top: 0; bottom: 10px; z-index: 0; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 16px; transform: scale(.94); transform-origin: top center; }
+.under .sub { display: block; }
+.under .girl.rt { flex-direction: row-reverse; text-align: right; }
+.under .girl { padding-top: 10px; }
