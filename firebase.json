@@ -12,6 +12,12 @@
       ],
       "headers": [
         {
+          "regex": "^/drills/(play\\.html|engine-[0-9]+\\.js)$",
+          "headers": [
+            { "key": "Cache-Control", "value": "no-cache" }
+          ]
+        },
+        {
           "regex": "^/clontarf-gaa/(results|season-review).*",
           "headers": [
             { "key": "Cache-Control", "value": "no-cache" }
