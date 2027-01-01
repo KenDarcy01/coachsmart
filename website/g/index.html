@@ -13,6 +13,7 @@
 <meta property="og:site_name" content="CoachSmart">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="/drills/cs.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
   :root { --bg:#14181b; --card:#1e222b; --line:#2a2f38; --text:#f1f4f8; --muted:#a1a1a2; --green:#87c232; }
   * { box-sizing:border-box; }
@@ -55,6 +56,14 @@
   .club img { width:120px; height:120px; object-fit:contain; }
   .club h1 { margin-top:16px; }
   .club p { color:var(--muted); font-size:16px; line-height:1.5; margin:0 0 22px; }
+  .btn2 { display:block; width:100%; text-align:center; padding:14px 10px; border-radius:14px; font-weight:700; font-size:16px; margin-top:10px;
+    background:transparent; color:var(--text); border:1.5px solid #3a3f48; cursor:pointer; font-family:inherit; }
+  form.lg { display:none; margin-top:12px; text-align:left; }
+  form.lg.on { display:block; }
+  form.lg input { width:100%; font:16px inherit; padding:13px 14px; border:1.5px solid #3a3f48; border-radius:12px; margin-top:8px;
+    background:var(--card); color:var(--text); }
+  .err { color:#ff8a80; font-size:14px; margin:8px 0; min-height:1em; }
+  .small { color:var(--muted); font-size:13px; margin-top:16px; }
   .msg { text-align:center; color:var(--muted); padding:60px 10px; font-size:16px; }
   footer { text-align:center; font-size:13px; color:var(--muted); padding:8px 16px 32px; }
   footer a { color:var(--muted); }
@@ -84,24 +93,21 @@
       l = l.replace(/^[\s•\-–*]*(\d{1,2}[.)])?\s*/, '').trim(); if (l) out.push(l); });
     return out;
   };
-  var openApp = function () { return '<a class="btn" href="' + APP + '/g?id=' + encodeURIComponent(id) + '">Open in CoachSmart</a>'; };
+  // A share link for a club or private game (Ken 2027-01-01): /g/<id>/?k=<token>.
+  var k = (new URLSearchParams(location.search).get('k') || '').trim();
+  // The app passes the signed-in user's token in the fragment; drop it from the bar.
+  var appToken = new URLSearchParams(location.hash.slice(1)).get('tk') || '';
+  if (location.hash) history.replaceState(null, '', location.pathname + location.search);
+  var openApp = function () { return '<a class="btn" href="' + APP + '/g?id=' + encodeURIComponent(id) + (k ? '&k=' + encodeURIComponent(k) : '') + '">Open in CoachSmart</a>'; };
   var brand = '<div class="brand"><img src="/drills/cs.png" alt="">CoachSmart</div>';
+  var clubBrand = function (c) {
+    return c && c.crest ? '<div class="brand"><img src="' + esc(c.crest) + '" alt="" style="border-radius:0;object-fit:contain">' + esc(c.club_name || '') + '</div>' : brand;
+  };
   if (!id) { m.innerHTML = brand + '<div class="msg">This drill link is not complete.</div>'; return; }
-  fetch(FN + '?id=' + encodeURIComponent(id)).then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
-    .then(function (res) {
-      var ok = res[0], g = res[1];
-      if (!ok) { m.innerHTML = brand + '<div class="msg">' + esc(g.error || 'This drill is not available.') + '</div>'; return; }
-      if (g.kind === 'club') {
-        var club = g.club_name || 'club';
-        document.title = 'A ' + club + ' drill';
-        m.innerHTML = '<div class="club"><img src="' + esc(g.crest) + '" alt="">' +
-          '<h1>A ' + esc(club) + ' drill</h1>' +
-          '<p>This drill is for ' + esc(club) + ' coaches. Open it in the CoachSmart app.</p>' +
-          openApp() + '<div class="get"><h2>No app yet?</h2><p>Get CoachSmart, sign in, then tap the link again.</p>' + STORES + '</div></div>';
-        return;
-      }
+
+  function renderGame(g, head, withGet) {
       document.title = g.name + ' · CoachSmart';
-      var h = brand + '<h1>' + esc(g.name) + '</h1><div class="chips">';
+      var h = head + '<h1>' + esc(g.name) + '</h1><div class="chips">';
       (g.codes || []).forEach(function (c) { h += '<span class="chip g">' + esc(c) + '</span>'; });
       (g.types || []).concat(g.skills || []).forEach(function (c) { h += '<span class="chip">' + esc(c) + '</span>'; });
       h += '</div>';
@@ -120,9 +126,88 @@
       var tp = lines(g.teaching_points);
       if (tp.length) h += '<div class="label">Teaching points</div><ul class="ticks">' + tp.map(function (l) { return '<li>' + esc(l) + '</li>'; }).join('') + '</ul>';
       if (g.video && !anim) h += '<div class="label">Video</div><a class="btn" style="background:#1e222b;color:#f1f4f8;border:1px solid #2a2f38" href="' + esc(g.video) + '">Watch the video</a>';
-      h += '<div class="get"><h2>Plan sessions with drills like this</h2><p>CoachSmart has a library of drills, session plans, game cards and team management for coaches. Free to use.</p>' +
+      if (withGet) h += '<div class="get"><h2>Plan sessions with drills like this</h2><p>CoachSmart has a library of drills, session plans, game cards and team management for coaches. Free to use.</p>' +
         openApp() + STORES + '</div>';
       m.innerHTML = h;
+  }
+
+  if (k) return shareLink();
+
+  function shareLink() {
+    var SUPA = 'https://gyfporsbdftvtakdvukt.supabase.co';
+    var ANON = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBvcnNiZGZ0dnRha2R2dWt0Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzMzMjkxMjAsImV4cCI6MjA0ODkwNTEyMH0.tuWJT4RCp3b7JHi6cdDogqgInetBHdTjSxhJQMBy5n4';
+    var sb = window.supabase ? window.supabase.createClient(SUPA, ANON) : null;
+    var token = function () {
+      if (appToken) return Promise.resolve(appToken);
+      if (!sb) return Promise.resolve('');
+      return sb.auth.getSession().then(function (r) { return r.data && r.data.session ? r.data.session.access_token : ''; });
+    };
+    var note = function (c, t, sub) {
+      document.title = t;
+      m.innerHTML = '<div class="club">' + (c && c.crest ? '<img src="' + esc(c.crest) + '" alt="">' : '<img src="/drills/cs.png" alt="" style="border-radius:18%">') +
+        '<h1>' + esc(t) + '</h1><p>' + esc(sub) + '</p></div>';
+    };
+    var locked = function (r) {
+      var club = (r.club && r.club.club_name) || 'club';
+      document.title = 'A ' + club + ' drill';
+      m.innerHTML = '<div class="club"><img src="' + esc(r.club && r.club.crest || '/drills/cs.png') + '" alt="">' +
+        '<h1>A ' + esc(club) + ' drill</h1><p>This drill is for ' + esc(club) + ' coaches.<br>' +
+        (r.state === 'not_allowed' ? 'You\'re signed in, but this account isn\'t a coach there. Try another account, or ask the coach to send an open link.' : 'Sign in with your CoachSmart account to open it.') + '</p>' +
+        '<button class="btn" id="sib">' + (r.state === 'not_allowed' ? 'Sign in with another account' : 'Sign in') + '</button>' +
+        '<form class="lg" id="lg"><input id="em" type="email" autocomplete="email" placeholder="Email" required>' +
+        '<input id="pw" type="password" autocomplete="current-password" placeholder="Password" required>' +
+        '<div class="err" id="er"></div><button class="btn" id="go">Sign in</button></form>' +
+        '<a class="btn2" href="' + APP + '/g?id=' + encodeURIComponent(id) + '&k=' + encodeURIComponent(k) + '">Open in the CoachSmart web app</a>' +
+        '<div class="small">Nothing of the drill is shown until you sign in</div></div>';
+      var $ = function (x) { return document.getElementById(x); };
+      $('sib').onclick = function () { $('lg').classList.add('on'); $('sib').style.display = 'none'; $('em').focus(); };
+      $('lg').onsubmit = function (e) {
+        e.preventDefault();
+        if (!sb) return;
+        $('go').disabled = true; $('go').textContent = 'Signing in…'; $('er').textContent = '';
+        appToken = '';
+        sb.auth.signOut().catch(function () {}).then(function () {
+          return sb.auth.signInWithPassword({ email: $('em').value.trim(), password: $('pw').value });
+        }).then(function (res) {
+          if (res.error) {
+            $('go').disabled = false; $('go').textContent = 'Sign in';
+            $('er').textContent = res.error.message === 'Invalid login credentials' ? 'That email and password don\'t match.' : res.error.message;
+            return;
+          }
+          m.innerHTML = '<div class="msg">Loading…</div>';
+          load();
+        });
+      };
+    };
+    var load = function () {
+      token().then(function (tk) {
+        return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + (tk || ANON) },
+          body: JSON.stringify({ action: 'view', k: k }) }).then(function (r) { return r.json(); });
+      }).then(function (r) {
+        if (r.state === 'ok') return renderGame(r.game, clubBrand(r.club), r.audience === 'anyone');
+        if (r.state === 'sign_in' || r.state === 'not_allowed') return locked(r);
+        if (r.state === 'off') return note(r.club, 'This link has been turned off', 'Ask the coach who sent it for a new one.');
+        if (r.state === 'expired') return note(r.club, 'This link has run out', 'Ask the coach who sent it for a new one.');
+        note(null, 'This link doesn\'t work', 'Check you have the whole link, or ask the coach for a new one.');
+      }).catch(function () { note(null, 'Couldn\'t load the drill', 'Check your connection and try again.'); });
+    };
+    load();
+  }
+
+  fetch(FN + '?id=' + encodeURIComponent(id)).then(function (r) { return r.json().then(function (j) { return [r.ok, j]; }); })
+    .then(function (res) {
+      var ok = res[0], g = res[1];
+      if (!ok) { m.innerHTML = brand + '<div class="msg">' + esc(g.error || 'This drill is not available.') + '</div>'; return; }
+      if (g.kind === 'club') {
+        var club = g.club_name || 'club';
+        document.title = 'A ' + club + ' drill';
+        m.innerHTML = '<div class="club"><img src="' + esc(g.crest) + '" alt="">' +
+          '<h1>A ' + esc(club) + ' drill</h1>' +
+          '<p>This drill is for ' + esc(club) + ' coaches. Open it in the CoachSmart app.</p>' +
+          openApp() + '<div class="get"><h2>No app yet?</h2><p>Get CoachSmart, sign in, then tap the link again.</p>' + STORES + '</div></div>';
+        return;
+      }
+      renderGame(g, brand, true);
     })
     .catch(function () { m.innerHTML = brand + '<div class="msg">Could not load this drill. Please try again.</div>'; });
 })();
