@@ -56,6 +56,21 @@ export interface ClubData {
   primary_colour: string;
   secondary_colour: string;
   third_colour: string | null;
+  /** The club's id, so animation links open in its crest and colours. */
+  club_id?: number | null;
+}
+
+/** A CoachSmart animation link (coachsmart.app/drills/play.html?game=N) carrying the
+ *  club's id, name and colours, the way the app opens it (Ken 2027-01-01). */
+export function brandAnimUrl(url: string, club: ClubData): string {
+  const u = (url || "").trim();
+  if (!club.club_id || !/^https:\/\/coachsmart\.app\/drills\/play\.html\?/.test(u) || /[?&]club=/.test(u)) return u;
+  const q = new URLSearchParams();
+  q.set("club", String(club.club_id));
+  q.set("name", club.club_name || "");
+  [club.primary_colour, club.secondary_colour, club.third_colour].filter(Boolean).slice(0, 3)
+    .forEach((c, i) => q.set(["c", "c2", "c3"][i], String(c).replace("#", "")));
+  return u + "&" + q.toString();
 }
 
 /** Club colours resolved into a readable palette (handles white / pale club colours). */

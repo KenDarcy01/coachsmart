@@ -110,6 +110,7 @@ serve(async (req) => {
           primary_colour:   clubRes.data.primary_colour   || "#2d7a00",
           secondary_colour: clubRes.data.secondary_colour || "#ffd700",
           third_colour:     clubRes.data.third_colour     || null,
+          club_id:          brandClub,
         };
       }
     }

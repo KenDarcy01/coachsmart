@@ -8,7 +8,7 @@ import type { Fonts, Theme, ClubData } from "../_shared/pdf-kit.ts";
 import {
   PDFDocument, Canvas, makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine,
   drawCrest, drawStripes, drawFooters, drawContBand, label, sectionHead, videoRow, iconList, toPoints, splitIdeas, splitPhases, textW,
-  drawPill, pillW,
+  drawPill, pillW, brandAnimUrl,
 } from "../_shared/pdf-kit.ts";
 
 export type { ClubData };
@@ -185,7 +185,7 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
     const pics = phases[gi].map((p, i) => ({ label: p.label, img: phaseImages[gi][i] })).filter((p) => p.img) as { label: string; img: NonNullable<typeof img> }[];
     const setup = toPoints(T(g.game_setup)), playSec = playSection(T(g.game_how_to_play), (g.game_images ?? []).map((p) => T(p?.label ?? "")));
     const tps = toPoints(T(g.game_teaching_points)), vars = splitIdeas(T(g.game_variations));
-    const vid = (g.game_video || "").trim();
+    const vid = brandAnimUrl(g.game_video || "", club);
     const contLeft = T(g.game_name || "Game card");
 
     if (isMobile) {

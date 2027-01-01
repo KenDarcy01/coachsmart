@@ -91,6 +91,7 @@ serve(async (req) => {
             team_name,
             team_female,
             clubs!inner (
+              club_id,
               club_name,
               crest,
               primary_colour,
@@ -118,6 +119,7 @@ serve(async (req) => {
     // Prefer user's default_club branding over the event's club chain
     const resolvedUserId = user_id || planCreatedBy;
     let userClubRaw: Record<string, any> | null = null;
+    let userClubId = 0;
     if (resolvedUserId) {
       const { data: userRow } = await supabase
         .from("users")
@@ -131,6 +133,7 @@ serve(async (req) => {
           .eq("club_id", userRow.default_club)
           .maybeSingle();
         userClubRaw = uc;
+        userClubId = Number(userRow.default_club) || 0;
       }
     }
 
@@ -169,6 +172,7 @@ serve(async (req) => {
       primary_colour:   src?.primary_colour   || "#2d7a00",
       secondary_colour: src?.secondary_colour || "#ffd700",
       third_colour:     src?.third_colour     || null,
+      club_id:          brandClubRaw ? brandClubId : userClubRaw ? userClubId : (Number(clubRaw?.club_id) || null),
     };
 
     const teamFemale = eventRow?.teams?.team_female === true;

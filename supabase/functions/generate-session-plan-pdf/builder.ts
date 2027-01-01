@@ -9,7 +9,7 @@ import {
   makeTheme, loadFonts, embedImage, clean, fixed, wrap, fitLine, wrapRuns, drawRuns, textW,
   drawCrest, drawStripes, drawFooters, drawContBand, drawPill, pillW, label, sectionHead,
   videoRow, iconList, callout, calloutList, splitIdeas, splitSteps, splitWeather, irishParts, clock,
-  toPoints, splitPhases,
+  toPoints, splitPhases, brandAnimUrl,
 } from "../_shared/pdf-kit.ts";
 
 export type { ClubData };
@@ -134,20 +134,20 @@ export async function buildSessionPlanPdf(plan: PlanJson, event: EventData, form
   if (wu && (wu.description?.trim() || wu.game_name || wu.coaching_points?.length)) {
     add({ kind: "warm", badge: "W", label: "Warm up", short: "Warm up", name: T(wu.game_name || "Warm up"), dur: wu.duration_mins || 0,
       desc: T(wu.description), points: (wu.coaching_points || []).map(T), variation: "", imageUrl: wu.game_image || null,
-      video: wu.game_video?.trim() || "", colour: fixed.amber });
+      video: brandAnimUrl(wu.game_video || "", club), colour: fixed.amber });
   }
   (plan.drills || []).forEach((d, i) => {
     const lab = `${isStations ? "Station" : "Drill"} ${i + 1}`;
     add({ kind: "drill", badge: String(i + 1), label: lab, short: lab, name: T(d.game_name || lab), dur: d.duration_mins || 0,
       desc: T(d.description), points: (d.coaching_points || []).map(T), variation: T(d.variation || ""), imageUrl: d.game_image || null,
-      video: d.game_video?.trim() || "", colour: i % 2 ? th.s : th.p, phaseUrls: phaseList(d.game_images),
+      video: brandAnimUrl(d.game_video || "", club), colour: i % 2 ? th.s : th.p, phaseUrls: phaseList(d.game_images),
       setup: (Array.isArray(d.setup) ? d.setup.map(String) : toPoints(String(d.setup ?? ""))).map(T).filter(Boolean) });
   });
   const cd = plan.cool_down;
   if (cd && (cd.description?.trim() || cd.coaching_points?.length)) {
     add({ kind: "cool", badge: "C", label: "Cool down", short: "Cool down", name: T(cd.game_name || "Cool down"), dur: cd.duration_mins || 0,
       desc: T(cd.description), points: (cd.coaching_points || []).map(T), variation: "", imageUrl: cd.game_image || null,
-      video: cd.game_video?.trim() || "", colour: fixed.teal });
+      video: brandAnimUrl(cd.game_video || "", club), colour: fixed.teal });
   }
   if (plan.post_session?.description?.trim()) {
     add({ kind: "extra", badge: "P", label: "Post-session", short: "Post", name: "Post-session", dur: plan.post_session.duration_mins || 0,
