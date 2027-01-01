@@ -158,6 +158,11 @@ Fable. The coach sends up to 6 photos (one drill, or its phases in order) and/or
 spoken and already tidied); words alone are allowed. Limits 10 a week per coach, 30 per club.
 - Build exactly one game (phases when the photos or words have progressions), as in steps 0 to 4: text in the coach's
   words, tidied; picture(s) following the coach's photo layout; animation. DRILL-RULES.md applies.
+- **One job (Ken 2027-01-01):** the queue run does the WHOLE game before it finishes: text, engine, set-up picture(s)
+  and animation (`game_video` = play.html link), as in NIGHTLY.md steps 2 to 6. Never finish with text only and leave
+  the animation to the nightly run; that run now only catches games added by hand outside the queue (it skips any game
+  whose `game_video` is already a play.html link). Add the id to `done` in `tools/drills-kit/nightly/state.json`.
+  The same applies to every new game from a plan or games document.
 - If the same game is already in the club/public library, still make it (the coach asked to add it) but add a flag
   naming the existing one.
 - Finish: `select public.plan_worker_finish_games(<id>, '<game name>', $f$[...flags...]$f$::jsonb);` (push says
