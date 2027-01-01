@@ -24,7 +24,7 @@
   const groupsOf = code => D.groups.filter(g => g.code === code);
   const tagList = (code, kind) => D.tags.filter(t => t.code === code && t.kind === kind);
   const reviewOf = (code, id) => D.reviews.find(r => r.code === code && r.member_id === id);
-  const isDone = r => !!r && (r.strengths.length || r.workons.length || r.strengths_note || r.workons_note || r.private_note);
+  const isDone = r => !!r && (r.strengths.length || r.workons.length || r.comment);
   const membersSorted = sq => [...(sq?.members || [])].sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
 
   // ---------- dialog ----------
@@ -128,8 +128,8 @@
     view.idx = Math.max(0, Math.min(view.idx, girls.length - 1)); keepView();
     const id = girls[view.idx];
     const name = nameOf(id);
-    const rv = reviewOf(view.code, id) || { member_id: id, code: view.code, strengths: [], strengths_note: '', workons: [], workons_note: '' };
-    const r = { member_id: id, code: view.code, strengths: [...rv.strengths], strengths_note: rv.strengths_note || '', workons: [...rv.workons], workons_note: rv.workons_note || '', private_note: rv.private_note || '' };
+    const rv = reviewOf(view.code, id) || { member_id: id, code: view.code, strengths: [], workons: [], comment: '' };
+    const r = { member_id: id, code: view.code, strengths: [...rv.strengths], workons: [...rv.workons], comment: rv.comment || '' };
     const done = girls.filter(g => isDone(reviewOf(view.code, g))).length;
     const groups = groupsOf(view.code);
     const inGroup = g => g.member_ids.includes(id);
@@ -155,19 +155,17 @@
         <div class="prog"><i style="width:${Math.round(((view.idx + 1) / girls.length) * 100)}%"></i></div>
       </div>
       <div class="card"><div class="lab">Strengths <button data-edit="strength">Edit list</button></div>
-        <div class="tags">${tagBlock('strength', 'strengths', 's')}</div>
-        <textarea class="note" id="sNote" placeholder="Anything else about her strengths">${esc(r.strengths_note)}</textarea></div>
+        <div class="tags">${tagBlock('strength', 'strengths', 's')}</div></div>
       <div class="card"><div class="lab">Work-ons <button data-edit="workon">Edit list</button></div>
-        <div class="tags">${tagBlock('workon', 'workons', 'w')}</div>
-        <textarea class="note" id="wNote" placeholder="What to work on, and how">${esc(r.workons_note)}</textarea></div>
-      <div class="card"><div class="lab">Private note</div>
-        <textarea id="pNote" placeholder="Just for you. Never goes on a report card">${esc(r.private_note)}</textarea></div>
+        <div class="tags">${tagBlock('workon', 'workons', 'w')}</div></div>
       <div class="card"><div class="lab">Practice groups <a href="#/groups">Manage</a></div>
         ${groups.length ? groups.map(g => `<button class="grp ${inGroup(g) ? 'on' : ''}" data-g="${g.id}"><span class="ck">${inGroup(g) ? '✓' : ''}</span><span>${esc(g.name)}</span>${!inGroup(g) && suggested(g) ? '<span class="sug">Suggested</span>' : ''}</button>`).join('')
           : `<p class="muted small" style="margin:0">No ${view.code} groups yet. <a href="#/groups">Make one</a>.</p>`}
       </div>
+      <div class="card"><div class="lab">Comment</div>
+        <textarea id="comment" class="grow" rows="3" placeholder="Anything about her, in your own words">${esc(r.comment)}</textarea></div>
       </div></div>
-      <p class="muted small" style="text-align:center;margin:4px 0">Swipe the card left for the next girl, right to go back. Your keyboard's mic works in the notes.</p>`;
+      <p class="muted small" style="text-align:center;margin:4px 0">Swipe the card left for the next girl, right to go back. Your keyboard's mic works in the comment.</p>`;
 
     const foot = document.createElement('div');
     foot.className = 'foot';
@@ -207,9 +205,10 @@
       } catch (e) { toast(e.message); }
     });
     main.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editTags(b.dataset.edit));
-    $('#sNote').oninput = e => { r.strengths_note = e.target.value; scheduleSave({ ...r }); };
-    $('#wNote').oninput = e => { r.workons_note = e.target.value; scheduleSave({ ...r }); };
-    $('#pNote').oninput = e => { r.private_note = e.target.value; scheduleSave({ ...r }); };
+    const cm = $('#comment');
+    const grow = () => { cm.style.height = 'auto'; cm.style.height = cm.scrollHeight + 2 + 'px'; };
+    grow();
+    cm.oninput = e => { r.comment = e.target.value; grow(); scheduleSave({ ...r }); };
     main.querySelectorAll('.grp').forEach(b => b.onclick = async () => {
       const g = D.groups.find(x => x.id === +b.dataset.g);
       const mine = groupsOf(view.code).filter(x => x.member_ids.includes(id)).map(x => x.id);

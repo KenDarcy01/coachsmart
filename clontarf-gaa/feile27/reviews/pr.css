@@ -174,3 +174,4 @@ dialog::backdrop { background: rgba(27, 35, 51, .45); }
 .under .sub { display: block; }
 .under .girl.rt { flex-direction: row-reverse; text-align: right; }
 .under .girl { padding-top: 10px; }
+textarea#comment { resize: none; overflow: hidden; min-height: 88px; }
