@@ -158,7 +158,15 @@
   // not a button plus a second copy further down).
   var ov = document.getElementById('ov'), ovf = document.getElementById('ovf');
   document.getElementById('ovx').onclick = function () { ov.classList.remove('on'); ovf.src = 'about:blank'; };
-  window.csWatch = function (gid, cid) { ovf.src = '/drills/play.html?game=' + encodeURIComponent(gid) + (cid ? '&club=' + encodeURIComponent(cid) : ''); ov.classList.add('on'); return false; };
+  // The club's crest, name and colours go to the animation the way the app sends them.
+  var animClub = null;
+  window.csWatch = function (gid) {
+    var c = animClub, q = '';
+    if (c && c.club_id) {
+      q = '&club=' + encodeURIComponent(c.club_id) + '&name=' + encodeURIComponent(c.club_name || '');
+      (c.colours || []).slice(0, 3).forEach(function (x, i) { q += '&' + ['c', 'c2', 'c3'][i] + '=' + encodeURIComponent(String(x).replace('#', '')); });
+    }
+    ovf.src = '/drills/play.html?game=' + encodeURIComponent(gid) + q; ov.classList.add('on'); return false; };
 
   // Club colours resolved as the session plan page and PDF do (pdf-kit makeTheme).
   function paint(c) {
@@ -186,6 +194,7 @@
   function renderGame(g, club, withGet) {
       document.title = g.name + ' · ' + ((club && club.club_name) || 'CoachSmart');
       var h;
+      animClub = club;
       if (club && club.crest) {
         paint(club);
         h = '<div class="hd"><img src="' + esc(club.crest) + '" alt=""><div><div class="cn">' + esc(club.club_name || '') +
@@ -195,7 +204,7 @@
       (g.types || []).concat(g.skills || []).forEach(function (c) { h += '<span class="chip">' + esc(c) + '</span>'; });
       h += '</div>';
       var anim = /coachsmart\.app\/drills\/play\.html/.test(g.video || '');
-      if (anim) h += '<a class="btn" href="#" onclick="return csWatch(' + Number(g.id) + ',' + (club && club.club_id ? Number(club.club_id) : 0) + ')">&#9654;&nbsp; Watch the animation</a>';
+      if (anim) h += '<a class="btn" href="#" onclick="return csWatch(' + Number(g.id) + ')">&#9654;&nbsp; Watch the animation</a>';
       var set = lines(g.setup);
       if (set.length) h += '<div class="label">Setup</div><div class="box">' + set.map(function (l) { return '<p><i>' + setupIcon(l) + '</i><span>' + esc(l) + '</span></p>'; }).join('') + '</div>';
       var pics = (g.images || []).filter(function (p) { return p && p.url; });
