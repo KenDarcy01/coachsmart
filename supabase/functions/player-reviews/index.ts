@@ -8,7 +8,7 @@
 //
 // Actions:
 //   load                                  → players, squads per code, reviews, groups (with signed file links)
-//   save_review { member_id, code, strengths[], strengths_note, workons[], workons_note, private_note }
+//   save_review { member_id, code, strengths[], workons[], comment }
 //                 (a trigger keeps one dated copy per day in pr_review_history)
 //   set_player_groups { member_id, code, group_ids[] }   → her groups for that code
 //   group_save { id?, code, name, aim, colour, tags[], plan[], activities[], media[] }
@@ -104,7 +104,7 @@ async function load(sb: SupabaseClient, teamId: number) {
   const ids = new Set(people.map((p) => p.member_id));
   const [sq, { data: reviews }, { data: groups }, { data: tagRows }] = await Promise.all([
     squads(sb, teamId, ids),
-    sb.from("pr_reviews").select("member_id, code, strengths, strengths_note, workons, workons_note, private_note, updated_at").eq("team_id", teamId),
+    sb.from("pr_reviews").select("member_id, code, strengths, workons, comment, updated_at").eq("team_id", teamId),
     sb.from("pr_groups").select("*").eq("team_id", teamId).eq("active", true).order("sort").order("id"),
     sb.from("pr_tags").select("id, code, kind, tag, sort").eq("team_id", teamId).order("sort").order("id"),
   ]);
@@ -149,13 +149,11 @@ serve(async (req) => {
       if (!code || !memberId) return json({ error: "Missing player or code" }, 400);
       const row = {
         team_id: t.team_id, member_id: memberId, code,
-        strengths: tags(body.strengths), strengths_note: text(body.strengths_note),
-        workons: tags(body.workons), workons_note: text(body.workons_note),
-        private_note: text(body.private_note),
+        strengths: tags(body.strengths), workons: tags(body.workons), comment: text(body.comment, 8000),
         updated_by: email, updated_at: new Date().toISOString(),
       };
       const { data, error } = await sb.from("pr_reviews").upsert(row, { onConflict: "team_id,member_id,code" })
-        .select("member_id, code, strengths, strengths_note, workons, workons_note, private_note, updated_at").single();
+        .select("member_id, code, strengths, workons, comment, updated_at").single();
       if (error) throw error;
       return json({ review: data });
     }
