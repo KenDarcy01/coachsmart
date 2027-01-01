@@ -103,11 +103,17 @@ String planLinkSub(PlanLink l) {
 }
 
 /// Opens the sheet. [planId] must be a saved plan.
+/// The game page reuses it for club and private games (Ken 2027-01-01): pass
+/// [fn] 'game-share', [target] {'game_id': id} and its own [intro].
 Future<void> showPlanLinkSheet(BuildContext context,
     {required String planId,
     required String title,
     int? eventId,
-    required SpCall call}) {
+    required SpCall call,
+    String fn = kPlanShareFn,
+    Map<String, dynamic>? target,
+    String? intro,
+    String track = 'plan_link'}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -121,7 +127,14 @@ Future<void> showPlanLinkSheet(BuildContext context,
     shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
     builder: (_) => PlanLinkSheet(
-        planId: planId, title: title, eventId: eventId, call: call),
+        planId: planId,
+        title: title,
+        eventId: eventId,
+        call: call,
+        fn: fn,
+        target: target,
+        intro: intro,
+        track: track),
   );
 }
 
@@ -131,10 +144,22 @@ class PlanLinkSheet extends StatefulWidget {
       required this.planId,
       required this.title,
       this.eventId,
-      required this.call});
+      required this.call,
+      this.fn = kPlanShareFn,
+      this.target,
+      this.intro,
+      this.track = 'plan_link'});
   final String planId, title;
   final int? eventId;
   final SpCall call;
+
+  /// Edge function and what the link is for (plan-share + plan_id by default).
+  final String fn;
+  final Map<String, dynamic>? target;
+  final String? intro;
+
+  /// Analytics event prefix: <track>_share, <track>_off.
+  final String track;
 
   @override
   State<PlanLinkSheet> createState() => _PlanLinkSheetState();
@@ -155,6 +180,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
 
   bool get _onSession => widget.eventId != null;
 
+  Map<String, dynamic> get _target =>
+      widget.target ?? {'plan_id': widget.planId};
+
   @override
   void initState() {
     super.initState();
@@ -162,9 +190,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
   }
 
   Future<void> _loadLinks() async {
-    final r = await widget.call(kPlanShareFn, {
+    final r = await widget.call(widget.fn, {
       'action': 'list',
-      'plan_id': widget.planId,
+      ..._target,
       if (widget.eventId != null) 'event_id': widget.eventId,
     });
     if (!mounted || !r.ok) return;
@@ -191,9 +219,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
     if (_busy) return;
     setState(() => _busy = true);
     try {
-      final r = await widget.call(kPlanShareFn, {
+      final r = await widget.call(widget.fn, {
         'action': 'create',
-        'plan_id': widget.planId,
+        ..._target,
         'audience': _audience,
         if (_audience == 'anyone') 'expires': _expires,
         if (widget.eventId != null) 'event_id': widget.eventId,
@@ -213,7 +241,7 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
       }
       _clubName = '${r.map['club_name'] ?? _clubName}';
       final link = PlanLink.fromJson(share);
-      V3Track.event('plan_link_share', {'audience': _audience});
+      V3Track.event('${widget.track}_share', {'audience': _audience});
       await V3Share.text(context, '${widget.title}\n${link.url}',
           subject: widget.title,
           desktopCopy: link.url,
@@ -229,12 +257,12 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
   Future<void> _turnOff(PlanLink l) async {
     setState(() => _turningOff.add(l.id));
     final r = await widget
-        .call(kPlanShareFn, {'action': 'revoke', 'share_id': l.id}).catchError(
+        .call(widget.fn, {'action': 'revoke', 'share_id': l.id}).catchError(
             (_) => const SpResult(false, null));
     if (!mounted) return;
     setState(() => _turningOff.remove(l.id));
     if (r.ok && r.map['ok'] == true) {
-      V3Track.event('plan_link_off', {'audience': l.audience});
+      V3Track.event('${widget.track}_off', {'audience': l.audience});
       _snack('Link turned off. It no longer opens for anyone.');
       _loadLinks();
     } else {
@@ -361,8 +389,9 @@ class _PlanLinkSheetState extends State<PlanLinkSheet> {
                 ]),
                 const SizedBox(height: 4),
                 Text(
-                    'A page in your club colours with the animations. '
-                    'Nothing to download, and you can turn it off.',
+                    widget.intro ??
+                        'A page in your club colours with the animations. '
+                            'Nothing to download, and you can turn it off.',
                     style: V3.inter(14, color: V3.muted, height: 1.35)),
                 const SizedBox(height: 14),
                 if (_lineupHidden)

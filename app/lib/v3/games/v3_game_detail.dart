@@ -20,6 +20,8 @@ import 'v3_games_api.dart';
 import 'v3_image_viewer.dart';
 import '../web/v3_web_page.dart';
 import '../v3_crest_image.dart';
+import '../session_plan/v3_plan_link_sheet.dart';
+import '../session_plan/v3_session_plan_api.dart';
 import '../v3_share.dart';
 import '../tracking/v3_track.dart';
 
@@ -938,6 +940,74 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
     }
   }
 
+  /// The Game card's one Share (Ken 2027-01-01): the PDF, or a link. A public
+  /// game's link opens for anyone; a club or private game's link works like a
+  /// session plan link (club coaches, or anyone for 24 hours / 7 days).
+  Future<void> _share() async {
+    final pick = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: V3.card,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(8, 14, 8, 8),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Text('Share this game', style: V3.tight(20)),
+            const SizedBox(height: 8),
+            _shareRow(ctx, 'pdf', Icons.picture_as_pdf_outlined,
+                'Game card PDF', 'A4 or phone, in club colours'),
+            _shareRow(
+                ctx,
+                'link',
+                Icons.link,
+                'Link',
+                _g.clubId == null && !_g.isPrivate
+                    ? 'Opens on any phone, no app needed'
+                    : 'Your club\'s coaches, or anyone for a set time'),
+          ]),
+        ),
+      ),
+    );
+    if (!mounted || pick == null) return;
+    V3Track.event('game_share', {'game_id': _g.gameId, 'as': pick});
+    if (pick == 'pdf') return _pdf();
+    if (_g.clubId == null && !_g.isPrivate) {
+      await V3Share.text(
+          context, '${_g.name}\nhttps://coachsmart.app/g/${_g.gameId}',
+          subject: _g.name,
+          desktopCopy: 'https://coachsmart.app/g/${_g.gameId}',
+          copiedNote: 'Link copied');
+      return;
+    }
+    await showPlanLinkSheet(context,
+        planId: '',
+        title: _g.name,
+        call: spLiveCall,
+        fn: 'game-share',
+        target: {'game_id': _g.gameId},
+        intro: 'A page with the game, its pictures and the animation. '
+            'Nothing to download, and you can turn it off.',
+        track: 'game_link');
+  }
+
+  Widget _shareRow(BuildContext ctx, String value, IconData icon, String title,
+          String sub) =>
+      ListTile(
+        key: ValueKey('game-share-$value'),
+        minTileHeight: 64,
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration:
+              const BoxDecoration(color: V3.green, shape: BoxShape.circle),
+          child: Icon(icon, color: V3.bg, size: 20),
+        ),
+        title: Text(title, style: V3.inter(17, weight: FontWeight.w600)),
+        subtitle: Text(sub, style: V3.inter(14, color: V3.muted)),
+        onTap: () => Navigator.of(ctx).pop(value),
+      );
+
   Future<void> _edit() async {
     final saved = await Navigator.of(context).push<V3Game>(MaterialPageRoute(
         settings: const RouteSettings(name: 'V3GameEditPage'),
@@ -1001,18 +1071,7 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         // The name is shown big under the picture (Ken picked A, 2026-12-11).
         title: null,
         actions: [
-          // Shared link (Ken 2026-12-11): public games open on the web for
-          // anyone; a club's game opens only in the app, for its coaches.
-          IconButton(
-              tooltip: 'Share game',
-              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-              icon: const Icon(Icons.ios_share, color: V3.text),
-              onPressed: () {
-                V3Track.event('game_share', {'game_id': _g.gameId});
-                V3Share.text(context,
-                    '${_g.name}\nhttps://coachsmart.app/g/${_g.gameId}',
-                    subject: _g.name);
-              }),
+          // Share lives on the Game card now: PDF or link (Ken 2027-01-01).
           if (_g.canFavourite)
             ListenableBuilder(
               listenable: widget.favourites,
@@ -1049,15 +1108,15 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
             game: _g,
             api: widget.api,
             pdfBusy: _pdfBusy,
-            onPdf: _pdf,
+            onPdf: _share,
           ),
         ]),
         header: _MediaButton(
             icon: Icons.picture_as_pdf_outlined,
-            label: _pdfBusy ? 'Generating…' : 'PDF Card',
+            label: _pdfBusy ? 'Generating…' : 'Share',
             busy: _pdfBusy,
             wide: true,
-            onTap: _pdf),
+            onTap: _share),
         footer: widget.showNotes
             ? V3GameNotes(
                 key: ValueKey(_g.gameId), gameId: _g.gameId, api: widget.api)
@@ -1430,7 +1489,7 @@ class _PdfPreviewCard extends StatelessWidget {
                     Text(busy ? 'Making your card…' : 'Game card',
                         style: V3.inter(16, weight: FontWeight.w800)),
                     const SizedBox(height: 3),
-                    Text('PDF for A4 or phone, in club colours',
+                    Text('PDF or link, in club colours',
                         style: V3.inter(13, color: V3.muted, height: 1.3)),
                   ]),
             ),

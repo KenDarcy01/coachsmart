@@ -35,7 +35,7 @@ void main() {
     expect(find.text('Drill 9'), findsNothing);
   });
 
-  testWidgets('a coach of the club gets the game page with Share',
+  testWidgets('a coach of the club gets the game page, Share on the card',
       (tester) async {
     final api = V3OfflineGamesApi(
         games: [game(9, clubId: 1)], clubId: 1, coaching: {1: 'Clontarf GAA'});
@@ -43,6 +43,8 @@ void main() {
         .pumpWidget(MaterialApp(home: V3SharedGamePage(gameId: 9, api: api)));
     await tester.pumpAndSettle();
     expect(find.text('Drill 9'), findsOneWidget);
-    expect(find.byTooltip('Share game'), findsOneWidget);
+    // One Share: the Game card offers the PDF or a link (Ken 2027-01-01).
+    expect(find.byTooltip('Share game'), findsNothing);
+    expect(find.text('PDF or link, in club colours'), findsOneWidget);
   });
 }

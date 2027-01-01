@@ -247,6 +247,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Game card'));
       await tester.pumpAndSettle();
+      // One Share on the card: PDF or link (Ken 2027-01-01).
+      expect(find.text('Link'), findsOneWidget);
+      await tester.tap(find.text('Game card PDF'));
+      await tester.pumpAndSettle();
       expect(find.text('Which club is this card for?'), findsOneWidget);
       await tester.tap(find.text('Clontarf'));
       await tester.pumpAndSettle();

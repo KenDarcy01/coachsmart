@@ -475,7 +475,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               path: V3SharedGamePage.routePath,
               requireAuth: true,
               builder: (context, params) => V3SharedGamePage(
-                  gameId: params.getParam('id', ParamType.int) ?? 0),
+                  gameId: params.getParam('id', ParamType.int) ?? 0,
+                  k: params.getParam('k', ParamType.String) ?? ''),
             ),
             // The phone app catching coachsmart.app/g/<id> (universal / app
             // links) opens the same page.
@@ -484,7 +485,8 @@ GoRouter createRouter(AppStateNotifier appStateNotifier) => GoRouter(
               path: '${V3SharedGamePage.routePath}/:id',
               requireAuth: true,
               builder: (context, params) => V3SharedGamePage(
-                  gameId: params.getParam('id', ParamType.int) ?? 0),
+                  gameId: params.getParam('id', ParamType.int) ?? 0,
+                  k: params.getParam('k', ParamType.String) ?? ''),
             ),
             // Shared session plan link (coachsmart.app/s/<club>?k=<token>),
             // Ken 2026-12-13. The page checks who may open it.
