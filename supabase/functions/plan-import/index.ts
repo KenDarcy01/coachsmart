@@ -139,11 +139,11 @@ async function notify(sb: any, id: number) {
   const one = p.kind === "game";
   const ok = p.status !== "failed";
   // Built uploads go live straight away (Ken 2026-12-13); the coach edits them like any other.
-  const title = games
+  let title = games
     ? (ok ? (one ? "Your game is ready" : "Your games are ready")
       : (one ? "We couldn't build your game" : "We couldn't build your games"))
     : (ok ? "Your plan is ready" : "We couldn't build your plan");
-  const body = games
+  let body = games
     ? (ok
       ? (one
         ? `${p.title || "Your game"} is ready. Only you can see it until you add it to your club library.`
@@ -152,6 +152,13 @@ async function notify(sb: any, id: number) {
     : ok
     ? `${p.title || "Your session plan"}${when ? ` for ${when}` : ""} is in your plans. Tap to open it.`
     : `${p.error || "We couldn't read it."} Tap to try again.`;
+  // A change to a game the coach already has (Ken 2027-01-01).
+  if (p.kind === "change") {
+    title = ok ? "Your changes are ready" : "We couldn't make your changes";
+    body = ok
+      ? `${p.title || "Your game"} has been updated. Tap to see it. You can undo the change on the game page.`
+      : `${p.error || "We couldn't follow the changes."} Your game is unchanged.`;
+  }
   const res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);
   if (res === "dead") await sb.from("users").update({ fcm_token: null }).eq("user_id", p.user_id);
   else if (res !== "ok") console.warn("FCM", id, res);

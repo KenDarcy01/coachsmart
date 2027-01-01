@@ -2,7 +2,8 @@
 
 Ken approved 2026-12-13 (thread "Turn uploaded session docs into branded plans"). Coaches upload photos or a
 document of their session plan in v3 (Coaching > Plans > Upload a plan, or an event's Session plan > Upload my
-plan). A scheduled task wakes a thread every hour from 07:05 to 23:05 Dublin time; the thread follows this file.
+plan). Scheduled tasks wake a thread every 10 minutes from 07:05 to 23:55 Dublin time (Ken 2027-01-01: the :05 task
+plus five more at :15 to :55, because one task can't run more often than hourly); the thread follows this file.
 
 **Everything is done by hand in the session, on Ken's Max plan.** Never call a paid API (no drill-anim, Fable,
 Claude API, Gemini, import-games, diagram-to-drawio). Never create Supabase branches or anything that adds to a bill.
@@ -14,7 +15,7 @@ The model is Ken's Dublin Minor 13 Dec plan (games with phases split, pictures, 
 
 ## 1. Claim (Supabase connector, project gyfporsbdftvtakdvukt)
 ```sql
-select id, user_id, team_id, club_id, event_id, files, note, fix_note, redo_count, plan_id, new_game_ids, worker_token
+select id, kind, game_id, user_id, team_id, club_id, event_id, files, note, fix_note, redo_count, plan_id, new_game_ids, worker_token
 from public.plan_worker_claim(2);
 ```
 - Nothing back: stop. No commit, no message (empty runs must stay cheap).
@@ -155,7 +156,7 @@ claim: check `kind` (`select kind from plan_imports where id=<id>`; `plan_worker
 ## Single games from Add Game (`kind = 'game'`)
 Added 2026-12-13 (Ken picked "Queue only, keep voice tidy"): v3 Add Game / Drill no longer drafts with Gemini or
 Fable. The coach sends up to 6 photos (one drill, or its phases in order) and/or a description in `note` (typed, or
-spoken and already tidied); words alone are allowed. Limits 10 a week per coach, 30 per club.
+spoken and already tidied); words alone are allowed. Limits 20 a week per coach (Ken 2027-01-01), 30 per club.
 - Build exactly one game (phases when the photos or words have progressions), as in steps 0 to 4: text in the coach's
   words, tidied; picture(s) following the coach's photo layout; animation. DRILL-RULES.md applies.
 - **One job (Ken 2027-01-01):** the queue run does the WHOLE game before it finishes: text, engine, set-up picture(s)
@@ -168,3 +169,19 @@ spoken and already tidied); words alone are allowed. Limits 10 a week per coach,
 - Finish: `select public.plan_worker_finish_games(<id>, '<game name>', $f$[...flags...]$f$::jsonb);` (push says
   "Your game is ready to check"; "Looks good, add to library" makes it live).
 - Not a drill (e.g. a fixture list) or unreadable: `plan_worker_fail` with one plain sentence.
+
+## Changes to an uploaded game (`kind = 'change'`)
+Added 2027-01-01 (Ken): the coach who uploaded a game taps "Ask for changes" on its game page and types, speaks or
+photographs what they want changed. The row has `game_id` (the game) and `new_game_ids = {game_id}`; `note` is the
+ask, `files` any photos. Up to 3 rounds per game; they don't count in the weekly upload limits.
+- Read the game as it is now (`games` row, `game_images`, and the engine `game_video` points at), then make only the
+  changes asked for. DRILL-RULES.md applies. Camogie/hurling wording never says "kick".
+- **Keep the old version.** Never overwrite the engine the game uses now: build the new one with the kit, then copy it
+  to `website/drills/engine-<game>-c<change id>.js` and set `game_video` to
+  `https://coachsmart.app/drills/play.html?game=<game>&e=c<change id>`. New pictures get new file names too.
+  Push to main and wait for the engine URL to return 200 before the update below.
+- Update with `plan_worker_update_game(<id>, <game>, $j${...}$j$::jsonb)`: the first update of a change saves the
+  version before it in `game_versions`, so the coach can tap "Undo changes" (rpc `game_change_undo`).
+- Finish with `plan_worker_finish_games(<id>, '<game name>', flags)` (push "Your changes are ready"; who can see the
+  game is not changed). If the ask can't be done (not about this game, or unsafe), `plan_worker_fail` with one plain
+  sentence; the game stays as it was.
