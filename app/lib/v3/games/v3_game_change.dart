@@ -13,6 +13,7 @@
 import 'package:flutter/material.dart';
 
 import '/backend/supabase/supabase.dart';
+import '../game_upload/v3_game_upload_models.dart' show GuPhoto;
 import '../game_upload/v3_game_upload_services.dart';
 import '../match_report/v3_voice_sheet.dart';
 import '../plan_upload/v3_plan_upload_api.dart';
@@ -120,7 +121,7 @@ class _V3GameChangeCardState extends State<V3GameChangeCard> {
         }
         final files = <Map<String, String>>[];
         try {
-          final api = const V3PlanUploadApi();
+          const api = V3PlanUploadApi();
           final folder = 'change-${DateTime.now().millisecondsSinceEpoch}';
           for (final (i, ph) in photos.indexed) {
             final path = '${api.userId}/$folder/${i + 1}.jpg';
@@ -175,7 +176,7 @@ class _V3GameChangeCardState extends State<V3GameChangeCard> {
     if (camera == null || !mounted) return;
     List<GuPhoto> photos;
     try {
-      photos = await V3GameUploadServices().pickPhotos(camera: camera, max: 6);
+      photos = await const V3GameUploadServices().pickPhotos(camera: camera, max: 6);
     } catch (_) {
       photos = const [];
     }
