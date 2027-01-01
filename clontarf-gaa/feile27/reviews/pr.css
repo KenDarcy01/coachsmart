@@ -8,7 +8,7 @@
   --amber-tint: #FFF4DE; --amber-ink: #7A4B00; --amber-line: #F3D79C;
 }
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html, body { -webkit-text-size-adjust: 100%; overflow-x: hidden; overflow-x: clip; max-width: 100%; }
 body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", sans-serif; }
 h1, h2, h3 { margin: 0; }
 a { color: var(--red-dark); }
@@ -21,18 +21,19 @@ button:disabled { opacity: .55; cursor: default; }
 .err { color: var(--red-dark); background: var(--red-tint); border-radius: 8px; padding: 8px 12px; }
 
 /* header */
-.top { background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 20; }
-.top::before { content: ""; display: block; height: 4px; background: var(--red); }
+.top { background: linear-gradient(135deg, var(--red) 0%, var(--red-dark) 100%); color: #fff; position: sticky; top: 0; z-index: 20; box-shadow: 0 2px 10px rgba(160, 13, 26, .25); }
+.top::before { content: ""; display: block; height: 4px; background: var(--navy); }
 .top-in { max-width: 680px; margin: 0 auto; padding: 10px 16px 6px; display: flex; align-items: center; gap: 10px; }
-.top-in img { width: 38px; height: 38px; object-fit: contain; }
+.top-in img { width: 44px; height: 44px; object-fit: contain; background: #fff; border-radius: 50%; padding: 3px; box-shadow: 0 1px 4px rgba(0, 0, 0, .2); }
 .brand b { display: block; font: 600 19px Oswald, Inter, sans-serif; line-height: 1.2; }
 .eb { font: 600 10.5px Inter, sans-serif; letter-spacing: 1.3px; text-transform: uppercase; color: var(--red-dark); }
+.top .eb { color: rgba(255, 255, 255, .85); }
 .tabs { max-width: 680px; margin: 0 auto; padding: 0 12px 8px; display: flex; gap: 4px; }
-.tabs a { padding: 8px 13px; border-radius: 8px; text-decoration: none; color: var(--ink); font-size: 14px; }
-.tabs a.on { background: var(--red-tint); color: var(--red-dark); font-weight: 600; }
+.tabs a { padding: 8px 14px; border-radius: 999px; text-decoration: none; color: rgba(255, 255, 255, .9); font-size: 14px; font-weight: 500; }
+.tabs a.on { background: #fff; color: var(--red-dark); font-weight: 600; }
 .back { display: inline-flex; align-items: center; gap: 4px; text-decoration: none; font-weight: 600; font-size: 14px; padding: 4px 0; }
 
-main { max-width: 680px; margin: 0 auto; padding: 12px 16px 120px; display: flex; flex-direction: column; gap: 10px; }
+main { max-width: 680px; margin: 0 auto; padding: 12px 16px 120px; overflow-x: clip; min-width: 0; display: flex; flex-direction: column; gap: 10px; }
 
 /* controls */
 .seg { display: flex; background: var(--line); border-radius: 10px; padding: 3px; }
@@ -54,8 +55,9 @@ main { max-width: 680px; margin: 0 auto; padding: 12px 16px 120px; display: flex
 .btn.sm { min-height: 36px; padding: 0 12px; font-size: 14px; border-radius: 10px; }
 
 select, textarea, input[type=text], input[type=url], input[type=email], input[type=password], input[type=number], input[type=search] {
-  width: 100%; font: inherit; color: var(--ink); background: #fff; border: 1px solid #D6DAE5; border-radius: 10px; padding: 10px 12px; min-height: 44px;
+  width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: #fff; border: 1px solid #D6DAE5; border-radius: 10px; padding: 10px 12px; min-height: 44px;
 }
+/* 16px stops iPhone zooming in (and leaving the page shifted) when a box is tapped. */
 textarea { resize: vertical; min-height: 64px; line-height: 1.45; }
 select:focus, textarea:focus, input:focus { outline: 0; border-color: var(--navy); box-shadow: 0 0 0 3px var(--navy-tint); }
 
@@ -158,7 +160,7 @@ dialog::backdrop { background: rgba(27, 35, 51, .45); }
 .tl span { flex: 1; }
 
 /* girl swipe card */
-.stack { position: relative; padding-bottom: 10px; }
+.stack { position: relative; padding-bottom: 10px; max-width: 100%; }
 .stack.more::before, .stack.more::after { content: ""; position: absolute; left: 14px; right: 14px; bottom: 4px; height: 30px; background: #fff; border: 1px solid var(--line); border-radius: 18px; z-index: 0; }
 .stack.more::after { left: 28px; right: 28px; bottom: -2px; opacity: .7; z-index: -1; }
 .sheet { position: relative; z-index: 1; background: #fff; border: 1px solid var(--line); border-radius: 20px; padding: 4px 16px 10px; box-shadow: 0 6px 18px rgba(27, 35, 51, .08); touch-action: pan-y; will-change: transform; transition: transform .28s cubic-bezier(.2, .9, .3, 1), opacity .28s; user-select: none; -webkit-user-select: none; }
