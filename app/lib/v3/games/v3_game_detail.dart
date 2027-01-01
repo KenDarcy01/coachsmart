@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../v3_theme.dart';
 import 'v3_game_card.dart';
+import 'v3_game_change.dart';
 import 'v3_game_edit_page.dart';
 import 'v3_game_models.dart';
 import 'v3_games_api.dart';
@@ -1008,6 +1009,14 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
         onTap: () => Navigator.of(ctx).pop(value),
       );
 
+  /// After "Undo changes": the game as now stored.
+  Future<void> _reload() async {
+    final g = await widget.api.gameById(_g.gameId);
+    if (g == null || !mounted) return;
+    setState(() => _g = g);
+    widget.onChanged?.call(g);
+  }
+
   Future<void> _edit() async {
     final saved = await Navigator.of(context).push<V3Game>(MaterialPageRoute(
         settings: const RouteSettings(name: 'V3GameEditPage'),
@@ -1110,6 +1119,15 @@ class _V3GameDetailPageState extends State<V3GameDetailPage> {
             pdfBusy: _pdfBusy,
             onPdf: _share,
           ),
+          // The coach who uploaded this game can ask for changes (Ken 2027-01-01).
+          if (widget.api is! V3OfflineGamesApi)
+            V3GameChangeCard(
+              key: ValueKey('change-${_g.gameId}'),
+              gameId: _g.gameId,
+              gameName: _g.name,
+              code: _g.codes.length == 1 ? _g.codes.first : null,
+              onUndone: _reload,
+            ),
         ]),
         header: _MediaButton(
             icon: Icons.picture_as_pdf_outlined,
