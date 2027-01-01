@@ -108,6 +108,64 @@
     })();
   </script>
   <script>
+    // iPhone keyboard fix (2027-01-01). Flutter focuses its hidden text box
+    // while the finger lifts (pointerup), parked off screen. Newer iPhones
+    // don't count that as a tap, so the field gets the cursor but the
+    // keyboard stays down until you tap again (flutter/flutter#197795).
+    // When a tap ends on a text field with no keyboard showing, move the
+    // hidden box under the finger and focus it again inside touchend,
+    // which iOS does accept. Flutter moves it back into place itself.
+    (function () {
+      var ua = navigator.userAgent;
+      var ios = /iPhone|iPad|iPod/.test(ua) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!ios) return;
+      var sx = 0, sy = 0, startActive = null;
+      function isFlutterField(el) {
+        return !!el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA') &&
+          el.classList.contains('flt-text-editing');
+      }
+      function keyboardUp() {
+        var v = window.visualViewport;
+        return !!v && window.innerHeight - v.height > 120;
+      }
+      document.addEventListener('touchstart', function (e) {
+        var t = e.touches[0];
+        if (t) { sx = t.clientX; sy = t.clientY; }
+        startActive = document.activeElement;
+      }, { capture: true, passive: true });
+      document.addEventListener('touchend', function (e) {
+        var t = e.changedTouches[0];
+        if (!t || Math.abs(t.clientX - sx) > 10 || Math.abs(t.clientY - sy) > 10) return;
+        var el = document.activeElement;
+        if (!isFlutterField(el) || keyboardUp()) return;
+        // Only a tap on the field: it was focused by this tap, or the
+        // finger is on it. Never pop the keyboard for a tap elsewhere.
+        if (el === startActive) {
+          var r = el.getBoundingClientRect();
+          if (t.clientX < r.left || t.clientX > r.right ||
+              t.clientY < r.top || t.clientY > r.bottom) return;
+        }
+        try {
+          el.style.transform = 'translate(' + Math.round(t.clientX) + 'px, ' + Math.round(t.clientY) + 'px)';
+          // Focus a throwaway box in the same place, then the real one, so
+          // the real one gets a fresh focus during this tap. Flutter keeps
+          // its text connection because focus never leaves its view.
+          var tmp = document.createElement('input');
+          tmp.setAttribute('aria-hidden', 'true');
+          tmp.tabIndex = -1;
+          tmp.style.cssText = 'position:fixed;left:' + Math.round(t.clientX) + 'px;top:' +
+            Math.round(t.clientY) + 'px;width:1px;height:1px;opacity:0;font-size:16px;' +
+            'border:0;padding:0;margin:0;caret-color:transparent;';
+          el.parentNode.insertBefore(tmp, el);
+          tmp.focus({ preventScroll: true });
+          el.focus({ preventScroll: true });
+          tmp.remove();
+        } catch (err) {}
+      }, true);
+    })();
+  </script>
+  <script>
     window.addEventListener('flutter-first-frame', function () {
       var s = document.getElementById('splash');
       if (!s) return;
