@@ -130,7 +130,8 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
   }).then((sc) => { (window.DrillEngines = window.DrillEngines || {})[game] = window.DrillAnim.fromScript(sc.script || sc); start(); });
   if (!/^\d+$/.test(game)) none();
   else if (q.get('generic') || q.get('script')) generic().catch(none);
-  else load(`engine-${game}.js` + (q.get('v') ? `?v=${encodeURIComponent(q.get('v'))}` : '')).then(start).catch(() => generic().catch(none));
+  // A change asked for by the coach gets its own engine file (engine-N-cID.js) so undo can go back (2027-01-01).
+  else load(`engine-${game}${/^c\d+$/.test(q.get('e') || '') ? '-' + q.get('e') : ''}.js` + (q.get('v') ? `?v=${encodeURIComponent(q.get('v'))}` : '')).then(start).catch(() => generic().catch(none));
 }
 </script>
 </body>
