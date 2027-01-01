@@ -270,3 +270,5 @@ workflows:
         script: |
           cd "$APP_DIR"
           shorebird patch android --release-version="$RELEASE_VERSION" --track=stable
+    artifacts:
+      - app/build/app/outputs/bundle/release/*.aab
