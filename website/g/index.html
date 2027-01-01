@@ -36,6 +36,21 @@
     align-items:center; justify-content:center; margin-top:-3px; }
   .box p i svg { width:18px; height:18px; fill:var(--green); }
   .box p i svg.st { fill:none; stroke:var(--green); stroke-width:2; stroke-linejoin:round; stroke-linecap:round; }
+  /* Club-branded link page (Ken 2027-01-01): light page in the club's colours,
+     like the session plan link and the game card PDF. */
+  body.cb { --bg:#fff; --card:#f5f6f8; --line:#e6e8ec; --text:#1a1d23; --muted:#6b7280; --green:var(--ptext); }
+  .cb .chip { background:#fff; border-color:#dfe2e7; color:#444; }
+  .cb .chip.g { background:var(--stint); border-color:var(--s); color:var(--stext); }
+  .cb .btn { background:var(--p); color:var(--onp); }
+  .cb .box p i { background:var(--stint); }
+  .cb .get .btn { background:var(--p); }
+  .cb .stores a { border-color:#000; }
+  .hd { background:var(--p); color:var(--onp); margin:-20px -16px 18px; padding:calc(18px + env(safe-area-inset-top)) 18px 16px;
+    border-bottom:7px solid var(--s); display:flex; gap:14px; align-items:center; }
+  .hd img { width:56px; height:56px; object-fit:contain; flex:none; }
+  .hd .cn { font-size:14px; font-weight:700; letter-spacing:.3px; opacity:.9; }
+  .hd h1 { margin:2px 0 0; font-size:26px; color:var(--onp); }
+  @media (min-width:600px) { .hd { border-radius:0 0 18px 18px; } }
   .ov { position:fixed; inset:0; background:#000; z-index:20; display:none; }
   .ov.on { display:block; }
   .ov iframe { width:100%; height:100%; border:0; background:#fff; }
@@ -111,9 +126,6 @@
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   var openApp = function () { return '<a class="btn" href="' + APP + '/g?id=' + encodeURIComponent(id) + (k ? '&k=' + encodeURIComponent(k) : '') + '">Open in CoachSmart</a>'; };
   var brand = '<div class="brand"><img src="/drills/cs.png" alt="">CoachSmart</div>';
-  var clubBrand = function (c) {
-    return c && c.crest ? '<div class="brand"><img src="' + esc(c.crest) + '" alt="" style="border-radius:0;object-fit:contain">' + esc(c.club_name || '') + '</div>' : brand;
-  };
   if (!id) { m.innerHTML = brand + '<div class="msg">This drill link is not complete.</div>'; return; }
 
   // Set-up icons, the same words-to-icon rule as the app's game page (setupIcon).
@@ -146,16 +158,44 @@
   // not a button plus a second copy further down).
   var ov = document.getElementById('ov'), ovf = document.getElementById('ovf');
   document.getElementById('ovx').onclick = function () { ov.classList.remove('on'); ovf.src = 'about:blank'; };
-  window.csWatch = function (gid) { ovf.src = '/drills/play.html?game=' + encodeURIComponent(gid); ov.classList.add('on'); return false; };
+  window.csWatch = function (gid, cid) { ovf.src = '/drills/play.html?game=' + encodeURIComponent(gid) + (cid ? '&club=' + encodeURIComponent(cid) : ''); ov.classList.add('on'); return false; };
 
-  function renderGame(g, head, withGet) {
-      document.title = g.name + ' · CoachSmart';
-      var h = head + '<h1>' + esc(g.name) + '</h1><div class="chips">';
+  // Club colours resolved as the session plan page and PDF do (pdf-kit makeTheme).
+  function paint(c) {
+    var parse = function (x) { var mm = /^#?([0-9a-f]{6})$/i.exec(x || ''); if (!mm) return null; var n = parseInt(mm[1], 16); return [n >> 16, (n >> 8) & 255, n & 255].map(function (v) { return v / 255; }); };
+    var lum = function (c3) { var l = c3.map(function (v) { return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * l[0] + .7152 * l[1] + .0722 * l[2]; };
+    var mix = function (a, b, t) { return a.map(function (v, i) { return v + (b[i] - v) * t; }); };
+    var dist = function (a, b) { return Math.sqrt(a.reduce(function (t, v, i) { return t + Math.pow(v - b[i], 2); }, 0)); };
+    var hx = function (c3) { return '#' + c3.map(function (v) { return Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16).padStart(2, '0'); }).join(''); };
+    var W = [1, 1, 1], B = [0, 0, 0];
+    var cands = ((c && c.colours) || []).map(parse).filter(function (x) { return x && !(x[0] > .92 && x[1] > .92 && x[2] > .92); });
+    var pr = cands[0] || [0x14 / 255, 0x18 / 255, 0x1b / 255];
+    var se = cands.slice(1).filter(function (x) { return dist(x, pr) > .25; })[0] || (lum(pr) > .3 ? mix(pr, B, .4) : mix(pr, W, .35));
+    var on = function (x) { return lum(x) > .45 ? '#1a1d23' : '#ffffff'; };
+    var txt = function (x) { return hx(lum(x) > .3 ? mix(x, B, .45) : x); };
+    var r = document.documentElement.style;
+    r.setProperty('--p', hx(pr)); r.setProperty('--onp', on(pr)); r.setProperty('--ptext', txt(pr));
+    r.setProperty('--s', hx(se)); r.setProperty('--stext', txt(se)); r.setProperty('--stint', hx(mix(se, W, .9)));
+    document.body.classList.add('cb');
+    var meta = document.querySelector('meta[name=theme-color]');
+    if (!meta) { meta = document.createElement('meta'); meta.name = 'theme-color'; document.head.appendChild(meta); }
+    meta.content = hx(pr);
+    if (c.crest) document.querySelector('link[rel=icon]').href = c.crest;
+  }
+
+  function renderGame(g, club, withGet) {
+      document.title = g.name + ' · ' + ((club && club.club_name) || 'CoachSmart');
+      var h;
+      if (club && club.crest) {
+        paint(club);
+        h = '<div class="hd"><img src="' + esc(club.crest) + '" alt=""><div><div class="cn">' + esc(club.club_name || '') +
+          '</div><h1>' + esc(g.name) + '</h1></div></div><div class="chips">';
+      } else h = brand + '<h1>' + esc(g.name) + '</h1><div class="chips">';
       (g.codes || []).forEach(function (c) { h += '<span class="chip g">' + esc(c) + '</span>'; });
       (g.types || []).concat(g.skills || []).forEach(function (c) { h += '<span class="chip">' + esc(c) + '</span>'; });
       h += '</div>';
       var anim = /coachsmart\.app\/drills\/play\.html/.test(g.video || '');
-      if (anim) h += '<a class="btn" href="#" onclick="return csWatch(' + Number(g.id) + ')">&#9654;&nbsp; Watch the animation</a>';
+      if (anim) h += '<a class="btn" href="#" onclick="return csWatch(' + Number(g.id) + ',' + (club && club.club_id ? Number(club.club_id) : 0) + ')">&#9654;&nbsp; Watch the animation</a>';
       var set = lines(g.setup);
       if (set.length) h += '<div class="label">Setup</div><div class="box">' + set.map(function (l) { return '<p><i>' + setupIcon(l) + '</i><span>' + esc(l) + '</span></p>'; }).join('') + '</div>';
       var pics = (g.images || []).filter(function (p) { return p && p.url; });
@@ -226,7 +266,7 @@
         return fetch(FN, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: ANON, Authorization: 'Bearer ' + (tk || ANON) },
           body: JSON.stringify({ action: 'view', k: k }) }).then(function (r) { return r.json(); });
       }).then(function (r) {
-        if (r.state === 'ok') return renderGame(r.game, clubBrand(r.club), r.audience === 'anyone');
+        if (r.state === 'ok') return renderGame(r.game, r.club, r.audience === 'anyone');
         if (r.state === 'sign_in' || r.state === 'not_allowed') return locked(r);
         if (r.state === 'off') return note(r.club, 'This link has been turned off', 'Ask the coach who sent it for a new one.');
         if (r.state === 'expired') return note(r.club, 'This link has run out', 'Ask the coach who sent it for a new one.');
@@ -249,7 +289,7 @@
           openApp() + '<div class="get"><h2>No app yet?</h2><p>Get CoachSmart, sign in, then tap the link again.</p>' + STORES + '</div></div>';
         return;
       }
-      renderGame(g, brand, true);
+      renderGame(g, null, true);
     })
     .catch(function () { m.innerHTML = brand + '<div class="msg">Could not load this drill. Please try again.</div>'; });
 })();
