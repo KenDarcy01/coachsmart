@@ -192,6 +192,8 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
       // One tall page per game, sized to content.
       const draw = (c: Canvas) => {
         let y = hero(c, g) + 14;
+        // Set-up first, then the picture, then how to play (Ken 2027-01-01, as on the app's game page).
+        { const h = section(c, "How to set up", setup, M, y, CW); if (h) y += h + 14; }
         if (img) {
           const iw = CW, ih = Math.min(iw * img.height / img.width, 420), w2 = ih * img.width / img.height;
           c.clipped(M + (CW - w2) / 2, y, w2, ih, 12, () => c.image(img, M + (CW - w2) / 2, y, w2, ih));
@@ -204,7 +206,6 @@ export async function buildPdf(games: GameData[], club: ClubData, isMobile = fal
           y += ih + 16;
         });
         const parts: [number, (cc: Canvas | null, t: number) => number][] = [
-          [0, (cc, t) => section(cc, "How to set up", setup, M, t, CW)],
           [0, (cc, t) => playSec(cc, M, t, CW)],
           [0, (cc, t) => box(cc, "Teaching points", tps, M, t, CW, th.pTint, th.pText, th.p, "check", th.onP)],
           [0, (cc, t) => box(cc, "Variations", vars, M, t, CW, th.sTint, th.sText, th.s, "up", th.onS)],
