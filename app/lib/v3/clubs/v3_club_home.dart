@@ -26,6 +26,8 @@ class ClubResult {
         code = '${j['code'] ?? ''}',
         competition = '${j['competition'] ?? ''}',
         opposition = '${j['opposition'] ?? ''}',
+        home = j['home'] == true,
+        venue = '${j['venue'] ?? ''}',
         outcome = '${j['outcome'] ?? ''}',
         usScore = j['us_score'] == null ? '' : '${j['us_score']}',
         oppScore = j['opp_score'] == null ? '' : '${j['opp_score']}';
@@ -33,6 +35,10 @@ class ClubResult {
   final int? clubId;
   final DateTime? start;
   final String age, code, competition, opposition, outcome, usScore, oppScore;
+
+  /// Official fixtures: our home game, and the ground ('' if not given).
+  final bool home;
+  final String venue;
 
   /// "U16 Football" (the scoreboard under it names both sides).
   String get team => [age, code].where((x) => x.isNotEmpty).join(' ');
@@ -53,6 +59,11 @@ class ClubResultsData {
             for (final r in (j['results'] as List).whereType<Map>())
               ClubResult.fromJson(r)
         ],
+        fixtures = [
+          if (j['fixtures'] is List)
+            for (final r in (j['fixtures'] as List).whereType<Map>())
+              ClubResult.fromJson(r)
+        ],
         colours = {
           if (j['colours'] is Map)
             for (final e in (j['colours'] as Map).entries)
@@ -62,6 +73,11 @@ class ClubResultsData {
   static final empty = ClubResultsData.fromJson(const {});
 
   final List<ClubResult> results;
+
+  /// Official upcoming fixtures from the season store, soonest first (Ken
+  /// 2027-01-01: the Home Fixtures tab shows official fixtures only, never
+  /// CoachSmart events).
+  final List<ClubResult> fixtures;
 
   /// club id -> primary colour '#rrggbb' (the diary icon band).
   final Map<int, String> colours;
@@ -150,12 +166,6 @@ class V3ClubHome extends StatelessWidget {
   Widget build(BuildContext context) {
     final d = matches;
     final live = d == null ? <LiveMatchRow>[] : d.live.where(_inScope).toList();
-    final upcoming = <LiveMatchRow>[];
-    if (d != null) {
-      for (final (_, rows) in d.upcomingByDays(now)) {
-        upcoming.addAll(rows.where(_inScope));
-      }
-    }
     final sponsors = V3Sponsors.clubAll(_sel, V3SponsorPlace.home);
 
     return CustomScrollView(
@@ -186,7 +196,7 @@ class V3ClubHome extends StatelessWidget {
                           ),
                       ],
                     'sponsors' => _ourSponsors(context),
-                    'matches' => _matches(d, live, upcoming),
+                    'matches' => _matches(d, live),
                     _ => [if (sections[key] case final w?) w],
                   },
               if (onJoinTeam != null) ...[
@@ -219,8 +229,7 @@ class V3ClubHome extends StatelessWidget {
     ];
   }
 
-  List<Widget> _matches(LiveMatchesData? d, List<LiveMatchRow> live,
-          List<LiveMatchRow> upcoming) =>
+  List<Widget> _matches(LiveMatchesData? d, List<LiveMatchRow> live) =>
       [
         if (d == null)
           const Padding(
@@ -237,17 +246,10 @@ class V3ClubHome extends StatelessWidget {
             _section('Live now', 'All matches', onOpenMatches),
             for (final m in live) _liveCard(m),
           ],
-          _section(
-              showResults ? 'Recent results' : 'Coming up',
-              showResults || upcoming.isEmpty ? null : 'See all',
+          _section(showResults ? 'Recent results' : 'Coming up', null,
               onOpenMatches),
           if (onShowResults != null) _pill(),
-          if (showResults)
-            ..._resultsList()
-          else if (upcoming.isEmpty)
-            _emptyCard('No club matches in the next two weeks.')
-          else
-            _upcomingCard(upcoming.take(upcomingOnHome).toList()),
+          if (showResults) ..._resultsList() else ..._fixturesList(),
         ],
       ];
 
@@ -431,72 +433,6 @@ class V3ClubHome extends StatelessWidget {
     );
   }
 
-  Widget _upcomingCard(List<LiveMatchRow> rows) => Container(
-        decoration: BoxDecoration(
-            color: V3.card, borderRadius: BorderRadius.circular(16)),
-        child: Column(children: [
-          for (var i = 0; i < rows.length; i++) ...[
-            if (i > 0)
-              const Divider(
-                  color: V3.line, height: 1, indent: 14, endIndent: 14),
-            _upcomingRow(rows[i]),
-          ],
-        ]),
-      );
-
-  Widget _upcomingRow(LiveMatchRow m) {
-    final t = m.eventDateTime;
-    final today = t != null && sameDublinDay(t, now);
-    final day = t == null ? '' : (today ? 'Today' : dayLabel(t));
-    final where = m.venue.isNotEmpty ? m.venue : m.ha;
-    return InkWell(
-      onTap: () => onOpenMatch(m),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-        child: Row(children: [
-          _diary(
-              t,
-              results?.colourOf(m.clubId),
-              today,
-              Text(clockTime(t),
-                  style:
-                      V3.tight(15, weight: FontWeight.w700, color: V3.green))),
-          const SizedBox(width: 14),
-          Expanded(
-            child:
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(m.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: V3.inter(15.5, weight: FontWeight.w600)),
-              const SizedBox(height: 2),
-              // The date is in the diary icon, so just the place, with a
-              // pin (Ken, 2026-11-27).
-              if (where.isEmpty)
-                Text(day,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: V3.inter(13.5, color: V3.muted))
-              else
-                Row(children: [
-                  const Icon(Icons.location_on_outlined,
-                      size: 15, color: V3.muted),
-                  const SizedBox(width: 3),
-                  Flexible(
-                    child: Text(where,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: V3.inter(13.5, color: V3.muted)),
-                  ),
-                ]),
-            ]),
-          ),
-          if (_multi) ...[const SizedBox(width: 10), _crestFor(m, 24)],
-        ]),
-      ),
-    );
-  }
-
   // Fixtures / Results (Ken, 2026-11-27).
   Widget _pill() {
     Widget seg(String label, bool results) {
@@ -567,6 +503,92 @@ class V3ClubHome extends StatelessWidget {
         ]),
       ),
     ];
+  }
+
+  // Official fixtures only (Ken 2027-01-01: "Not CS fixtures").
+  List<Widget> _fixturesList() {
+    final r = results;
+    if (r == null) {
+      return const [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 30),
+          child: Center(
+              child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2.5, color: V3.green))),
+        )
+      ];
+    }
+    final rows =
+        r.fixtures.where((x) => x.clubId == _sel).take(upcomingOnHome).toList();
+    if (rows.isEmpty) {
+      return [_emptyCard('No official fixtures in the next two weeks.')];
+    }
+    return [
+      Container(
+        decoration: BoxDecoration(
+            color: V3.card, borderRadius: BorderRadius.circular(16)),
+        child: Column(children: [
+          for (var i = 0; i < rows.length; i++) ...[
+            if (i > 0)
+              const Divider(
+                  color: V3.line, height: 1, indent: 14, endIndent: 14),
+            _fixtureRow(rows[i]),
+          ],
+        ]),
+      ),
+    ];
+  }
+
+  Widget _fixtureRow(ClubResult x) {
+    final t = x.start;
+    final today = t != null && sameDublinDay(t, now);
+    final where = x.venue.isNotEmpty ? x.venue : (x.home ? 'Home' : 'Away');
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Row(children: [
+        _diary(
+            t,
+            results?.colourOf(x.clubId),
+            today,
+            Text(clockTime(t),
+                style: V3.tight(15, weight: FontWeight.w700, color: V3.green))),
+        const SizedBox(width: 14),
+        Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(x.title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: V3.inter(15.5, weight: FontWeight.w600)),
+            const SizedBox(height: 2),
+            Text(x.competition,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: V3.inter(13.5, color: V3.muted)),
+            const SizedBox(height: 2),
+            Row(children: [
+              const Icon(Icons.location_on_outlined,
+                  size: 15, color: V3.muted),
+              const SizedBox(width: 3),
+              Flexible(
+                child: Text(where,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: V3.inter(13.5, color: V3.muted)),
+              ),
+            ]),
+          ]),
+        ),
+        if (_multi) ...[
+          const SizedBox(width: 10),
+          V3CrestImage(_club(x.clubId)?.crest ?? '',
+              size: 24, fallback: const SizedBox(width: 24, height: 24)),
+        ],
+      ]),
+    );
   }
 
   Widget _resultRow(ClubResult x) {
