@@ -239,7 +239,7 @@ workflows:
       - name: Publish the patch
         script: |
           cd "$APP_DIR"
-          shorebird patch ios --release-version="$RELEASE_VERSION" --track=stable \
+          shorebird patch ios --release-version="$RELEASE_VERSION" --track=stable $PATCH_EXTRA_ARGS \
             --export-options-plist=/Users/builder/export_options.plist
 
   v3-android-patch:
@@ -269,6 +269,6 @@ workflows:
       - name: Publish the patch
         script: |
           cd "$APP_DIR"
-          shorebird patch android --release-version="$RELEASE_VERSION" --track=stable
+          shorebird patch android --release-version="$RELEASE_VERSION" --track=stable $PATCH_EXTRA_ARGS
     artifacts:
       - app/build/app/outputs/bundle/release/*.aab

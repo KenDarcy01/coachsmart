@@ -1431,6 +1431,8 @@ class PitchGroupPicker extends StatelessWidget {
       enableFilter: true,
       enableSearch: true,
       requestFocusOnTap: true,
+      // Store 3.0.1's icon font has no arrow_drop_up (Shorebird patch).
+      selectedTrailingIcon: const Icon(Icons.arrow_drop_down),
       label: Text('Group', style: PT.inter(14, color: PT.muted)),
       hintText: 'Type to search',
       textStyle: PT.inter(15),
