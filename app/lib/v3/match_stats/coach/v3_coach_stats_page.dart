@@ -440,7 +440,7 @@ class _AskBar extends StatelessWidget {
                     height: 40,
                     decoration: const BoxDecoration(
                         color: V3.green, shape: BoxShape.circle),
-                    child: const Icon(Icons.chat_bubble_outline,
+                    child: const Icon(Icons.help_outline,
                         color: V3.bg, size: 20),
                   ),
                 ]),

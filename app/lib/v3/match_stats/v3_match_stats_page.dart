@@ -656,7 +656,7 @@ class _V3MatchStatsPageState extends State<V3MatchStatsPage>
         decoration: BoxDecoration(
             color: V3.card, borderRadius: BorderRadius.circular(13)),
         child: Row(children: [
-          seg(false, 'Coach', icon: Icons.lock),
+          seg(false, 'Coach', icon: Icons.lock_outline),
           seg(true, 'Scores'),
         ]),
       ),

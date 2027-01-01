@@ -252,7 +252,7 @@ class _V3VoiceBarState extends State<V3VoiceBar> {
                             strokeWidth: 2, color: V3.bg)),
                     V3.green)
                 : _round(
-                    Icon(Icons.mic,
+                    Icon(Icons.mic_none,
                         color: live ? Colors.white : V3.bg, size: 24),
                     live ? _red : _on),
           ),

@@ -262,7 +262,7 @@ class _V3GameChangeCardState extends State<V3GameChangeCard> {
             border: Border.all(color: V3.line)),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(s.open ? Icons.hourglass_top : Icons.auto_fix_high_outlined,
+            Icon(s.open ? Icons.hourglass_top : Icons.edit_outlined,
                 color: V3.green, size: 20),
             const SizedBox(width: 8),
             Expanded(
