@@ -102,7 +102,7 @@ Deno.serve(async (req) => {
       if (!rs?.length) return json({ error: "no such line", game, phase }, 404);
       rows.push(...rs);
     }
-    const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> ") };
+    const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> <long pause> <long pause> ") };
     const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
     const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural. Soft, gentle, light and neutral Irish accent.`;
     const r = await fetch(URL_TTS.replace(MODEL, "gemini-3.8-flash-lite-tts"), {
