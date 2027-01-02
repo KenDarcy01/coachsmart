@@ -6,8 +6,8 @@
 <title>Animated drill</title>
 <!-- Voiceover (Ken 2027-01-02): a Voice button, off by default and remembered per phone (localStorage
      cs_drill_voice). Shown only when drills/voice/settings.json says on:true (Ken's master switch) AND the game has
-     voice/<game>/meta.json with a recording for the phase whose step count matches (a coach's own engine, &e=, gets
-     none). The spoken lines (public.drill_voice_lines) were read once by Gemini TTS in the older Dublin voice; the
+     voice/<game>/meta.json with a recording for the phase whose step count matches (a changed game's engine, &e=cN,
+     uses voice/<game>-cN/ and gets no voice until that folder is recorded). The spoken lines (public.drill_voice_lines) were read once by Gemini TTS in the older Dublin voice; the
      animation follows the audio: each step starts with its line at half speed, then holds until the line ends. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
@@ -114,7 +114,7 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
       const vB = document.getElementById('voice');
       if (!VM) { au.pause(); vB.hidden = true; voiceOn = false; return; }
       vB.hidden = false;
-      const src = `voice/${game}/${VM.file}?v=${encodeURIComponent(META.v || 1)}`;
+      const src = `voice/${VDIR}/${VM.file}?v=${encodeURIComponent(META.v || 1)}`;
       if (!au.src.endsWith(src)) au.src = src;
       if (voiceOn) { au.currentTime = 0; if (playing) au.play().catch(() => {}); }
     };
@@ -149,7 +149,8 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
       au.pause(); au.currentTime = 0; show(0); setPlay(true);
     };
     vB.onclick = () => setVoice(!voiceOn);
-    if (!q.get('e')) Promise.all([fetch('voice/settings.json', { cache: 'no-store' }).then((r) => r.json()), fetch(`voice/${game}/meta.json`, { cache: 'no-store' }).then((r) => r.json())])
+    const VDIR = /^c\d+$/.test(q.get('e') || '') ? `${game}-${q.get('e')}` : game;
+    if (!q.get('e') || VDIR !== game) Promise.all([fetch('voice/settings.json', { cache: 'no-store' }).then((r) => r.json()), fetch(`voice/${VDIR}/meta.json`, { cache: 'no-store' }).then((r) => r.json())])
       .then(([cfg, m]) => { if (!cfg || !cfg.on || !m || !m.phases) return; META = m; voicePhase(); if (!VM) return;
         // iPhone only plays sound after a tap, so a remembered 'on' shows the button lit and waits for Play.
         let was = '0'; try { was = localStorage.getItem('cs_drill_voice') || '0'; } catch (e) { /* */ }
