@@ -37,7 +37,7 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
 .x{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:#f1f4f8;font:400 30px/1 system-ui;color:#14181b}
 .err{padding:40px 24px;font-size:17px}
 
-.vp{margin:8px 14px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vp{margin:8px 14px 0;display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
 .vp button{min-height:44px;border-radius:14px;border:1px solid #dfe3ea;background:#fff;font:600 14px "DM Sans",system-ui;color:#14181b;padding:4px 8px;line-height:1.15}
 .vp button small{display:block;font-weight:400;font-size:12px;color:#6b7078}
 .vp button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.vp button[aria-pressed=true] small{color:#fff}
@@ -59,14 +59,12 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
     <button id="again" style="flex:.5">Restart</button>
   </div>
   <div class="note">Sound on, and the silent switch off</div>
-  <div class="note" style="color:#14181b;font-weight:600;margin-top:10px">How does it say &ldquo;sliotar&rdquo;?</div>
-  <div class="vp" id="sl"><button data-f="sliotar-as-written">As written<small>&ldquo;sliotar&rdquo;</small></button><button data-f="sliotar-respelt">Spelt how it sounds<small>&ldquo;shlitter&rdquo; (used in the voiceover)ldquo;shlitter&ldquo;shlitter&rdquo; (used in the voiceover)rdquo;</small></button></div>
   <div class="ft"><span>CoachSmart drills</span><em><img src="cs.png" alt="">Made with CoachSmart</em></div>
 </div>
 <audio id="au" preload="auto" playsinline></audio>
 <script>
 {
-  const VOICES = [{"id": "en-ie-storyteller-4", "n": "Voice 1", "d": "Woman, relaxed", "starts": [0.3, 9.08, 16.02, 21.12, 26.61], "total": 35.21}, {"id": "en-ie-training-8", "n": "Voice 3", "d": "Older man, coachy", "starts": [0.3, 9.32, 16.07, 21.89, 26.98], "total": 35.55}];
+  const VOICES = [{"id": "d-en-ie-storyteller-4", "n": "Voice 1", "d": "Woman, Dublin", "starts": [0.3, 9.74, 16.83, 21.98, 27.14], "total": 35.76}, {"id": "d-en-ie-training-8", "n": "Voice 3", "d": "Older man, Dublin", "starts": [0.3, 10.27, 17.85, 23.92, 29.49], "total": 38.13}, {"id": "cork-en-ie-storyteller-4", "n": "Cork try", "d": "Voice 1 asked for Cork", "starts": [0.3, 9.6, 16.91, 22.0, 26.84], "total": 34.64}];
   const au = document.getElementById('au'), vp = document.getElementById('vp'), playB = document.getElementById('play');
   const svg = document.getElementById('pitch'), bars = document.getElementById('bars');
   const capn = document.getElementById('capn'), capt = document.getElementById('capt'), capd = document.getElementById('capd');
@@ -92,7 +90,6 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
   vp.innerHTML = VOICES.map((v) => `<button data-id="${v.id}">${v.n}<small>${v.d}</small></button>`).join('');
   vp.onclick = (e) => { const b = e.target.closest('button'); if (b) { testing = false; au.onended = ended; setVoice(VOICES.find((v) => v.id === b.dataset.id)); au.play(); setBtn(true); } };
   playB.onclick = () => { if (testing) { testing = false; au.onended = ended; setVoice(V); } if (au.paused && free == null) { au.play(); setBtn(true); } else { au.pause(); free = null; setBtn(false); } };
-  document.getElementById('sl').onclick = (e) => { const b = e.target.closest('button'); if (!b) return; free = null; setBtn(false); testing = true; au.src = `voice/722c/${b.dataset.f}.mp3`; au.play(); au.onended = () => { testing = false; au.onended = ended; setVoice(V); }; };
   document.getElementById('again').onclick = () => { free = null; au.currentTime = 0; au.play(); setBtn(true); };
   const ended = () => { free = animAt(au.duration || V.total); }; au.onended = ended;
   const loop = (now) => {
