@@ -114,17 +114,18 @@ Deno.serve(async (req) => {
     const data = part?.inlineData?.data || part?.inline_data?.data;
     let transcript = "", tcost = 0;
     if (data) {
-      const tr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+      const tr = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${Deno.env.get("GEMINI_MODEL") ?? "gemini-3.6-flash"}:generateContent`, {
         method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
         body: JSON.stringify({
           contents: [{ role: "user", parts: [{ inline_data: { mime_type: "audio/wav", data } }, { text: "Transcribe this speech exactly, word for word. Reply with the words only." }] }],
-          generationConfig: { thinkingConfig: { thinkingBudget: 0 }, temperature: 0 },
+          generationConfig: { temperature: 0 },
         }),
       });
       const tj: any = await tr.json().catch(() => null);
-      transcript = (tj?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
+      if (!tr.ok) transcript = `[transcribe failed ${tr.status}: ${JSON.stringify(tj)?.slice(0, 200)}]`;
+      else transcript = (tj?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
       const tu = tj?.usageMetadata || {};
-      tcost = (Number(tu.promptTokenCount || 0) * 1.0 + Number(tu.candidatesTokenCount || 0) * 2.5) / 1e6;
+      tcost = (Number(tu.promptTokenCount || 0) * 1.0 + (Number(tu.candidatesTokenCount || 0) + Number(tu.thoughtsTokenCount || 0)) * 3.75) / 1e6;
     }
     const total = Math.round((cost + tcost) * 1e6) / 1e6;
     await fetch(`${SB}/rest/v1/ai_usage`, {
