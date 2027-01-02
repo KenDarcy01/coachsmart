@@ -100,7 +100,7 @@ async function refused(sb: any, p: any) {
     }
   }
   const [{ data: u }, { data: t }] = await Promise.all([
-    sb.from("users").select("first_name, last_name, email").eq("user_id", p.user_id).maybeSingle(),
+    sb.from("users").select("first_name, last_name, email:email_address").eq("user_id", p.user_id).maybeSingle(),
     sb.from("teams").select("team_name, clubs(club_name)").eq("team_id", p.team_id).maybeSingle(),
   ]);
   const coach = [u?.first_name, u?.last_name].filter(Boolean).join(" ") || "A coach";
@@ -128,7 +128,8 @@ async function notify(sb: any, id: number) {
     .select("id, user_id, team_id, status, title, error, event_id, kind, fail_kind, files, progress").eq("id", id).maybeSingle();
   if (!p || !["ready", "saved", "failed"].includes(p.status)) return { sent: 0 };
   if (p.status === "failed") await refused(sb, p).catch((e) => console.warn("refused", id, String(e)));
-  const { data: u } = await sb.from("users").select("fcm_token, email, first_name").eq("user_id", p.user_id).maybeSingle();
+  const { data: u0 } = await sb.from("users").select("fcm_token, first_name, email_address").eq("user_id", p.user_id).maybeSingle();
+  const u = u0 ? { ...u0, email: u0.email_address } : null;
   let when = "";
   if (p.event_id) {
     const { data: e } = await sb.from("events").select("event_date_time").eq("event_id", p.event_id).maybeSingle();
