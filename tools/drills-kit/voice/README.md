@@ -15,7 +15,9 @@ en-ie-training-8, "older Dublin man"), played by website/drills/play.html behind
 ## Voice for a new game (Ken 2027-01-02: part of the animation step, with an off switch)
 Do this at the end of NIGHTLY.md step 6 / the plan-import "One job", only when
 `website/drills/voice/settings.json` has `"record_new": true` (Ken's switch: false = skip, costs nothing;
-`"on": false` hides every Voice button). Coach changes (`engine-<N>-c<id>.js`, `&e=`) get no voice: play.html hides it.
+`"on": false` hides every Voice button). Coach changes (`engine-<N>-c<id>.js`, `&e=cN`) read `voice/<N>-cN/` and show no Voice button until it exists:
+update only the changed lines in drill_voice_lines, re-record those clips (`recline.py` skips clips that exist), then
+`SUFFIX=-cN python3 build.py <N>`.
 1. `mkdir -p /tmp/vo/clips /tmp/vo/ph && cp tools/drills-kit/voice/*.py tools/drills-kit/voice/extract.js tools/drills-kit/voice/lines.json /tmp/vo/`
 2. `node /tmp/vo/extract.js <N>` then `python3 /tmp/vo/xf.py <N>`; read every line of `/tmp/vo/lines.json` for `<N>/*`
    and fix by hand (spoken, not written: no "A kicks" for player A, digits fine, hurling/camogie never "kick").
