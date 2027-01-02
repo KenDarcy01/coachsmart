@@ -12,7 +12,7 @@ const URL_TTS = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 const OUT_PER_M = 18; // USD per 1M audio output tokens (from 1 Jan 2027)
 const IN_PER_M = 1;   // text input, tiny; generous estimate
 const CAP_USD = 0.20, CAP_CALLS = 80,
-      LIB_CAP_USD = 4.0, LIB_FEATURE = "drill-voice", LIB_VOICE = "en-ie-training-8", FEATURE = "drill-voice-sample";
+      LIB_CAP_USD = 4.0, LIB_FEATURE = "drill-voice", LIB_VOICE = "en-ie-tutor-2", // Ken 2027-01-02: option 2, soft neutral accent, lite model FEATURE = "drill-voice-sample";
 
 const STYLE_735 = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
 const LINES_735 = [
@@ -104,8 +104,8 @@ Deno.serve(async (req) => {
     }
     const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> ") };
     const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
-    const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural.`;
-    const r = await fetch(URL_TTS, {
+    const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural. Soft, gentle, light and neutral Irish accent.`;
+    const r = await fetch(URL_TTS.replace(MODEL, "gemini-3.8-flash-lite-tts"), {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
