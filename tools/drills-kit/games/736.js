@@ -2,7 +2,7 @@
 // 4 corner cones, 4 middle cones and a group of 3 behind each corner, plus a spoken note).
 // Phase 1: solo out to the middle cone in front, round it, back, hand pass to the next player (left, then right).
 // Phase 2: solo diagonally across to the far group and hand pass (hand pass, throw to catch over the head, roll).
-// Phase 3: kick pass diagonally across; the receiver runs onto it and kicks back to the next player.
+// Phase 3: kick pass diagonally across and follow the pass; the receiver runs onto it and kicks back to the next player.
 // Queues are simulated: the passer always joins the back of a group; receivers run onto every ball (DRILL-RULES).
 const K = [[210, 300], [550, 300], [550, 640], [210, 640]];           // TL, TR, BR, BL corner cones
 const U = [[1, 1], [-1, 1], [-1, -1], [1, -1]].map(([x, y]) => [x * Math.SQRT1_2, y * Math.SQRT1_2]); // into the square
@@ -97,7 +97,8 @@ function phase3() {
     for (let i = 0; i < KICKS; i++) {
       const t = off + i * GAPK, kicker = q[from][0], rec = q[to][0];
       const last = i === KICKS - 1;
-      add(segs, kicker, [t, t + 1.3, at(from, -10, -75), slot(from, 2)]);
+      // Follow your pass (Ken 2027-01-02, change 9): run across behind the ball and join the back of that group.
+      add(segs, kicker, [t, t + 2.9, at(from, 240, 45), at(to, -10, 75), slot(to, 2)]);
       add(segs, rec, [t - 0.2, t + 0.8, at(to, 40)]);
       if (!last) add(segs, rec, [t + 0.8, t + GAPK, at(to, 55, 30), at(to, 22, 8)]);
       else add(segs, rec, [t + 0.8, t + 1.6, at(to, 60, 20)]);
@@ -106,17 +107,17 @@ function phase3() {
       add(segs, n2, [t + 0.3, t + 0.9, slot(to, 1)]);
       moves.push([kicker, rec, t, t + 0.8, 'kick', a === 0 && i < 2 ? (i === 0 ? 'Left foot' : 'Right foot') : '']);
       if (!last) moves.push([rec, rec, t + 0.8, t + GAPK, 'solo']);
-      q[from].push(q[from].shift());
-      // the receiver stays at the front of their group as the next kicker: rotate after they kick
+      q[to].push(q[from].shift());
+      // the receiver stays at the front of their group as the next kicker
       [from, to] = [to, from];
     }
     balls.push({ at: q[a][0] && ID(a, 0), moves });
   }
   return {
     n: 3, label: 'Phase 3', sub: 'Kick pass across', stillAt: 0, segs: sortSegs(segs), balls, dur: 1.8 + 5 * 2.0 + 0.4,
-    steps: ['Kick pass diagonally across to the far group', 'The receiver runs onto the catch and kicks it back', 'Kicker joins the back of the group', 'Left foot, then right foot'],
+    steps: ['Kick pass diagonally across to the far group', 'The receiver runs onto the catch and kicks it back', 'Follow your pass: run across and join the back of that group', 'Left foot, then right foot'],
     stepStart: [0.8, 1.6, 2.2, 2.8],
-    notes: [[0, 'Kick pass across the diagonals'], [0.8, 'Left foot'], [1.6, 'Run onto the catch'], [2.8, 'Right foot'], [4.0, 'Both diagonals going']],
+    notes: [[0, 'Kick pass across the diagonals'], [0.8, 'Left foot'], [1.2, 'Follow your pass'], [1.6, 'Run onto the catch'], [2.8, 'Right foot'], [4.0, 'Both diagonals going']],
     flashes: [],
   };
 }
