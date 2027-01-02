@@ -66,6 +66,7 @@ class V3PlanImportCards extends StatefulWidget {
       this.title,
       this.onlyId,
       this.compact = false,
+      this.titleTop = 26,
       this.api = const V3PlanUploadApi()});
   final bool games;
 
@@ -75,6 +76,9 @@ class V3PlanImportCards extends StatefulWidget {
   /// Waiting and working uploads as short cards with a step bar; a tap opens
   /// the full card (Plans and Add Game lists).
   final bool compact;
+
+  /// Space above the title: less when the cards sit at the top of a page.
+  final double titleTop;
 
   /// A section heading shown above the cards (only when there are some).
   final String? title;
@@ -139,7 +143,7 @@ class _V3PlanImportCardsState extends State<V3PlanImportCards> {
     return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
       if (widget.title != null)
         Padding(
-          padding: const EdgeInsets.only(top: 26, bottom: 6),
+          padding: EdgeInsets.only(top: widget.titleTop, bottom: 6),
           child: Text(widget.title!.toUpperCase(),
               style: V3.inter(13,
                   weight: FontWeight.w700, color: V3.muted, letterSpacing: 1)),

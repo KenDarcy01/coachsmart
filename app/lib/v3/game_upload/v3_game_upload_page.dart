@@ -964,6 +964,14 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
       key: const PageStorageKey('v3-game-create'),
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
+        // Games already sent show first, so the coach sees them straight
+        // away (Ken 2027-01-02).
+        if (_docOn)
+          const V3PlanImportCards(
+              games: true,
+              compact: true,
+              titleTop: 4,
+              title: 'Your games being built'),
         if (_queue) ...[
           Text('Send us your game',
               style: V3.tight(24, weight: FontWeight.w700)),
@@ -971,7 +979,7 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           Text(
               'A photo, a few words or a document is enough. We draw it, '
               'animate it and send it back for you to check, usually within '
-              '1 to 2 hours.',
+              'half an hour (7am to 11pm).',
               style: V3.inter(16, color: V3.muted, height: 1.4)),
           const SizedBox(height: 18),
         ],
@@ -994,9 +1002,6 @@ class _V3GameUploadPageState extends State<V3GameUploadPage> {
           const _OrDivider(),
           _DocRow(onTap: () => openPlanUpload(context, games: true)),
         ],
-        if (_docOn)
-          const V3PlanImportCards(
-              games: true, compact: true, title: 'Your games being built'),
       ],
     );
   }

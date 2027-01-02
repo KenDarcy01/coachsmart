@@ -389,8 +389,8 @@ class _V3PlanUploadPageState extends State<V3PlanUploadPage> {
           ),
           const SizedBox(height: 10),
           Text(
-              "Usually ready in 1 to 2 hours, 7am to 11pm. We'll send you a "
-              "push.\nYou can send 3 ${widget.games ? 'documents' : 'plans'} a week.",
+              "Usually ready within the hour, 7am to 11pm. We'll send you a "
+              "push or an email.\nYou can send 3 ${widget.games ? 'documents' : 'plans'} a week.",
               textAlign: TextAlign.center,
               style: V3.inter(14, color: V3.muted, height: 1.45)),
         ],
