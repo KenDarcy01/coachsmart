@@ -1,0 +1,1809 @@
+{
+"451/1": {
+"code": "Football",
+"lines": [
+"Pass the Guard. Runners on one side, a ball each. Guards in the middle.",
+"Solo across without being tagged.",
+"Solo every 4 steps.",
+"Tagged? You are out.",
+"Turn and go back the other way.",
+"Last one not tagged wins."
+]
+},
+"452/1": {
+"code": "Football",
+"lines": [
+"Knock The Castle. 4 protect the castle of cones in the middle.",
+"The rest roll balls at it from outside the grid.",
+"Block it and roll it back out.",
+"Knock a cone over, 1 point.",
+"Swap after 2 minutes, most points wins."
+]
+},
+"453/1": {
+"code": "Football",
+"lines": [
+"Touchdown. Two defenders in the middle, everyone else on the line with a ball.",
+"Hike! Go, and solo every 4 steps.",
+"Defenders tackle and knock it away.",
+"Make it across, touchdown!",
+"Back the other way.",
+"Most touchdowns wins. Swap the defenders."
+]
+},
+"454/1": {
+"code": "Football",
+"lines": [
+"Pirates Of The Caribbean. Everyone moves about the middle of the ship, bouncing the ball.",
+"The coach calls a part of the ship, run there, bouncing as you go.",
+"Back to the middle, keep moving and bouncing.",
+"Next call, bow, stern, port or starboard."
+]
+},
+"455/1": {
+"code": "Football",
+"lines": [
+"Fill The Volcano. Grab a ball anywhere between the circles.",
+"Hand pass it into the volcano from outside the inner circle.",
+"Straight off for the next ball.",
+"All the balls in, the team with more wins."
+]
+},
+"456/1": {
+"code": "Football",
+"lines": [
+"Wrecking Ball. Kick at the big ball from behind your own line.",
+"Run in, fetch your ball, straight back out behind the line.",
+"Keep kicking to drive the big ball over their line."
+]
+},
+"457/1": {
+"code": "Football",
+"lines": [
+"Knock The Cone. Four versus four in a grid, lots of tall cones scattered inside.",
+"Club colour have the ball, pass and move, no kicking.",
+"Touch the ball on a cone to knock it down.",
+"White win it back, a cone goes back up.",
+"Swap roles after the set time."
+]
+},
+"458/1": {
+"code": "Football",
+"lines": [
+"Shush! Six versus six small-sided game, a goal at each end.",
+"Play a normal game trying to score.",
+"Then the Shush rule, no calling for the ball.",
+"Call for it and it is a free to the other team.",
+"Heads up, pass to the player in the best position."
+]
+},
+"459/1": {
+"code": "Football",
+"lines": [
+"Space Dodgeball. Two circles, passers in the middle with the balls, evaders between the circles.",
+"Evaders keep moving round.",
+"Passers hand pass at the evaders below the waist.",
+"Hit? Swap places with the passer.",
+"Passers only leave the circle to fetch a ball."
+]
+},
+"460/1": {
+"code": "Football",
+"lines": [
+"Traffic Warden. A ball each on the start line. The warden at a cone 30 metres away.",
+"Green light, solo towards the cone.",
+"Red light, freeze.",
+"Caught moving? 3 steps back.",
+"First to touch the cone wins."
+]
+},
+"461/1": {
+"code": "Football",
+"lines": [
+"Croke Parks Extreme Tunnel. Team 1 on both sides of the tunnel, a ball between each pair.",
+"Team 2 lined up at the start, a ball each.",
+"Team 2 run through one at a time, bouncing and soloing.",
+"Team 1 roll balls across the tunnel along the ground.",
+"Hit by a ball? Lose 10 points.",
+"Everyone through, swap roles. Most points wins."
+]
+},
+"462/1": {
+"code": "Football",
+"lines": [
+"Alligators In The Swamp. Three teams, the alligators in the swamp, one team on each side.",
+"Outside teams strike the balls along the ground across the swamp.",
+"Alligators stop the ball.",
+"Bring it to the den.",
+"Every team has a go in the middle. Most balls in the den wins."
+]
+},
+"463/1": {
+"code": "Football",
+"lines": [
+"Triple Threat. Three teams of 3 in a grid in front of goal, coaches around the outside with balls.",
+"A coach plays a ball into the grid.",
+"The team that wins it attack. The other two teams defend.",
+"Pass, support and shoot.",
+"A new ball from another coach.",
+"The team that wins it attack. The other two teams defend.",
+"First team to 3 goals, then switch teams."
+]
+},
+"464/1": {
+"code": "Football",
+"lines": [
+"Through The Circle. A third of the players in the small circle with a ball each. The rest outside the big circle.",
+"On the call, solo out to a player on the outside.",
+"Hand pass to them and run on to get it back.",
+"Solo back into the small circle, 1 point.",
+"Keep going for 2 minutes, then a new group goes in."
+]
+},
+"465/1": {
+"code": "Football",
+"lines": [
+"Bullseye. Pairs face each other, a cone in the middle of each lane, one ball per pair.",
+"Strike the ball from your hands at the cone.",
+"Your partner collects it and goes next.",
+"Take turns. Hit the cone the most times to win.",
+"Change the pairs around."
+]
+},
+"466/1": {
+"code": "Football",
+"lines": [
+"Goals, Goals, Goals. Lots of cone goals spread around the grid. Players in pairs, one ball per pair.",
+"Move around the grid with the ball.",
+"Hand pass through a goal to your partner on the other side.",
+"Find a new goal and go again.",
+"Most goals in 1 minute wins."
+]
+},
+"471/1": {
+"code": "Football",
+"lines": [
+"Rob The Nest. Four teams, one at each corner. A nest of balls in the middle.",
+"On the call, one player from each team runs into the nest and takes one ball.",
+"Bring it back to your team. The next player goes.",
+"Keep going until the nest is empty.",
+"The team with the most balls wins."
+]
+},
+"472/1": {
+"code": "Football \u00b7 Hurling",
+"lines": [
+"Bean Bag Tag. Two coaches stand in the grid with a pile of bean bags.",
+"Players move all round the grid.",
+"Coaches throw the bean bags underarm, aiming low at the legs.",
+"Hit on the leg? You lose a life.",
+"Keep moving and dodge, fewest lives lost wins."
+]
+},
+"473/1": {
+"code": "Football \u00b7 Hurling",
+"lines": [
+"Grid Swap. Two grids, one team in each, balls in both grids.",
+"On the call, run to the other team's grid.",
+"Pick up a ball and bring it back to your own grid.",
+"Drop it and go again, back and forth.",
+"Most balls in your grid when time is up wins."
+]
+},
+"474/1": {
+"code": "Football \u00b7 Hurling",
+"lines": [
+"King Cone. A line of cones down the middle, one team behind each end line, a ball each.",
+"On the call, kick or strike from your line at the cones.",
+"Hit a cone? Run in and bring that cone back to your team.",
+"Missed? Get your ball and go again from your line.",
+"All cones gone, the team with the most cones wins."
+]
+},
+"475/1": {
+"code": "Football",
+"lines": [
+"Foxes Tails. A 25 by 25 metre grid, a cone at each corner.",
+"Three taggers, a ball each.",
+"Everyone else is a fox, a ball each and a bib tucked in as a tail.",
+"On the call, everyone moves, solo and bounce.",
+"Taggers chase and grab the tails.",
+"Lose your tail and you are out.",
+"Last fox with a tail wins."
+]
+},
+"476/1": {
+"code": "Football \u00b7 Hurling",
+"lines": [
+"Prisoners. Two halves with a prison at each end. 2 of each team start in the other team's prison.",
+"On the call, try to run through the other half to your prison.",
+"Defenders tag anyone who comes into their half.",
+"Tagged? Go back to your own half and try again.",
+"Reach the prison and your team-mate is free, walk back together.",
+"Most prisoners rescued in the time wins."
+]
+},
+"477/1": {
+"code": "Football",
+"lines": [
+"Lilipad Bounce. Run around the grid with your ball.",
+"Bounce the ball on every lily pad you reach.",
+"Keep going, as many pads as you can before time is up."
+]
+},
+"478/1": {
+"code": "Football",
+"lines": [
+"Moving House. Run to the full house and pick up a ball on the run.",
+"Carry it into the empty house.",
+"Sprint back round and tag the next player.",
+"First team to move all its furniture wins."
+]
+},
+"479/1": {
+"code": "Football",
+"lines": [
+"Capture The Flag. On the call, white players solo across to steal the flag.",
+"Green defend, tag them before they reach it.",
+"Tagged? Back to your own side before you go again.",
+"Steal the flag and get it home untagged."
+]
+},
+"480/1": {
+"code": "Football",
+"lines": [
+"Out around a cone. Coach throws the ball in.",
+"Hand pass only.",
+"Pass, then sprint out round the nearest cone and back in.",
+"Three passes in a row scores a point."
+]
+},
+"481/1": {
+"code": "Football",
+"lines": [
+"Guard The North Pole. Coach plays the ball in to the attackers.",
+"Hand pass to each other.",
+"Score by hand passing or touching the ball off a pole.",
+"White defend, block the passes and guard the poles."
+]
+},
+"482/1": {
+"code": "Hurling",
+"lines": [
+"Formula 1. Run out balancing the ball.",
+"Round the far cone and back.",
+"Partner goes as soon as you are back.",
+"First pair to 3 turns each wins."
+]
+},
+"483/1": {
+"code": "Football",
+"lines": [
+"Captain Hook. Attackers at the cone nearest goal. Defenders at the far cone.",
+"The ball is rolled into the channel.",
+"On the call, the attacker races to the ball and jab lifts it.",
+"Turn and try to score.",
+"The defender chases in to hook.",
+"After a set time, change groups."
+]
+},
+"484/1": {
+"code": "Football",
+"lines": [
+"Race To Score. Two teams, half at the end-line cone with the balls, half at the cone on the 45.",
+"On the call, the end-line player plays the ball out to their team-mate.",
+"Run onto the ball and race to score.",
+"First to score wins a point for their team.",
+"Next pair goes. The team with the most points wins."
+]
+},
+"485/1": {
+"code": "Football",
+"lines": [
+"Mirror Mirror. Pairs in the grid, a ball each, one leader, one follower.",
+"The leader moves around doing skills.",
+"The follower reacts and copies everything.",
+"After a set time, switch roles."
+]
+},
+"486/1": {
+"code": "Football",
+"lines": [
+"4 Goal Games. Four versus four in a grid with a small goal on each side.",
+"The coach throws the ball in.",
+"Hand pass to keep the ball, keep moving into space.",
+"Score by hand passing through any of the 4 goals.",
+"After a goal, your next one must be in a different goal.",
+"Most goals after the set time wins."
+]
+},
+"487/1": {
+"code": "Football",
+"lines": [
+"Switch On. Two grids 10 metres apart, three versus three in one grid.",
+"Hand pass to keep the ball in your grid.",
+"Coach shouts \"Switch On!\"",
+"The team with the ball must get to the other grid and keep it.",
+"Made it across with the ball? That's a point.",
+"The coach throws in again. Most switches wins."
+]
+},
+"488/1": {
+"code": "Football",
+"lines": [
+"Bounce King or Queen. Everyone has a ball except 2 or 3 chasers.",
+"Move all round the grid, bouncing the ball every 4 steps.",
+"Chasers try to knock the ball out of your hands.",
+"Ball knocked to the ground? You are out.",
+"Last player left is the Bounce King or Queen."
+]
+},
+"489/1": {
+"code": "Football",
+"lines": [
+"Tag Team. A big grid with 4 small boxes, one player resting in each box.",
+"Everyone else moves round the grid with a ball, bounce, solo or dribble.",
+"Chasers try to knock the balls out of the grid, 1 point each.",
+"Need a rest? Tag a player in a box and swap, they take your ball.",
+"The game ends when every ball is out of the grid."
+]
+},
+"490/1": {
+"code": "Football",
+"lines": [
+"Fort Knox. A fort in the middle of a big grid, a gate on each side, a flag in the centre.",
+"3 defenders inside the fort. Everyone else outside with a ball.",
+"Carry the ball through a gate and touch the flag, 1 point.",
+"Tagged inside the fort? Leave and try again.",
+"Every team gets a turn defending, fewest points let in wins."
+]
+},
+"491/1": {
+"code": "Football",
+"lines": [
+"Power Rangers. 5 pots in the grid. Each team lines up outside one end with the balls.",
+"One player from each team starts as the defender against the other team.",
+"Carry a ball to any pot and put it down, 1 point, the middle pot is 3.",
+"Defenders can't go through the pots. Tag the attacker and there's no point.",
+"Put your ball down? You are now the defender against the other team.",
+"Most points at the end wins."
+]
+},
+"492/1": {
+"code": "Football",
+"lines": [
+"Secret Weapon. Five versus five on a pitch with a goal at each end.",
+"Each team secretly picks one player, the secret weapon, the only one who can score.",
+"The other team doesn't know who it is, so they must mark everyone.",
+"Hand pass to keep the ball and work it to your secret weapon.",
+"A score by the secret weapon is worth 10 points.",
+"Most points when time is up wins."
+]
+},
+"493/1": {
+"code": "Football",
+"lines": [
+"Nuts and Squirrels. Each team has a semi circle full of balls (nuts) and a semi circle to aim for.",
+"One player from each team starts on the middle line.",
+"On the call, run and fetch a nut.",
+"Bring it back to the middle line and kick or strike it.",
+"Stops in the far semi circle, 10 points.",
+"Most points when all the nuts are gone wins."
+]
+},
+"494/1": {
+"code": "Football",
+"lines": [
+"Numbers. A channel out from the goal, defenders on the end line, attackers and coach 35 metres out.",
+"Coach calls a number, \"3!\"",
+"That many attackers carry the ball in and try to score.",
+"The same number of defenders come out to stop them.",
+"Score, 1 point to the attackers. Turnover, 1 point to the defenders.",
+"Swap attackers and defenders after a few turns."
+]
+},
+"495/1": {
+"code": "Football",
+"lines": [
+"Operation. 25 metre grid with 2 small squares (hospitals), a doctor in each.",
+"Club colour carry a ball each, bouncing and soloing.",
+"White tag them by throwing their ball at the legs.",
+"Tagged, ball over your head and call for an operation.",
+"A doctor leaves the hospital and touches you to save you.",
+"Hit a doctor below the knee and the game is over."
+]
+},
+"496/1": {
+"code": "Football",
+"lines": [
+"What A Strike. A big circle with a goal at each end, 2 cones in each goal.",
+"Three versus three, the coach throws the ball in.",
+"Pass and move to set up a strike.",
+"Goal, 1 point. Hit a cone, 3 points.",
+"Every score, the coach throws in another ball.",
+"Play for a set time or until a team hits all their cones."
+]
+},
+"497/1": {
+"code": "Football",
+"lines": [
+"Pot The Ball. A 25 metre grid with 6 small goals round the edge, like a pool table.",
+"Five versus five, the coach throws the ball in.",
+"Pass and move to find a free goal.",
+"Score in any goal, 1 point.",
+"Once your team scores in a goal, you can't use it again.",
+"Every score, the coach throws in another ball."
+]
+},
+"498/1": {
+"code": "Football",
+"lines": [
+"Infiltrate. Two grids 15 metres apart, one team in each, a ball each.",
+"Hand pass and move inside your own grid.",
+"The coach calls a number, \"Number 3!\"",
+"Both number 3s run in to the other grid.",
+"Win the other team's ball inside 20 seconds, 1 point.",
+"Back to your own grid. The coach rolls in a new ball."
+]
+},
+"499/1": {
+"code": "Football",
+"lines": [
+"Assassin's Creed. A triangle split into 3 zones, a goal and 3 or 4 balls at each corner.",
+"Each team, a keeper and 2 defenders who stay in their zone.",
+"One assassin per team carries a ball into another zone.",
+"Shoot from inside their zone, a goal is 1 point.",
+"Then run back to your own goal to reload.",
+"Most points after everyone has been the assassin wins."
+]
+},
+"500/1": {
+"code": "Football",
+"lines": [
+"Stuck With You. Two teams in linked pairs. A goal at each end with two cones in it.",
+"The coach plays a ball in.",
+"Stay linked, pass and move as a pair.",
+"Hit a cone in the goal to score.",
+"New ball in from the coach.",
+"Switch sides on the call. Most goals wins."
+]
+},
+"501/1": {
+"code": "Football",
+"lines": [
+"Captain Ball 2. Two teams. Each captain stands in the semicircle in front of a goal.",
+"The coach throws a ball in.",
+"The team that wins it attack.",
+"Get the ball to your captain, 1 point.",
+"New ball in from the coach.",
+"The team with the most points wins."
+]
+},
+"586/1": {
+"code": "Football",
+"lines": [
+"Obstacle Course. Top player of each team race each other.",
+"Slalom through the poles.",
+"Rapid feet over the hurdles.",
+"Round the cone, hop through the hoops.",
+"Fast feet up the ladder, sprint to the finish.",
+"Next pair go 5 seconds later."
+]
+},
+"589/1": {
+"code": "Football",
+"lines": [
+"Numbers Game. Two teams in lines, everyone has a number.",
+"Coach calls a number.",
+"Both sprint out round the far cone.",
+"Coach throws the ball in between them as they turn.",
+"Compete for it, eyes on the ball.",
+"Winner gives it back on the run, both jog back."
+]
+},
+"591/1": {
+"code": "Football",
+"lines": [
+"Hand Pass Game. Four versus four, hand pass only, each team has a Catcher in a box.",
+"Find open space, make yourself a passing option.",
+"One defender tackles, the rest mark, win it back.",
+"Turnover, go the other way, hand passing only.",
+"Score by hand passing to your Catcher in the box."
+]
+},
+"592/1": {
+"code": "Football",
+"lines": [
+"Shooting Game. Two teams of 4 line up on the end line, either side of the goals.",
+"The coach rolls the ball out as you turn the last cone.",
+"Pick it up on the run and shoot for a point.",
+"Next player weaves out through the cones.",
+"Jog back round the outside to the back of your line.",
+"Keep it going, every player weaves, picks up and shoots."
+]
+},
+"593/1": {
+"code": "Football",
+"lines": [
+"Shooting Relay. On the call, player 1 sprints in and picks up a ball.",
+"Solo it back out and hand pass to player 2.",
+"Player 2 runs onto it and shoots.",
+"Follow your shot in, pick up the next ball and solo it out.",
+"Passer jogs round to the back of the line.",
+"Keep going until everyone has had a shot."
+]
+},
+"594/1": {
+"code": "Football",
+"lines": [
+"Skills Box. 1 metre from the wall, hand pass and take the rebound.",
+"Throw it high off the wall, catch it over your head.",
+"5 metres out, kick against the wall, catch the rebound, both feet.",
+"Back to the wall, solo out to 30 metres and turn.",
+"Run in, kick against the wall on the run.",
+"Catch it before it lands and keep going."
+]
+},
+"595/1": {
+"code": "Football",
+"lines": [
+"Hook Shot Drill. Coach hand passes to 1 coming round.",
+"Hook kick for a point on the run.",
+"Next player runs out down the outside of the cones.",
+"Coach hand passes as you curl round the bottom cone.",
+"Take it on the run and hook kick for a point.",
+"Jog back in to the back of your line."
+]
+},
+"596/1": {
+"code": "Football",
+"lines": [
+"Relay Tunnel. On the whistle, the front player solos out towards the wall.",
+"Kick it against the wall before the line.",
+"Chase in and catch it early, never wait for it.",
+"Solo back up the outside to the back of your line.",
+"Roll it through everyone's legs to the front player.",
+"The front player picks it up and goes, first team round all 4 wins."
+]
+},
+"597/1": {
+"code": "Football",
+"lines": [
+"Xs and Os. Hand pass only, work it up to the goal.",
+"Score by hand passing through the goal.",
+"The scorer races to the sideline for a beanbag.",
+"Play goes on, four versus three while they are off.",
+"Beanbag on the board, then race back on.",
+"Same for the other team when they score.",
+"Win it back and go again.",
+"First team to get 3 in a row wins."
+]
+},
+"598/1": {
+"code": "Football",
+"lines": [
+"Tackle Bags. The first player runs out and bounces the ball.",
+"Burst through the gap between the tackle bags.",
+"The next player goes as soon as the one ahead is through.",
+"Solo round the end cone.",
+"Race back up the side, soloing, to the back of the line."
+]
+},
+"599/1": {
+"code": "Football",
+"lines": [
+"Backs and Forwards, Phase 1. Coach calls \"1 and 2!\", both teams send those numbers.",
+"Defenders round the cone nearest the goal, attackers the one furthest away.",
+"Coach plays the ball in to the attackers.",
+"Pass and keep moving, no shooting yet.",
+"Give and go, pass, sprint past your defender, take it back.",
+"Beat them, then shoot.",
+"Back to your group, next call."
+]
+},
+"599/2": {
+"code": "Football",
+"lines": [
+"Backs and Forwards, Phase 2, swap. Swap roles, coach calls \"3 and 4!\"",
+"Defenders round the cone nearest the goal, attackers the one furthest away.",
+"Coach plays the ball in to the attackers.",
+"Pass and keep moving, no shooting yet.",
+"Give and go, pass, sprint past your defender, take it back.",
+"Beat them, then shoot.",
+"Back to your group, keep rotating."
+]
+},
+"602/1": {
+"code": "Football",
+"lines": [
+"Hand Pass Team Game. Two versus two on each pitch, hand pass only, no keepers.",
+"Give and go to get past your marker.",
+"Score by hand passing through the goal.",
+"The other team collects it behind the goal and goes again.",
+"First team to 3 wins, then winners play winners."
+]
+},
+"603/1": {
+"code": "Football",
+"lines": [
+"Pass and Shoot. 1 hand passes to 4 at cone B and keeps running.",
+"4 pops it straight back as 1 runs past.",
+"1 hand passes to 5 coming off cone C, then joins the cone C line.",
+"Next ball goes from cone A, two balls in play.",
+"5 hand passes to 8 at cone D, 8 pops it back as 5 runs past.",
+"5 shoots on the run.",
+"The coach feeds 5 a ball on the way back to the cone A line.",
+"Keep it flowing, swap 4 and 8 out regularly."
+]
+},
+"604/1": {
+"code": "Football",
+"lines": [
+"Dynamite. Both teams play a hand passing game in the small square.",
+"Win it back, intercept, never wait for it.",
+"Whistle, the team with the ball breaks out.",
+"Attack the other team's goal.",
+"The other team turns and defends."
+]
+},
+"627/1": {
+"code": "Football",
+"lines": [
+"3 Player Handpass Weave. Groups of 3 abreast, 2 in the middle has the ball.",
+"2 hand passes to 3 and loops behind 3.",
+"3 cuts in, hand passes to 1 and loops behind 1.",
+"1 cuts in and hand passes to 2 coming in off the right.",
+"2 finishes over the end line.",
+"Back round the outside to the queue. The next 3 go at halfway."
+]
+},
+"629/1": {
+"code": "Football",
+"lines": [
+"Linear Kick Pass Chain. 1 kick passes long over the middle to 3.",
+"1 follows the kick and takes cone 2.",
+"2 lets the ball go over and runs past cone 3.",
+"3 catches and pops a hand pass to the runner, then stays on cone 3.",
+"The runner hand passes to the end player and joins that line.",
+"The end player kicks straight back over cone 3, then takes cone 3.",
+"Same again the other way."
+]
+},
+"630/1": {
+"code": "Football",
+"lines": [
+"8-Cone Kicking Drill. 1 runs onto a hand pass and kicks long down the side to 2.",
+"2 steps onto the kick and pops it in front of 3, running across.",
+"3 catches on the run and kicks long across to 4.",
+"4 pops to 5, who kicks long up to 6.",
+"6 pops to 7, who kicks across to 8. 8 pops to 1.",
+"Follow your pass to the back of that line, keep it going."
+]
+},
+"631/1": {
+"code": "Football",
+"lines": [
+"Zig Zag Solo and Pass. Solo diagonally to the cone on the left.",
+"Cut and solo diagonally to the cone on the right.",
+"Kick pass to the receiver at the far cone.",
+"Receiver solos back and hand passes to the next player.",
+"Follow your kick to the far cone, keep it going."
+]
+},
+"633/1": {
+"code": "Football",
+"lines": [
+"360 Point Scoring Game. Half of each team on Side A, half on Side B.",
+"Red start on Side A, 2 passes, work it outside the circle, then a point.",
+"Shot taken, play switches straight to Side B.",
+"Side B gather it inside the circle, work it outside, shoot back over.",
+"Back and forth, nonstop, a point for every score over the bar."
+]
+},
+"634/1": {
+"code": "Football",
+"lines": [
+"4 Corner Diagonal Kicking Drill. 1 loops round the cone and kicks diagonally to 2.",
+"2 times the run round their cone and catches on the move.",
+"2 solos across and hand passes to 3 coming round the cone.",
+"3 kicks diagonally to 4, who catches on the move.",
+"4 solos across and hand passes to 1, keep it moving.",
+"Follow your pass to the back of that line."
+]
+},
+"635/1": {
+"code": "Football",
+"lines": [
+"Backs and Forwards. Inside forwards swap sides. Coach feeds a high ball in.",
+"Forwards react and work a score.",
+"Coach changes the picture, a low ball into space.",
+"Backs tackle or intercept, then give it back to the coach.",
+"Or start from the keeper's kickout to the midfielders.",
+"Midfield feeds the half-forwards, react and work a score."
+]
+},
+"636/1": {
+"code": "Football",
+"lines": [
+"GAA 15 Dynamic Warmup. Phase 1, jog up the inside with dynamic stretches.",
+"High knees, heel flicks, groin openers, arm circles.",
+"Jog back down the outside and rejoin your line.",
+"Phase 2, body control and strength.",
+"Walking lunges and squats up the inside, controlled.",
+"Jog back down the outside.",
+"Phase 3, accelerations and cutting.",
+"Sprint up the inside, plant hard and cut at the top cone.",
+"Decelerate down the outside and rejoin."
+]
+},
+"637/1": {
+"code": "Hurling",
+"lines": [
+"Wall Ball, Hurling. Player 1 strikes the sliotar against the wall.",
+"Player 2 moves forward to catch the rebound.",
+"Player 2 strikes it back against the wall.",
+"Player 3 collects and strikes, keep the rotation going."
+]
+},
+"638/1": {
+"code": "Football",
+"lines": [
+"Two versus two Transition Game. Club colour 1 and 2 attack white 1 and 2.",
+"Give and go to break the line.",
+"Score, club colour turn straight round to defend.",
+"White 3 and 4 come on to attack. White 1 and 2 step out.",
+"Turnover, white defend, club colour 3 and 4 come on.",
+"Attack, defend, swap out, keep it going."
+]
+},
+"639/1": {
+"code": "Football",
+"lines": [
+"4 Goal Game. Four versus four in the middle, one target player in each box.",
+"Kick it in, the box player catches on the run and carries straight out, the passer runs straight in.",
+"Play on, reds keep scoring until whites win it back.",
+"Whites win it back with a tackle.",
+"Whites go for their own boxes, same again."
+]
+},
+"640/1": {
+"code": "Football",
+"lines": [
+"Tackle Boxes. Attacker shows for the ball from a corner.",
+"Defender works hard to tackle.",
+"Move it on to another corner, never back to the passer.",
+"Keep showing, keep moving the ball.",
+"Defender wins it, turnover.",
+"Work 1 minute, then switch roles and rotate the corners."
+]
+},
+"641/1": {
+"code": "Football",
+"lines": [
+"Shooting Drill. 6 solos across and hand passes to 4.",
+"4 kicks up to 1, leading out from the top cone.",
+"1 takes it on the move and turns for goal.",
+"1 beats the coach and shoots.",
+"Rotate, 6 to the right line, 4 to the top, 1 to the start line.",
+"Next go straight away."
+]
+},
+"645/1": {
+"code": "Football",
+"lines": [
+"Shooting Circle, Phase 1. Hand pass to the wing player, arc round the cone for the pop pass.",
+"Hand pass to the front of the top queue, follow your pass.",
+"Top player hand passes to the far wing, arcs round for the pop pass.",
+"Kick a point at pace.",
+"Get the ball and join the back of the start queue."
+]
+},
+"645/2": {
+"code": "Football",
+"lines": [
+"Shooting Circle, Phase 2. Hand pass to the wing player, arc round the cone for the pop pass.",
+"Hand pass to the front of the top queue, follow your pass.",
+"Top player hand passes to the far wing, arcs round for the pop pass.",
+"Kick a point at pace.",
+"Get the ball and join the back of the start queue."
+]
+},
+"645/3": {
+"code": "Football",
+"lines": [
+"Shooting Circle, Phase 3. Hand pass to the wing player, arc round the cone for the pop pass.",
+"Hand pass to the front of the top queue, follow your pass.",
+"Top player hand passes to the far wing, arcs round for the pop pass.",
+"Kick a point with the shadow defender closing.",
+"Get the ball and join the back of the start queue."
+]
+},
+"645/4": {
+"code": "Football",
+"lines": [
+"Shooting Circle, Phase 4. Hand pass to the wing player, arc round the cone for the pop pass.",
+"Hand pass to the front of the top queue, follow your pass.",
+"Top player hand passes to the far wing, arcs round for the pop pass.",
+"Dummy right, go left past the defender, shoot for goal.",
+"Get the ball and join the back of the start queue."
+]
+},
+"646/1": {
+"code": "Football",
+"lines": [
+"Star Drill Handpassing, Phase 1. 1 hand passes across the star to 2, skipping a cone.",
+"1 follows the pass to the back of line 2.",
+"2 steps in off the cone and takes it on the run.",
+"2 hand passes straight on across to 3 and follows it.",
+"3 to 4, 4 to 5, 5 back to 1.",
+"Keep it going round the star."
+]
+},
+"646/2": {
+"code": "Football",
+"lines": [
+"Star Drill Handpassing, Phase 2. Ball 1 starts at cone 1, same as before.",
+"Ball 2 starts at cone 3, half a beat later.",
+"Both go the same way round, 1, 2, 3, 4, 5.",
+"Same rules, take it on the run, follow your pass.",
+"Keep both balls moving."
+]
+},
+"646/3": {
+"code": "Football",
+"lines": [
+"Star Drill Handpassing, Phase 3. Three balls, start at cones 1, 3 and 5.",
+"Each starts a third of a beat after the one before.",
+"All three go the same way round.",
+"Only pass when your receiver has stepped in.",
+"Fast hands, keep all three going."
+]
+},
+"647/1": {
+"code": "Football",
+"lines": [
+"Endzone Possession Game. Keep possession in the main grid with hand passes and kick passes.",
+"No camping, attackers can't wait in the end zone before the pass.",
+"Score, pass to a team-mate who times a run into an end zone and catches it.",
+"Defenders win it? Play goes straight the other way."
+]
+},
+"648/1": {
+"code": "Football",
+"lines": [
+"Backs and Forwards Drill, Phase 1, one versus one. Coach calls one number, \"1!\"",
+"Defender rounds the cone nearest the goal, attacker the one furthest away.",
+"Coach feeds the attacker on the run.",
+"One versus one, attacker takes on the defender.",
+"Score on the run.",
+"Reset, next call."
+]
+},
+"648/2": {
+"code": "Football",
+"lines": [
+"Backs and Forwards Drill, Phase 2, three versus three. Coach calls three numbers, \"1, 4, 5!\"",
+"Defenders round the near cone, attackers the far cone.",
+"Coach feeds the first attacker.",
+"Three versus three, pass and keep moving.",
+"Give and go past your defender.",
+"Work it to the free player and score.",
+"Reset, next call."
+]
+},
+"649/1": {
+"code": "Football",
+"lines": [
+"Tackle Drill Basics, Phase 1. Drop into a low tackling stance, chest up, hands up.",
+"Backpedal across to the next cone, still facing up the pitch.",
+"Quick feet at each cone, drive across with the legs, never stop.",
+"Next player goes when the one ahead reaches the second cone.",
+"After the last cone, turn and sprint back up the outside.",
+"Straight back in at the start, keep the line moving."
+]
+},
+"649/2": {
+"code": "Football",
+"lines": [
+"Tackle Drill Basics, Phase 2. Attacker on the line between the top cones, defender 2 metres in front.",
+"The defender touches the attacker's chest to start.",
+"The attacker drives for the bottom cones, staying inside the grid.",
+"The defender shuffles over and back, side to side, body in the way.",
+"The attacker dips the shoulder and pushes past.",
+"Attack, then defend, the attacker runs back to the defender spot, the defender joins the line.",
+"Next attacker goes, and on it goes."
+]
+},
+"649/3": {
+"code": "Football",
+"lines": [
+"Tackle Drill Basics, Phase 3. Attacker on the line with the ball, defender 2 metres in front.",
+"The defender touches the attacker's chest to start.",
+"The attacker drives for the bottom cones, staying inside the grid.",
+"The defender shuffles over and back, side to side, body in the way.",
+"Bounce or solo going past, dip the shoulder and push through.",
+"Attack, then defend, run back round the outside, hand pass to the next attacker and step in to defend.",
+"Next attacker goes, and on it goes."
+]
+},
+"650/1": {
+"code": "Football",
+"lines": [
+"Wall Ball in Pairs. Player A kicks the ball against the wall.",
+"Player B steps up and catches the rebound on the move.",
+"Player B kicks it straight back off the wall for player A.",
+"Pass and drop back, step up and catch, keep it going for 2 minutes."
+]
+},
+"651/1": {
+"code": "Football",
+"lines": [
+"Basic Agility Station. On the coach's call, the first player goes.",
+"Fast feet through the cones.",
+"Sprint past the last cone to the coach.",
+"Jog back round the outside to the end of the line.",
+"Next player goes as the one in front finishes."
+]
+},
+"657/1": {
+"code": "Soccer",
+"lines": [
+"Rondo four versus one. 4 on the edges keep the ball from the defender in the middle.",
+"Pass on the ground and slide along your line for an angle.",
+"Count passes, 10 in a row scores a point.",
+"Defender wins it, the player who lost it swaps into the middle."
+]
+},
+"658/1": {
+"code": "Soccer",
+"lines": [
+"Passing Through Gates. Pairs with a ball each move round the area together.",
+"Pass through a gate to your partner, 1 point.",
+"Run onto the pass and dribble on to find another gate.",
+"You can't use the same gate twice in a row.",
+"Play for 60 seconds, the pair with the most points wins."
+]
+},
+"659/1": {
+"code": "Soccer",
+"lines": [
+"Cone Slalom Dribble. Groups of 3 or 4 behind the start cone, a line of 6 cones 2 metres apart.",
+"First player dribbles in and out of the cones to the end.",
+"Turn at the last cone and dribble straight back.",
+"Pass to the next player, who goes straight away.",
+"Join the back of your line, a relay against the other groups."
+]
+},
+"660/1": {
+"code": "Soccer",
+"lines": [
+"One versus one to Goal. Attackers at the far end, defenders beside the goal.",
+"The defender passes to the attacker and steps out to defend.",
+"The attacker tries to beat the defender and score.",
+"If the defender wins it, they dribble out over the attacker's line.",
+"Swap lines after each go."
+]
+},
+"661/1": {
+"code": "Soccer",
+"lines": [
+"Shooting from the Edge. Players 1 and 2 at the cones outside the box, 3 behind with the balls, a keeper in goal.",
+"Player 3 passes to Player 1 at the left cone.",
+"Player 2 runs from the right cone to the edge of the box.",
+"Player 1 passes into Player 2's run.",
+"Player 2 shoots first time or after one touch.",
+"Rotate one place after each shot."
+]
+},
+"662/1": {
+"code": "Soccer",
+"lines": [
+"Triangle Passing. Groups of 4 to 6 at 3 cones in a triangle, 10 metres apart.",
+"Pass from A to B, then follow your pass.",
+"B receives, turns and passes to C, then follows.",
+"C passes back to A and follows.",
+"Keep the ball moving. Change direction after 2 minutes."
+]
+},
+"663/1": {
+"code": "Soccer",
+"lines": [
+"Crossing and Finishing. A wide player on the wing, 2 strikers outside the box, a keeper in goal.",
+"The wide player dribbles down the wing to the cone.",
+"Both strikers attack the box, one to the near post, one to the far post.",
+"The wide player crosses.",
+"Finish first time, then the other wing goes."
+]
+},
+"664/1": {
+"code": "Soccer",
+"lines": [
+"Three versus two Counter Attack. 3 attackers at halfway, 2 defenders and a keeper in the half.",
+"The coach plays the ball to the attackers.",
+"The attackers have 10 seconds to score against the 2 defenders.",
+"If the defenders win it, they score by dribbling over halfway.",
+"Rotate roles after each attack."
+]
+},
+"665/1": {
+"code": "Soccer",
+"lines": [
+"Endzone Possession. Teams keep possession in the middle area.",
+"Players cannot wait in the end zone before the pass.",
+"Score by passing to a team-mate who runs into the end zone and controls the ball.",
+"After a score, the other team starts from their own end zone."
+]
+},
+"666/1": {
+"code": "Soccer",
+"lines": [
+"Heading Pairs. Pairs 5 metres apart, one ball per pair.",
+"Player A throws the ball underarm to player B's forehead.",
+"Player B steps in and heads it back into player A's hands.",
+"Swap after 5 headers.",
+"Then head it back down to the thrower's feet."
+]
+},
+"667/1": {
+"code": "Soccer",
+"lines": [
+"4 Goal Game. Two teams, a small goal (2 cones 2 metres apart) in each corner.",
+"Attack the 2 goals at the far end, defend the 2 at your end.",
+"Score by passing or dribbling through either goal.",
+"No goalkeepers.",
+"After a score, the other team restarts from their own end line."
+]
+},
+"668/1": {
+"code": "Soccer",
+"lines": [
+"Press in Threes. Three versus three in the area, a neutral at each end who plays for the team with the ball.",
+"Keep the ball on the ground, use the neutrals to keep it.",
+"Defenders hold their shape until a trigger, a pass to the side line or a bad touch.",
+"On the trigger, press together, nearest goes, the other two cut off the passes.",
+"Win it and you keep it, now the other team presses."
+]
+},
+"669/1": {
+"code": "Soccer",
+"lines": [
+"First Touch Box. Pairs, the server 10 metres away with the ball, the receiver in a 3 metre box.",
+"The server passes into the box and calls a side.",
+"Take your first touch out of that side of the box.",
+"Pass back to the server and get back into the box.",
+"Swap roles after 10 goes."
+]
+},
+"670/1": {
+"code": "Soccer",
+"lines": [
+"Goalkeeper Shot Stopping. A keeper in goal, 3 shooters on cones 12 metres out, left, centre and right.",
+"The coach calls a number and that player shoots.",
+"Keeper, set your feet before the shot and get your body behind the ball.",
+"Push the save away wide of the posts.",
+"Back to the middle of the goal before the next shot."
+]
+},
+"671/1": {
+"code": "Soccer",
+"lines": [
+"One versus one Defending Channel. A channel 10 metres wide and 20 metres long. Defender at the top end, attacker at the bottom.",
+"The defender passes to the attacker and closes them down.",
+"Close down fast, then slow down as you arrive, side on, low, on your toes.",
+"Attacker scores by dribbling over the defender's end line.",
+"Defender wins by tackling or forcing the ball out.",
+"Swap roles each go."
+]
+},
+"672/1": {
+"code": "Soccer",
+"lines": [
+"Ball Warm-up. Everyone dribbles freely round the area with a ball.",
+"Coach calls \"Sole!\", roll the ball with the sole.",
+"Coach calls \"Turn!\", change direction.",
+"Coach calls \"Stop!\", stop the ball dead.",
+"Then in pairs, pass and move round the area.",
+"Finish with light dynamic stretches."
+]
+},
+"673/1": {
+"code": "Soccer",
+"lines": [
+"Traffic Lights. Everyone dribbles round the area with a ball.",
+"Green, dribble fast.",
+"Amber, slow down, small touches.",
+"Red, stop the ball with your sole.",
+"Last to stop does 5 toe taps.",
+"Add new colours as they learn them."
+]
+},
+"674/1": {
+"code": "Soccer",
+"lines": [
+"Overlap two versus one. 2 attackers versus 1 defender in a wide channel with a small goal.",
+"The winger dribbles straight at the defender.",
+"The full-back calls \"Round!\" and overlaps round the outside at full speed.",
+"The winger draws the defender and slips the pass into the runner's stride.",
+"The full-back scores in the small goal (or crosses).",
+"If the defender goes with the runner, drive inside and shoot."
+]
+},
+"675/1": {
+"code": "Soccer",
+"lines": [
+"Square Passing Follow. A 12 metre square, a player at each cone and 2 at the first cone.",
+"Pass to the player at the next cone and follow your pass.",
+"Receive across your body, on the move, facing the next cone.",
+"Pass on and follow, join the back at the next cone.",
+"Change direction after 90 seconds."
+]
+},
+"676/1": {
+"code": "Football",
+"lines": [
+"Build Up From the Back. Goalkeeper, 4 defenders and 2 midfielders against 4 pressing attackers.",
+"The goalkeeper starts with the ball.",
+"Score by passing or dribbling through a target gate on halfway.",
+"The pressing team scores in the big goal if they win the ball.",
+"Reset with the goalkeeper after each score."
+]
+},
+"677/1": {
+"code": "Rugby",
+"lines": [
+"Tag Rugby four versus four. Attack runs at the defence with the ball.",
+"Tag pulled, stop and pass within 3 seconds.",
+"Pass sideways or backwards to the support runner.",
+"Use the space out wide and score the try."
+]
+},
+"678/1": {
+"code": "Rugby",
+"lines": [
+"Hands Up Passing Lines. Jog forward together, level and slightly deep.",
+"Pass along the line, hands up to receive.",
+"End player, straight back the other way.",
+"Line re-aligns so every pass goes backwards."
+]
+},
+"679/1": {
+"code": "Rugby",
+"lines": [
+"Two versus one Overlap. Carrier runs at the defender's inside shoulder.",
+"Defender commits, pass to the support player.",
+"Try!",
+"Second go. The defender drifts, so the carrier steps inside and scores."
+]
+},
+"680/1": {
+"code": "Rugby",
+"lines": [
+"Three versus two Attack. Attack from the 22, defenders up from the try line.",
+"Carrier fixes a defender and passes.",
+"Next carrier fixes the second defender.",
+"The extra player scores out wide."
+]
+},
+"681/1": {
+"code": "Rugby",
+"lines": [
+"Tackle Technique. On knees, cheek to cheek on the shield, ring the arms, hold.",
+"Walking carrier, step in and complete the tackle.",
+"Jogging carrier, drive through and finish the tackle.",
+"Swap after 5 tackles."
+]
+},
+"682/1": {
+"code": "Rugby",
+"lines": [
+"Ruck Clear-out. Carrier down, ball placed back.",
+"First support player clears the shield off the ball.",
+"Scrum-half picks up and passes away.",
+"Carrier back up and running onto the pass."
+]
+},
+"683/1": {
+"code": "Rugby",
+"lines": [
+"Sidestep Gates. Run straight at the first defender.",
+"Step off one foot and change direction past them.",
+"Straight at the next defender, step the other way.",
+"Through all three gates to score."
+]
+},
+"684/1": {
+"code": "Football",
+"lines": [
+"Support Lines Pop Pass. Carrier, 2 support runners and a shield holder in the channel.",
+"The carrier runs into the shield and turns to present the ball.",
+"The first support runner hits a short line and takes a pop pass.",
+"The second runner stays deeper for a second pop or a wider pass.",
+"Finish with a try."
+]
+},
+"685/1": {
+"code": "Football",
+"lines": [
+"Grid Passing Warm-up. Groups of 4 to 6 in a 10 metre square, 1 ball per group.",
+"Jog around inside the grid, passing to any team-mate.",
+"The receiver calls their name before the pass.",
+"Every 30 seconds add a rule, pass left only, pass right only.",
+"Finish with dynamic stretches."
+]
+},
+"686/1": {
+"code": "Football",
+"lines": [
+"Rats and Rabbits. Two teams in pairs facing each other across the centre line, 1 metre apart.",
+"The coach calls 'Rats!' or 'Rabbits!'.",
+"The called team chases. The other team turns and runs to their safe line.",
+"A tag before the safe line scores a point.",
+"Back to the centre and listen for the next call."
+]
+},
+"687/1": {
+"code": "Football",
+"lines": [
+"Touch Rugby five versus five. Two teams of 5. Score over the far try line.",
+"A two-handed touch is a tackle.",
+"The carrier places the ball. A team-mate picks it up and passes on.",
+"Defenders retreat 5 metres after each touch.",
+"Score a try over the far line.",
+"After 6 touches the ball turns over."
+]
+},
+"688/1": {
+"code": "Football",
+"lines": [
+"Defensive Line Speed. 4 defenders on a line 10 metres from 4 attackers and a scrum-half.",
+"On the scrum-half's pass, the defence moves up together.",
+"Mark the attacker opposite you. No gaps in the line.",
+"A tag stops the attack.",
+"Reset and go again."
+]
+},
+"689/1": {
+"code": "Football",
+"lines": [
+"Kick and Chase. Kicker and 2 chasers at one end. A receiver in the receiving zone.",
+"The kicker puts up a high kick into the zone.",
+"Chasers sprint to arrive as the ball lands.",
+"The receiver calls 'Mark' or 'My ball' and catches.",
+"Chasers compete for the ball or tag the receiver.",
+"Rotate roles."
+]
+},
+"690/1": {
+"code": "Football",
+"lines": [
+"Goal Kicking. Kicker with a tee 15 metres out in front of the posts. Retriever behind the posts.",
+"Place the ball on the tee and step back into your routine.",
+"Kick at the posts.",
+"Score 1 point for over, 3 for over the middle.",
+"After each success move the cone wider or further back.",
+"Same routine every kick."
+]
+},
+"691/1": {
+"code": "Football",
+"lines": [
+"Offload Through Contact. Groups of 3 and a shield holder in the channel.",
+"The carrier runs into the shield at an angle.",
+"On contact keep the arms free and offload to the support runner.",
+"The support runner hits the line at pace and runs on to score.",
+"Rotate roles."
+]
+},
+"692/1": {
+"code": "Football",
+"lines": [
+"Breakdown two versus two. 2 attackers versus 2 defenders in a 10 metre grid.",
+"The coach rolls the ball to the attackers, who run at the defenders.",
+"The tackle happens and both pairs compete for the ball.",
+"Attack wins by clearing out and passing away.",
+"Defence wins with a steal or a turnover.",
+"Play 3 rounds, then swap."
+]
+},
+"693/1": {
+"code": "Football",
+"lines": [
+"Spin Pass Pairs. Pairs 5 metres apart, one ball per pair.",
+"Stand side on and spin pass to your partner's hands.",
+"Partner catches and spins it back.",
+"After 10 each, take a step back.",
+"Then pass on the move, jogging side by side."
+]
+},
+"694/1": {
+"code": "Football",
+"lines": [
+"Lineout Throw and Catch. Hooker, 3 jumpers (front, middle, back) and a scrum-half, 15 metres in from the touchline.",
+"Jumpers move to the called spot.",
+"The hooker throws in straight down the middle of the lineout.",
+"The catcher takes it two-handed and delivers to the scrum-half.",
+"The scrum-half passes away.",
+"New call, front, middle or back."
+]
+},
+"695/1": {
+"code": "Football",
+"lines": [
+"Kick Return Counter. 3 receivers in the back field. 3 chasers with the coach at the far end.",
+"The coach kicks the ball long to the receivers.",
+"Receivers catch and counter-attack together.",
+"Chasers try to tag the carrier.",
+"Score a try over the chasers' end line."
+]
+},
+"696/1": {
+"code": "Football",
+"lines": [
+"Continuity Waves. Waves of 4 attackers. 2 defenders in the middle, 2 more waiting.",
+"The first wave attacks the 2 defenders and scores at the far line.",
+"A tag means the carrier must pass immediately.",
+"As soon as they score, the next wave goes the other way against 2 new defenders.",
+"Keep the waves going for 3 minutes."
+]
+},
+"697/1": {
+"code": "Hurling \u00b7 Camogie",
+"lines": [
+"Agility Jab and Strike, Phase 1. On the signal, sprint to the cone straight ahead.",
+"Backpedal diagonally to the second cone on the right.",
+"Accelerate forward out of the turn towards the sliotar.",
+"Jab lift the sliotar on the move.",
+"Strike on the run towards the posts.",
+"The next player goes as soon as you backpedal. Jog back round the outside."
+]
+},
+"697/2": {
+"code": "Hurling \u00b7 Camogie",
+"lines": [
+"Agility Jab and Strike, Phase 2. Same start, sprint, backpedal, drive to the sliotar.",
+"Jab lift on the move.",
+"Beat the defender off either side.",
+"Strike on the run and score.",
+"Swap, the attacker defends next, the defender jogs back to the line."
+]
+},
+"703/1": {
+"code": "Football",
+"lines": [
+"Astro seven versus seven Roll On, Roll Off. Two teams play seven versus seven, coaches in goal. The third team waits on the sideline.",
+"First to 3 scores stays on, club colour lead by two scores to one.",
+"Club colour work the third score.",
+"Losers roll off, the third team rolls straight on.",
+"Fast transition, straight back into it."
+]
+},
+"704/1": {
+"code": "Hurling \u00b7 Camogie",
+"lines": [
+"Diagonal Delivery, Phase 1. Goalkeeper stick passes out to player A.",
+"B runs past to take the ball off A's shoulder.",
+"Player A pops the hand pass to B.",
+"B strikes the long diagonal delivery to C.",
+"C catches on the run and passes to D, the forward.",
+"D takes it at pace and strikes the point on the run."
+]
+},
+"704/2": {
+"code": "Hurling \u00b7 Camogie",
+"lines": [
+"Diagonal Delivery, Phase 2. Goalkeeper stick passes out to player A.",
+"B runs past to take the ball off A's shoulder.",
+"Player A pops the hand pass to B.",
+"B strikes the long diagonal delivery to C.",
+"C catches on the run and passes to D, the forward.",
+"D takes it at pace and strikes the point on the run."
+]
+},
+"704/3": {
+"code": "Hurling \u00b7 Camogie",
+"lines": [
+"Diagonal Delivery, Phase 3. Goalkeeper stick passes into the right box.",
+"Players A and B keep it two versus one, jink, dummy, pass and move.",
+"B strikes the diagonal across to the left box.",
+"Players C and D keep it two versus one, sidestep past the defender.",
+"C strikes the point."
+]
+},
+"706/1": {
+"code": "Camogie",
+"lines": [
+"Circle In, Circle Out. Coach calls the skill, hand pass.",
+"Run out to any outside player and take it on the run.",
+"Give it straight back and curve away.",
+"Back through the middle, out to a different player.",
+"Swap inside and outside every 60 to 90 seconds."
+]
+},
+"707/1": {
+"code": "Camogie",
+"lines": [
+"Four versus two Rondo. The four keep the ball from the two in the middle.",
+"Keep moving along your side and take it on the run.",
+"Intercepted, the passer goes into the middle straight away.",
+"Keep width and use all of the square."
+]
+},
+"708/1": {
+"code": "Camogie",
+"lines": [
+"4 Goal Game. The coach throws the sliotar in.",
+"Both teams can score in any of the four goals.",
+"Backs score, they keep the ball and attack a goal at the other end.",
+"Forwards win it back.",
+"Forwards score, the ball restarts with the Backs.",
+"Play for a set time and keep the score."
+]
+},
+"709/1": {
+"code": "Camogie",
+"lines": [
+"Backs versus Forwards. The coach plays the ball in to the Forwards around the 45.",
+"Forwards take it on the run and work a score.",
+"Next ball, the Backs read it and win it.",
+"Backs work it out through a gate on the 65.",
+"Straight back to the coach, next ball in.",
+"Forwards work a goal."
+]
+},
+"711/1": {
+"code": "Football",
+"lines": [
+"React and Compete. A feeder throws a high ball into the middle for A and B to contest.",
+"Catch it clean and drop it straight away. If it breaks, the contest is over.",
+"Both sprint round an outside cone while the retriever clears the ball.",
+"Any feeder throws the next ball, react to whichever cone it comes from.",
+"Feeders talk to each other so the next ball comes in quickly.",
+"Rotate feeders, competitors and retriever after a set number of feeds."
+]
+},
+"712/1": {
+"code": "Camogie",
+"lines": [
+"First Touch Low Ball, Phase 1. Strike a low ball along the ground to the player opposite.",
+"She attacks the ball, first touch into the hand on the run.",
+"She delivers it low straight back and stays on her side.",
+"Keep it going, tight control, quick hands."
+]
+},
+"712/2": {
+"code": "Camogie",
+"lines": [
+"First Touch Low Ball, Phase 2. The front player strikes a low ball across to the pair opposite.",
+"The front player opposite attacks it, first touch into the hand.",
+"She delivers it low back across, then peels off behind her partner.",
+"Her partner steps up and attacks the next ball.",
+"Always going forward on to the ball, two minutes flat out, break, repeat."
+]
+},
+"713/1": {
+"code": "Camogie",
+"lines": [
+"High Catch, Phase 1. Strike a high delivery across to the pair opposite.",
+"The front player attacks it, high catch on the run.",
+"She strikes a high ball straight back, then peels off behind her partner.",
+"Her partner steps up for the next one. Alternate the strike."
+]
+},
+"713/2": {
+"code": "Camogie",
+"lines": [
+"High Catch, Phase 2. A good high ball across, the delivery is never contested.",
+"Both girls at the far end attack it and contest the catch.",
+"Whoever wins it delivers the next high ball back across.",
+"Both drop back to their end, ready for the next ball."
+]
+},
+"713/3": {
+"code": "Camogie",
+"lines": [
+"High Catch, Phase 3. The keepers take turns to puck out to one of the two versus two groups.",
+"Both pairs attack the puck out, win it.",
+"The pair that wins it attacks the goal and shoots on the run.",
+"Next puck out goes to the next group.",
+"Win it, or break it to your partner.",
+"Give and go, then shoot. Keep the score."
+]
+},
+"714/1": {
+"code": "Football",
+"lines": [
+"Give and Go Shooting. On the whistle, 1 hand passes back to 2 and sets off for goal.",
+"2 kicks a long ball in to 3.",
+"3 comes to meet it, catches on the run and gives it to 1.",
+"1 takes it at pace and shoots, first team to score wins.",
+"Rotate, 1 to cone 3, 3 to cone 2, 2 to cone 1."
+]
+},
+"715/1": {
+"code": "Football",
+"lines": [
+"One versus one Beat Your Marker, Break past the player. The attacker carries the ball at the defender, who comes out to meet her.",
+"Sell a dummy one way and break past the other side, ball held tight.",
+"The defender stays side on and low, and tries to turn her or win a clean tackle.",
+"Carry the ball over the far end line to score."
+]
+},
+"715/2": {
+"code": "Football",
+"lines": [
+"One versus one Beat Your Marker, Move for the ball played in. Attacker and defender set off together up the middle of the channel.",
+"The coach plays a ball in, the attacker moves to meet it and takes it on the run.",
+"The defender contests it. The attacker wins it, turns and goes for the end line."
+]
+},
+"715/3": {
+"code": "Football",
+"lines": [
+"One versus one Beat Your Marker, Lose your marker. The attacker makes a dummy run one way and pulls the defender with her.",
+"She checks back sharply into the space she made and calls for it.",
+"The coach plays it in. She takes it on the run and goes for the end line.",
+"Swap roles after every go. The next pair steps up."
+]
+},
+"716/1": {
+"code": "Football",
+"lines": [
+"Fill the Field. Six versus six, the team with the ball keeps a player in every lane.",
+"Stay wide and move up your lane into space.",
+"Work it across the lanes with hand and kick passes.",
+"Switch the play to the free lane.",
+"Make a run through the middle and take the score."
+]
+},
+"717/1": {
+"code": "Football",
+"lines": [
+"Three versus three Handling Games. Three versus three in each 20 metre square, 90 seconds a game.",
+"Square 1, high throw, high catch.",
+"Square 2, hip pass. Square 3, bounce pass.",
+"Square 4, hand pass.",
+"Receivers run onto every pass. White press and win it back."
+]
+},
+"718/1": {
+"code": "Football",
+"lines": [
+"Goal Getting, Phase 1. Left runner carries in and feeds the middle runner.",
+"Middle runner changes the direction of the attack.",
+"Right runner supports, left runner makes the decoy run.",
+"Pop it to the runner and finish on the run.",
+"Next three go."
+]
+},
+"718/2": {
+"code": "Football",
+"lines": [
+"Goal Getting, Phase 2. Left runner feeds the middle runner.",
+"Runners split, one inside, one wide.",
+"Middle runner picks the finisher and plays it inside.",
+"Inside runner finishes for a goal.",
+"Work both sides."
+]
+},
+"719/1": {
+"code": "Football",
+"lines": [
+"Create Space Game. Attacker on the 45 runs the ball in or kicks it.",
+"On the signal one pair from each station joins, four versus four.",
+"Wide men hold the lines and stretch the defence.",
+"Give-and-go to open the middle.",
+"Finish for a goal. A point only after 10 to 15 seconds.",
+"Turnover, white counter attack the goal on the 45."
+]
+},
+"720/1": {
+"code": "Football",
+"lines": [
+"Attack and Defence Shape Game. Two even teams. Red attack the top posts.",
+"Attack with depth and width, runs of width with pace.",
+"Swing it back inside, then a double swing.",
+"White press in shape, one pass away touch tight, two passes away out in front.",
+"Finish the move. Coaches stop it to fix body shape and lines."
+]
+},
+"721/1": {
+"code": "Football",
+"lines": [
+"Reverse Pass Quick Hands. 1 passes to 2.",
+"2 passes to A, who moves straight across the grid.",
+"Player A passes to B.",
+"Player 3 times his run in behind B and takes the reverse pass.",
+"3 passes to 4. 5, 4 and 6 do the same back."
+]
+},
+"722/1": {
+"code": "Football",
+"lines": [
+"Out of Corner Shooting. Ball kicked into the corner for the inside attacker to run onto.",
+"Two runners come from the middle on angled runs round the cones.",
+"Inside man plays the first runner in, who shoots.",
+"Inside man runs on, takes a ball from the coach and shoots.",
+"Deep runner takes a ball from the other coach and shoots. Rotate sides."
+]
+},
+"723/1": {
+"code": "Football",
+"lines": [
+"Attacking Set Up Game. Defence drops everyone behind the ball. Attack sets up wide, middle and round the arc.",
+"One player takes a ball off a cone and sets up the attack.",
+"Be patient, work it across the arc.",
+"Hard run down the wide channel, in and out passes.",
+"Spot the one versus one and score. If turned over, react and get 5 back."
+]
+},
+"724/1": {
+"code": "Football",
+"lines": [
+"30 Metre Pass Game. Eight versus eight, a score is a 30 metre kick pass caught clean.",
+"Hand pass and carry to work into position.",
+"Receivers get away from their marker into space.",
+"Kick it long. Catch it clean to score.",
+"Play to a set score or a time limit."
+]
+},
+"725/1": {
+"code": "Football",
+"lines": [
+"Game of 21. Six versus six round one set of posts. First to 21 scores.",
+"Work it and shoot from outside the 20 metre line.",
+"Players stay on their own side. The ball can go over and back.",
+"Go inside your semicircle to get the ball back, but no shooting from there.",
+"Extra scores for a block or a high catch."
+]
+},
+"726/1": {
+"code": "Football",
+"lines": [
+"Switch the Play Game. One goal. The pitch is split down the middle by markers.",
+"Work the ball on one side.",
+"Switch the play across the markers with a kick or fist pass.",
+"Only now can you shoot.",
+"Win the ball? Take it out through the gates before you attack."
+]
+},
+"727/1": {
+"code": "Football",
+"lines": [
+"See the Space Game. 50 metre square, a set of gates on each side.",
+"Score by carrying the ball through a set of gates.",
+"Never the same gates twice in a row, see the space.",
+"White, deny space, delay, the second tackler dispossesses.",
+"First team to 10."
+]
+},
+"728/1": {
+"code": "Football",
+"lines": [
+"Rapid Fire. 6 forwards versus 4 defenders. Coaches round the outside with 10 balls.",
+"A coach feeds a ball in from outside the semicircle.",
+"Forwards use quick hands to make the scoring chance.",
+"Next ball straight away, next-ball mentality.",
+"Defenders zone the space. Swap forwards and backs."
+]
+},
+"729/1": {
+"code": "Football",
+"lines": [
+"3 Zones to Win. Pitch in 3 zones, posts at each end.",
+"String 6 passes together, kick or hand pass.",
+"Only 6 in a row lets you move on to the next zone.",
+"Score in the last zone.",
+"A turnover starts the count again for the other team."
+]
+},
+"730/1": {
+"code": "Football",
+"lines": [
+"30 Seconds, 2-Ball Carrier. 10 metre square, Player 1 has two balls, Player 2 tackles.",
+"Player 1 moves towards all 4 sides, playing both balls.",
+"Player 2, near hand, shoulder, sternum, hip. Delay and hold up.",
+"No trips, tugs, hands on the back or wrong hand.",
+"30 seconds, then swap roles."
+]
+},
+"731/1": {
+"code": "Football",
+"lines": [
+"Point Shooting, 18-Shot Challenge, Phase 1. Two balls from the feeder, 21 metre left cone, left foot.",
+"Then the 21 metre right cone, right foot.",
+"Two balls from the feeder, 28 metre left cone, left foot.",
+"Then the 28 metre right cone, right foot.",
+"Two balls from the feeder, 35 metre left cone, left foot.",
+"Then the 35 metre right cone, right foot."
+]
+},
+"731/2": {
+"code": "Football",
+"lines": [
+"Point Shooting, 18-Shot Challenge, Phase 2. Shot 1, dummy left, accelerate, right foot.",
+"Shot 2, dummy left, accelerate, right foot.",
+"Shot 3, dummy left, accelerate, right foot.",
+"Shot 4, dummy right, accelerate, left foot.",
+"Shot 5, dummy right, accelerate, left foot.",
+"Shot 6, dummy right, accelerate, left foot."
+]
+},
+"731/3": {
+"code": "Football",
+"lines": [
+"Point Shooting, 18-Shot Challenge, Phase 3. Shot 1, Player 2 delivers. Score within 3 seconds.",
+"Shot 2, Player 3 delivers. Score within 3 seconds.",
+"Shot 3, Player 2 delivers. Score within 3 seconds.",
+"Shot 4, Player 3 delivers. Score within 3 seconds.",
+"Shot 5, Player 2 delivers. Score within 3 seconds.",
+"Shot 6, Player 3 delivers. Score within 3 seconds."
+]
+},
+"732/1": {
+"code": "Camogie",
+"lines": [
+"Win It, Keep It, Deliver to the Corner, Phase 1. In box A, play the ball into the four versus two.",
+"In box A, win it and keep it for 3 passes.",
+"Then deliver it long into corner B. The full forward runs hard into the space.",
+"2 forwards and 1 defender leave the box, the forwards drive into the space the full forward left.",
+"Three versus two, return pass, commit the defender, go for goal."
+]
+},
+"732/2": {
+"code": "Camogie",
+"lines": [
+"Win It, Keep It, Deliver to the Corner, Phase 2. Scoring zone, three versus two near goal. Outer box, two versus one.",
+"Long ball into the scoring zone. This time the defender wins it.",
+"The defender clears out into the two versus one box.",
+"Our 2 win it back and deliver again, play never stops.",
+"Attack the space, three versus two, go for goal."
+]
+},
+"733/1": {
+"code": "Camogie",
+"lines": [
+"Puck-Out Press, eight versus six, Phase 1. Forwards drop off to stop the long puck-out and invite the short one.",
+"Goalkeeper pucks short to the full-back line.",
+"Forwards press as a unit, close the nearest options, leave the 2 furthest away free.",
+"Win it back and score."
+]
+},
+"733/2": {
+"code": "Camogie",
+"lines": [
+"Puck-Out Press, eight versus six, Phase 2. Goalkeeper pucks short to the full-back line.",
+"Forwards press. The backs move it to the free player.",
+"Work it up the pitch with the spare players.",
+"Run it through a gate to score for the backs."
+]
+},
+"734/1": {
+"code": "Hurling",
+"lines": [
+"Solo Grid, Phase 1. 3 players at each corner of a 15 metre square.",
+"Two opposite corners go, solo diagonally across.",
+"Avoid each other in the middle. Hand-pass to the next player from two or three metres.",
+"Join the back of that line. The receiver goes straight back across."
+]
+},
+"734/2": {
+"code": "Hurling",
+"lines": [
+"Solo Grid, Phase 2. Add two more balls, all four corners go.",
+"Four players crossing the middle, heads up, avoid each other.",
+"Hand-pass to the next player from two or three metres and join the back of the line."
+]
+},
+"735/1": {
+"code": "Football",
+"lines": [
+"Weave and Shoot. Three lines on the forty-five, coaches just outside the twenty-one, and a keeper in goal. The first three go together, and the middle player has the ball.",
+"The middle player passes right, out in front of the runner, then loops round behind.",
+"The ball goes on to the left-hand runner. Always pass it in front, so they take it on the run.",
+"As the left runner crosses in front of the middle coach, pop it to the coach without breaking stride.",
+"The middle player keeps running, takes the return, and goes for goal past the keeper.",
+"The two outside runners take a ball from their coach on the run, and kick a point. One off the left, one off the right.",
+"Then the next three go straight away, and the first three jog back round the outside to the back of a different line."
+]
+}
+}

@@ -4,9 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Animated drill</title>
-<!-- Voiceover mock (Ken 2027-01-02): play.html + a Voice button. Shown only when drills/voice/settings.json
-     says on:true AND the game has voice/<game>/meta.json. Voice plays the spoken steps (Gemini TTS, older Dublin
-     voice recorded once) and the animation follows it: each step starts with its line at half speed, then holds. -->
+<!-- Voiceover (Ken 2027-01-02): a Voice button, off by default and remembered per phone (localStorage
+     cs_drill_voice). Shown only when drills/voice/settings.json says on:true (Ken's master switch) AND the game has
+     voice/<game>/meta.json with a recording for the phase whose step count matches (a coach's own engine, &e=, gets
+     none). The spoken lines (public.drill_voice_lines) were read once by Gemini TTS in the older Dublin voice; the
+     animation follows the audio: each step starts with its line at half speed, then holds until the line ends. -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -88,7 +90,7 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
     document.getElementById('title').textContent = E.title;
     const svg = document.getElementById('pitch'), bars = document.getElementById('bars'), tabs = document.getElementById('tabs');
     const capn = document.getElementById('capn'), capt = document.getElementById('capt'), capd = document.getElementById('capd');
-    let d, t = 0, playing = true, speed = 1, last = null, phase = E.phases[0].n, VM = null, voiceOn = false;
+    let d, t = 0, playing = true, speed = 1, last = null, phase = E.phases[0].n, VM = null, META = null, voiceOn = false;
     const au = new Audio(); au.preload = 'auto'; au.setAttribute('playsinline', '');
     const show = (tt) => {
       t = tt;
@@ -103,20 +105,32 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
       bars.innerHTML = d.steps.map(() => '<s></s>').join('');
       [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', +b.dataset.n === n));
       show(0);
+      if (META) voicePhase();
+    };
+    // Picks this phase's recording; hides the Voice button when there is none.
+    const voicePhase = () => {
+      const p = META.phases && META.phases[String(phase)];
+      VM = p && p.starts && (!p.steps || p.steps === d.steps.length) ? p : null;
+      const vB = document.getElementById('voice');
+      if (!VM) { au.pause(); vB.hidden = true; voiceOn = false; return; }
+      vB.hidden = false;
+      const src = `voice/${game}/${VM.file}?v=${encodeURIComponent(META.v || 1)}`;
+      if (!au.src.endsWith(src)) au.src = src;
+      if (voiceOn) { au.currentTime = 0; if (playing) au.play().catch(() => {}); }
     };
     if (E.phases.length > 1) {
       tabs.innerHTML = E.phases.map((p) => `<button data-n="${p.n}">${p.label}</button>`).join('');
-      tabs.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; if (voiceOn) document.getElementById('voice').click(); setPhase(+b.dataset.n); };
+      tabs.onclick = (e) => { const b = e.target.closest('button'); if (b) setPhase(+b.dataset.n); };
     }
     const playB = document.getElementById('play');
-    const setPlay = (p) => { playing = p; playB.textContent = p ? 'Pause' : 'Play'; playB.setAttribute('aria-pressed', p); if (voiceOn) { if (p) { if (au.ended) au.currentTime = 0; au.play(); } else au.pause(); } };
+    const setPlay = (p) => { playing = p; playB.textContent = p ? 'Pause' : 'Play'; playB.setAttribute('aria-pressed', p); if (voiceOn && VM) { if (p) { if (au.ended) au.currentTime = 0; au.play().catch(() => {}); } else au.pause(); } };
     // Voice time -> animation time: step k starts with line k, plays at half speed, then holds till the line ends.
     const animAt = (a) => { const st = d.stepStart; let k = 0; VM.starts.forEach((s, i) => { if (a >= s) k = i; }); const end = k + 1 < st.length ? st[k + 1] - 0.02 : d.duration; return Math.min(st[k] + Math.max(0, a - VM.starts[k]) * 0.5, end); };
     const seekStep = (k) => { au.currentTime = VM.starts[Math.max(0, Math.min(k, VM.starts.length - 1))]; show(animAt(au.currentTime)); };
     playB.onclick = () => setPlay(!playing);
     const cur = () => { let s = -1; d.stepStart.forEach((st, i) => { if (t >= st - 0.01) s = i; }); return s; };
-    document.getElementById('next').onclick = () => { if (voiceOn) { seekStep(cur() + 1); return; } setPlay(false); const s = cur(); show(s + 2 < d.stepStart.length ? d.stepStart[s + 2] - 0.01 : d.duration - 0.3); };
-    document.getElementById('prev').onclick = () => { if (voiceOn) { seekStep(cur() - 1); return; } setPlay(false); const s = cur(); show(s <= 0 ? 0 : d.stepStart[s - 1] + 0.01); };
+    document.getElementById('next').onclick = () => { if (voiceOn && VM) { seekStep(cur() + 1); return; } setPlay(false); const s = cur(); show(s + 2 < d.stepStart.length ? d.stepStart[s + 2] - 0.01 : d.duration - 0.3); };
+    document.getElementById('prev').onclick = () => { if (voiceOn && VM) { seekStep(cur() - 1); return; } setPlay(false); const s = cur(); show(s <= 0 ? 0 : d.stepStart[s - 1] + 0.01); };
     const slow = document.getElementById('slow');
     slow.onclick = () => { speed = speed === 1 ? 0.5 : 1; slow.setAttribute('aria-pressed', speed !== 1); };
     const tilt = document.getElementById('tilt');
@@ -127,17 +141,16 @@ html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,s
       last = now; requestAnimationFrame(loop);
     };
     setPhase(phase);
-    // Voice: only when switched on site-wide and this game (first phase) has a recording.
+    // Voice: only when switched on site-wide and this game has a recording (not for a coach's own engine).
     const vB = document.getElementById('voice'), vtip = document.getElementById('vtip');
     const setVoice = (on) => {
-      voiceOn = on; vB.setAttribute('aria-pressed', on); try { localStorage.setItem('cs_drill_voice', on ? '1' : '0'); } catch (e) { /* */ }
-      vtip.textContent = on ? 'Sound on, and the silent switch off' : '';
-      if (on) { if (E.phases.length > 1 && phase !== E.phases[0].n) setPhase(E.phases[0].n); au.currentTime = 0; show(0); setPlay(true); }
-      else { au.pause(); show(0); setPlay(true); }
+      voiceOn = on && !!VM; vB.setAttribute('aria-pressed', voiceOn); try { localStorage.setItem('cs_drill_voice', voiceOn ? '1' : '0'); } catch (e) { /* */ }
+      vtip.textContent = voiceOn ? 'Sound on, and the silent switch off' : '';
+      au.pause(); au.currentTime = 0; show(0); setPlay(true);
     };
     vB.onclick = () => setVoice(!voiceOn);
-    Promise.all([fetch('voice/settings.json', { cache: 'no-store' }).then((r) => r.json()), fetch(`voice/${game}/meta.json`, { cache: 'no-store' }).then((r) => r.json())])
-      .then(([cfg, m]) => { if (!cfg || !cfg.on || !m || !m.starts) return; VM = m; au.src = `voice/${game}/${m.file}`; vB.hidden = false;
+    if (!q.get('e')) Promise.all([fetch('voice/settings.json', { cache: 'no-store' }).then((r) => r.json()), fetch(`voice/${game}/meta.json`, { cache: 'no-store' }).then((r) => r.json())])
+      .then(([cfg, m]) => { if (!cfg || !cfg.on || !m || !m.phases) return; META = m; voicePhase(); if (!VM) return;
         // iPhone only plays sound after a tap, so a remembered 'on' shows the button lit and waits for Play.
         let was = '0'; try { was = localStorage.getItem('cs_drill_voice') || '0'; } catch (e) { /* */ }
         if (was === '1') { voiceOn = true; vB.setAttribute('aria-pressed', true); vtip.textContent = 'Tap Play to hear the voice'; setPlay(false); show(0); } })

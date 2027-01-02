@@ -1,0 +1,26 @@
+import json,os,subprocess,wave,sys
+d=json.load(open('/tmp/vo/lines.json'))
+OUT='/home/user/coachsmart/website/drills/voice'
+GAP=0.35; LEAD=0.3; V=1
+games={}
+for k in d: games.setdefault(k.split('/')[0],[]).append(k)
+built=[]
+for g,ks in games.items():
+    if g=='735': continue
+    if not all(os.path.exists(f"/tmp/vo/clips/{k.replace('/','-')}-{i}.wav") for k in ks for i in range(len(d[k]['lines']))): continue
+    meta={'voice':'en-ie-training-8','v':V,'phases':{}}
+    os.makedirs(f'{OUT}/{g}',exist_ok=True)
+    for k in ks:
+        ph=k.split('/')[1]; n=len(d[k]['lines']); starts=[]; t=LEAD
+        args=['ffmpeg','-y','-loglevel','error','-f','lavfi','-t',str(LEAD),'-i','anullsrc=r=24000:cl=mono']
+        for i in range(n):
+            f=f"/tmp/vo/clips/{k.replace('/','-')}-{i}.wav"; w=wave.open(f); du=w.getnframes()/w.getframerate(); w.close()
+            starts.append(round(t,3)); t+=du+GAP
+            args+=['-i',f,'-f','lavfi','-t',str(GAP),'-i','anullsrc=r=24000:cl=mono']
+        cnt=1+2*n
+        args+=['-filter_complex',''.join(f'[{i}:a]' for i in range(cnt))+f'concat=n={cnt}:v=0:a=1[o]','-map','[o]','-c:a','libmp3lame','-b:a','64k',f'{OUT}/{g}/p{ph}.mp3']
+        subprocess.run(args,check=True)
+        meta['phases'][ph]={'file':f'p{ph}.mp3','starts':starts,'total':round(t,3),'steps':n}
+    json.dump(meta,open(f'{OUT}/{g}/meta.json','w'))
+    built.append(g)
+print('built',built)
