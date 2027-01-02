@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex">
+<title>Pick a voice</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+body{margin:0;font-family:"DM Sans",system-ui,sans-serif;color:#14181b;background:#fff}
+.w{max-width:520px;margin:0 auto;padding:22px 18px 40px}
+h1{font-size:24px;margin:0 0 4px}p{color:#6b7078;margin:0 0 18px;font-size:15px;line-height:1.4}
+button{display:flex;align-items:center;gap:14px;width:100%;text-align:left;margin:0 0 10px;padding:14px 16px;border-radius:16px;border:1px solid #dfe3ea;background:#fff;font:inherit;color:inherit}
+button i{font-style:normal;flex:none;width:40px;height:40px;border-radius:50%;background:#87c232;color:#fff;display:grid;place-items:center;font-weight:700}
+button b{display:block;font-size:17px}button span{font-size:14px;color:#6b7078}
+button.on{border-color:#87c232;background:#f3f9ea}
+</style></head><body><div class="w">
+<h1>Pick a voice</h1>
+<p>The first line of Weave and Shoot in each voice. Sound on, silent switch off. Options 1 to 5 ask for a soft, light, neutral Irish accent.</p>
+<div id="list"></div></div>
+<audio id="au" playsinline></audio>
+<script>
+const V = [['current', 'Now', 'Older Dublin man, as recorded today'],
+  ['en-ie-training-8', '1', 'Same older man, asked to be softer'],
+  ['en-ie-tutor-2', '2', 'Older man, warm tutor (64)'],
+  ['en-ie-storyteller-2', '3', 'Man, relaxed (39)'],
+  ['en-ie-podcaster-7', '4', 'Man, approachable (39)'],
+  ['en-ie-techagent-1', '5', 'Man, calm and reassuring (41)']];
+const au = document.getElementById('au'), L = document.getElementById('list');
+L.innerHTML = V.map(([f, n, d]) => `<button data-f="${f}"><i>${n}</i><div><b>${n === 'Now' ? 'Current voice' : 'Option ' + n}</b><span>${d}</span></div></button>`).join('');
+L.onclick = (e) => { const b = e.target.closest('button'); if (!b) return; [...L.children].forEach((x) => x.classList.toggle('on', x === b)); au.src = `voice/compare/${b.dataset.f}.mp3`; au.play(); };
+</script></body></html>
