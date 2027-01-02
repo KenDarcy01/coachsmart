@@ -1,0 +1,89 @@
+// drill-voice-sample (Ken 2027-01-02, thread "Add AI voiceover to game animations"):
+// ONE-OFF sample only. Reads a fixed, hard-coded script for game 735 Weave and Shoot
+// in a chosen Gemini TTS voice so Ken can listen and pick a voice. No free text is
+// accepted, and the function stops for good once this feature has spent $0.10 or made
+// 40 calls (Ken's 10 cent limit), counted in ai_usage (feature "drill-voice-sample").
+// Retire it once a voice is picked.
+//
+// POST { action: "voices", accent?, language_code? }  -> Gemini voice library list (free)
+// POST { action: "say", voice, line }                 -> { wav_b64, seconds, cost_usd }
+const MODEL = "gemini-3.8-flash-tts";
+const URL_TTS = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+const OUT_PER_M = 18; // USD per 1M audio output tokens (from 1 Jan 2027)
+const IN_PER_M = 1;   // text input, tiny; generous estimate
+const CAP_USD = 0.10, CAP_CALLS = 40, FEATURE = "drill-voice-sample";
+
+const STYLE = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
+const LINES = [
+  "Three lines on the forty-five, coaches just outside the twenty-one, and a keeper in goal. The first three go together, and the middle player has the ball.",
+  "The middle player passes right, out in front of the runner, then loops round behind.",
+  "The ball goes on to the left-hand runner. Always pass it in front, so they take it on the run.",
+  "As the left runner crosses in front of the middle coach, pop it to the coach without breaking stride.",
+  "The middle player keeps running, takes the return, and goes for goal past the keeper.",
+  "The two outside runners take a ball from their coach on the run, and kick a point. One off the left, one off the right.",
+  "Then the next three go straight away, and the first three jog back round the outside to the back of a different line.",
+];
+
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+};
+const json = (o: unknown, status = 200) =>
+  new Response(JSON.stringify(o), { status, headers: { ...cors, "Content-Type": "application/json" } });
+
+const SB = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+const sbh = { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" };
+
+async function spent(): Promise<{ usd: number; calls: number }> {
+  const r = await fetch(`${SB}/rest/v1/ai_usage?feature=eq.${FEATURE}&select=cost_usd`, { headers: sbh });
+  if (!r.ok) throw new Error("usage check failed");
+  const rows: { cost_usd: number | null }[] = await r.json();
+  return { usd: rows.reduce((a, b) => a + Number(b.cost_usd || 0), 0), calls: rows.length };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const key = Deno.env.get("GEMINI_API_KEY");
+  if (!key) return json({ error: "no key" }, 500);
+  let b: any = {};
+  try { b = await req.json(); } catch { /* */ }
+
+  if (b.action === "voices") {
+    const p = new URLSearchParams({ page_size: "200" });
+    if (b.accent) p.set("accent", String(b.accent));
+    if (b.language_code) p.set("language_code", String(b.language_code));
+    if (b.search) p.set("search", String(b.search));
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices?${p}`, { headers: { "x-goog-api-key": key } });
+    return json({ status: r.status, body: await r.json().catch(() => null) });
+  }
+
+  if (b.action === "say") {
+    const line = Number(b.line), voice = String(b.voice || "");
+    if (!(line >= 0 && line < LINES.length) || !/^[A-Za-z0-9_\-]{2,80}$/.test(voice)) return json({ error: "bad request" }, 400);
+    const s = await spent();
+    if (s.usd >= CAP_USD || s.calls >= CAP_CALLS) return json({ error: "sample limit reached", ...s }, 429);
+    const r = await fetch(URL_TTS, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: LINES[line], speech_metadata: { style: STYLE } }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice } } },
+      }),
+    });
+    const j: any = await r.json().catch(() => null);
+    if (!r.ok) return json({ error: "tts failed", status: r.status, body: j }, 502);
+    const u = j?.usageMetadata || {};
+    const out = Number(u.candidatesTokenCount || 0), inp = Number(u.promptTokenCount || 0);
+    const cost = Math.round(((out * OUT_PER_M + inp * IN_PER_M) / 1e6) * 1e6) / 1e6;
+    await fetch(`${SB}/rest/v1/ai_usage`, {
+      method: "POST", headers: { ...sbh, Prefer: "return=minimal" },
+      body: JSON.stringify({ feature: FEATURE, provider: "google", model: String(j?.modelVersion || MODEL), input_tokens: inp, output_tokens: out, cost_usd: cost }),
+    }).catch(() => {});
+    const part = (j?.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData || p.inline_data);
+    const data = part?.inlineData?.data || part?.inline_data?.data;
+    const mime = part?.inlineData?.mimeType || part?.inline_data?.mime_type;
+    return json({ wav_b64: data || null, mime, out_tokens: out, cost_usd: cost, spent_before: s });
+  }
+  return json({ error: "unknown action" }, 400);
+});
