@@ -1,7 +1,7 @@
 import json,os,subprocess,wave,sys
 d=json.load(open('/tmp/vo/lines.json'))
 OUT='/home/user/coachsmart/website/drills/voice'
-GAP=0.35; LEAD=0.3; V=2  # v2 = Option 2 voice (en-ie-tutor-2, soft), Ken 2027-01-02
+GAP=float(os.environ.get("GAP","0.35")); LEAD=0.3; V=2  # v2 = Option 2 voice (en-ie-tutor-2, soft), Ken 2027-01-02
 ONLY=sys.argv[1:]  # optional game ids
 games={}
 for k in d: games.setdefault(k.split('/')[0],[]).append(k)
