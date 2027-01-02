@@ -85,15 +85,23 @@ Deno.serve(async (req) => {
   // action "line" speaks one step; action "phase" speaks every step of a phase in one call with a
   // long pause between lines (the caller splits the audio at the pauses), to stay inside Google's
   // 10 requests a minute.
-  if (b.action === "line" || b.action === "phase") {
-    const whole = b.action === "phase";
-    const game = String(b.game || ""), phase = Number(b.phase), step = Number(b.step);
-    if (!/^\d+$/.test(game) || !(phase >= 1) || (!whole && !(step >= 0))) return json({ error: "bad request" }, 400);
+  // action "phases" speaks up to 4 phases [[game, phase], ...] in one call, in that order (Google allows
+  // only 100 TTS requests a day).
+  if (b.action === "line" || b.action === "phase" || b.action === "phases") {
+    const whole = b.action !== "line";
+    const list: [string, number][] = b.action === "phases" ? (Array.isArray(b.list) ? b.list.slice(0, 4) : []).map((x: any) => [String(x?.[0] ?? ""), Number(x?.[1])])
+      : [[String(b.game || ""), Number(b.phase)]];
+    const step = Number(b.step);
+    if (!list.length || list.some(([g, ph]) => !/^\d+$/.test(g) || !(ph >= 1)) || (!whole && !(step >= 0))) return json({ error: "bad request" }, 400);
     const s = await spent(LIB_FEATURE);
     if (s.usd >= LIB_CAP_USD) return json({ error: "limit reached", ...s }, 429);
-    const lr = await fetch(`${SB}/rest/v1/drill_voice_lines?game=eq.${game}&phase=eq.${phase}${whole ? "" : `&step=eq.${step}`}&select=line,code,step&order=step`, { headers: sbh });
-    const rows = await lr.json();
-    if (!rows?.length) return json({ error: "no such line" }, 404);
+    const rows: any[] = [];
+    for (const [game, phase] of list) {
+      const lr = await fetch(`${SB}/rest/v1/drill_voice_lines?game=eq.${game}&phase=eq.${phase}${whole ? "" : `&step=eq.${step}`}&select=line,code,step&order=step`, { headers: sbh });
+      const rs = await lr.json();
+      if (!rs?.length) return json({ error: "no such line", game, phase }, 404);
+      rows.push(...rs);
+    }
     const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> ") };
     const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
     const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural.`;
