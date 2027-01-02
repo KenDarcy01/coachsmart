@@ -149,11 +149,14 @@ Deno.serve(async (req) => {
     if (!sc || !(line >= 0 && line < sc.lines.length) || !/^[A-Za-z0-9_\-]{2,80}$/.test(voice)) return json({ error: "bad request" }, 400);
     const s = await spent();
     if (s.usd >= CAP_USD || s.calls >= CAP_CALLS) return json({ error: "sample limit reached", ...s }, 429);
-    const r = await fetch(URL_TTS, {
+    // Optional: the lite TTS model (its own daily quota) and a softer-accent style, for voice comparisons.
+    const url = b.lite ? URL_TTS.replace(MODEL, "gemini-3.8-flash-lite-tts") : URL_TTS;
+    const style = b.soft ? sc.style + " Soft, gentle, light and neutral Irish accent." : sc.style;
+    const r = await fetch(url, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: sc.lines[line], speech_metadata: { style: sc.style } }] }],
+        contents: [{ role: "user", parts: [{ text: sc.lines[line], speech_metadata: { style } }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice } } },
       }),
     });
