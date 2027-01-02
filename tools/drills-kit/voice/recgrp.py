@@ -6,7 +6,8 @@ A='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imd5ZnBv
 URL='https://gyfporsbdftvtakdvukt.supabase.co/functions/v1/drill-voice-sample'
 d=json.load(open('/tmp/vo/lines.json'))
 def have(k): return all(os.path.exists(f"/tmp/vo/clips/{k.replace('/','-')}-{i}.wav") for i in range(len(d[k]['lines'])))
-todo=[k for k in d if k!='735/1' and not have(k)]
+ONLY=os.environ.get('ONLY','').split(',') if os.environ.get('ONLY') else None
+todo=[k for k in d if (ONLY is None or k in ONLY) and not have(k)]
 G=int(sys.argv[1]) if len(sys.argv)>1 else 3
 groups=[]; cur=[]
 for k in todo:
