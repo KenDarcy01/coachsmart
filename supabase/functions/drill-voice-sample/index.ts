@@ -11,7 +11,8 @@ const MODEL = "gemini-3.8-flash-tts";
 const URL_TTS = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const OUT_PER_M = 18; // USD per 1M audio output tokens (from 1 Jan 2027)
 const IN_PER_M = 1;   // text input, tiny; generous estimate
-const CAP_USD = 0.20, CAP_CALLS = 80, FEATURE = "drill-voice-sample";
+const CAP_USD = 0.20, CAP_CALLS = 80,
+      LIB_CAP_USD = 4.0, LIB_FEATURE = "drill-voice", LIB_VOICE = "en-ie-training-8", FEATURE = "drill-voice-sample";
 
 const STYLE_735 = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
 const LINES_735 = [
@@ -55,8 +56,8 @@ const json = (o: unknown, status = 200) =>
 const SB = Deno.env.get("SUPABASE_URL")!, SK = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const sbh = { apikey: SK, Authorization: `Bearer ${SK}`, "Content-Type": "application/json" };
 
-async function spent(): Promise<{ usd: number; calls: number }> {
-  const r = await fetch(`${SB}/rest/v1/ai_usage?feature=eq.${FEATURE}&select=cost_usd`, { headers: sbh });
+async function spent(feature = FEATURE): Promise<{ usd: number; calls: number }> {
+  const r = await fetch(`${SB}/rest/v1/ai_usage?feature=eq.${feature}&select=cost_usd`, { headers: sbh });
   if (!r.ok) throw new Error("usage check failed");
   const rows: { cost_usd: number | null }[] = await r.json();
   return { usd: rows.reduce((a, b) => a + Number(b.cost_usd || 0), 0), calls: rows.length };
@@ -76,6 +77,56 @@ Deno.serve(async (req) => {
     if (b.search) p.set("search", String(b.search));
     const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/voices?${p}`, { headers: { "x-goog-api-key": key } });
     return json({ status: r.status, body: await r.json().catch(() => null) });
+  }
+
+  // Library voiceover (Ken 2027-01-02 "build it", ~$3 approved): speaks only rows of
+  // public.drill_voice_lines, always in the older Dublin voice, hard cap $4 (feature "drill-voice").
+  // Also returns a Gemini Flash transcript of the audio so every clip can be checked against its script.
+  if (b.action === "line") {
+    const game = String(b.game || ""), phase = Number(b.phase), step = Number(b.step);
+    if (!/^\d+$/.test(game) || !(phase >= 1) || !(step >= 0)) return json({ error: "bad request" }, 400);
+    const s = await spent(LIB_FEATURE);
+    if (s.usd >= LIB_CAP_USD) return json({ error: "limit reached", ...s }, 429);
+    const lr = await fetch(`${SB}/rest/v1/drill_voice_lines?game=eq.${game}&phase=eq.${phase}&step=eq.${step}&select=line,code`, { headers: sbh });
+    const row = (await lr.json())?.[0];
+    if (!row) return json({ error: "no such line" }, 404);
+    const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
+    const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural.`;
+    const r = await fetch(URL_TTS, {
+      method: "POST",
+      headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{ role: "user", parts: [{ text: row.line, speech_metadata: { style } }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice: LIB_VOICE } } },
+      }),
+    });
+    const j: any = await r.json().catch(() => null);
+    if (!r.ok) return json({ error: "tts failed", status: r.status, body: j }, 502);
+    const u = j?.usageMetadata || {};
+    const out = Number(u.candidatesTokenCount || 0), inp = Number(u.promptTokenCount || 0);
+    const cost = Math.round(((out * OUT_PER_M + inp * IN_PER_M) / 1e6) * 1e6) / 1e6;
+    const part = (j?.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData || p.inline_data);
+    const data = part?.inlineData?.data || part?.inline_data?.data;
+    let transcript = "", tcost = 0;
+    if (data) {
+      const tr = await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent", {
+        method: "POST", headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ role: "user", parts: [{ inline_data: { mime_type: "audio/wav", data } }, { text: "Transcribe this speech exactly, word for word. Reply with the words only." }] }],
+          generationConfig: { thinkingConfig: { thinkingBudget: 0 }, temperature: 0 },
+        }),
+      });
+      const tj: any = await tr.json().catch(() => null);
+      transcript = (tj?.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("").trim();
+      const tu = tj?.usageMetadata || {};
+      tcost = (Number(tu.promptTokenCount || 0) * 1.0 + Number(tu.candidatesTokenCount || 0) * 2.5) / 1e6;
+    }
+    const total = Math.round((cost + tcost) * 1e6) / 1e6;
+    await fetch(`${SB}/rest/v1/ai_usage`, {
+      method: "POST", headers: { ...sbh, Prefer: "return=minimal" },
+      body: JSON.stringify({ feature: LIB_FEATURE, provider: "google", model: String(j?.modelVersion || MODEL), input_tokens: inp, output_tokens: out, cost_usd: total }),
+    }).catch(() => {});
+    return json({ wav_b64: data || null, line: row.line, transcript, out_tokens: out, cost_usd: total, spent_before: s });
   }
 
   if (b.action === "say") {
