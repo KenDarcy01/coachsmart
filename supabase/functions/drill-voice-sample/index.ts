@@ -105,7 +105,8 @@ Deno.serve(async (req) => {
     const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> <long pause> <long pause> ") };
     const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
     const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural. Soft, gentle, light and neutral Irish accent.`;
-    const r = await fetch(URL_TTS, {
+    // lite: true on action "line" = the lite model (own daily quota), one step per call so no split is needed.
+    const r = await fetch(b.lite && !whole ? URL_TTS.replace(MODEL, "gemini-3.8-flash-lite-tts") : URL_TTS, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
