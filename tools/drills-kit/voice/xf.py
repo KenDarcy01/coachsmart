@@ -42,11 +42,21 @@ OV={'721/1':{3:'Player 3 times his run in behind B and takes the reverse pass.'}
    1:'The middle player passes right, out in front of the runner, then loops round behind.',2:'The ball goes on to the left-hand runner. Always pass it in front, so they take it on the run.',
    3:'As the left runner crosses in front of the middle coach, pop it to the coach without breaking stride.',4:'The middle player keeps running, takes the return, and goes for goal past the keeper.',
    5:'The two outside runners take a ball from their coach on the run, and kick a point. One off the left, one off the right.',6:'Then the next three go straight away, and the first three jog back round the outside to the back of a different line.'}}
-for k,o in OV.items():
-    for i,t in o.items(): out[k]['lines'][i]=t
-for k in ['704/1','704/2']:
-    L=out[k]['lines']; L[0]=L[0].replace('out to A.','out to player A.')
-out['704/3']['lines'][1]=out['704/3']['lines'][1].replace('Player A and B keep','Players A and B keep')
-out['704/3']['lines'][3]=out['704/3']['lines'][3].replace('C and D keep','Players C and D keep')
-out['721/1']['lines'][2]='Player A passes to B.'
+try:
+    for k,o in OV.items():
+        for i,t in o.items():
+            if k in out: out[k]['lines'][i]=t
+    for k in ['704/1','704/2']:
+        L=out[k]['lines']; L[0]=L[0].replace('out to A.','out to player A.')
+    out['704/3']['lines'][1]=out['704/3']['lines'][1].replace('Player A and B keep','Players A and B keep')
+    out['704/3']['lines'][3]=out['704/3']['lines'][3].replace('C and D keep','Players C and D keep')
+    out['721/1']['lines'][2]='Player A passes to B.'
+except KeyError:
+    pass  # run for single games: the hand fixes for other games don't apply
+import os
+if len(sys.argv)>1:   # python3 xf.py <game> ... : add/replace only these games in lines.json
+    cur=json.load(open('/tmp/vo/lines.json')) if os.path.exists('/tmp/vo/lines.json') else {}
+    for k,v in out.items():
+        if k.split('/')[0] in sys.argv[1:]: cur[k]=v
+    out=cur
 json.dump(out,open('/tmp/vo/lines.json','w'),indent=0)

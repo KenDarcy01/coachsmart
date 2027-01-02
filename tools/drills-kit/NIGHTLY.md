@@ -80,6 +80,9 @@ CoachSmart wording, short bullet lines (`• `), matching the animation: `game_s
 3. Update `state.json`: `last_run` (UTC ISO time), add each game to `done` (`"<N>": "<date> <name>"`), remove it from
    `queue`. Commit and push to main with the run (tools/** triggers no deploy).
 
+4. Voiceover (only if `website/drills/voice/settings.json` has `"record_new": true`): follow
+   `tools/drills-kit/voice/README.md` "Voice for a new game".
+
 ## 7. Report
 One short message to Ken in the thread (he reads on his phone): games done with a link each
 (`https://coachsmart.app/drills/play.html?game=<N>`), the new picture inline (attach the PNGs from

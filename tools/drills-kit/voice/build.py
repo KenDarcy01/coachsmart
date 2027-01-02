@@ -1,14 +1,15 @@
 import json,os,subprocess,wave,sys
 d=json.load(open('/tmp/vo/lines.json'))
 OUT='/home/user/coachsmart/website/drills/voice'
-GAP=0.35; LEAD=0.3; V=1
+GAP=0.35; LEAD=0.3; V=2  # v2 = Option 2 voice (en-ie-tutor-2, soft), Ken 2027-01-02
+ONLY=sys.argv[1:]  # optional game ids
 games={}
 for k in d: games.setdefault(k.split('/')[0],[]).append(k)
 built=[]
 for g,ks in games.items():
-    if g=='735': continue
+    if ONLY and g not in ONLY: continue
     if not all(os.path.exists(f"/tmp/vo/clips/{k.replace('/','-')}-{i}.wav") for k in ks for i in range(len(d[k]['lines']))): continue
-    meta={'voice':'en-ie-training-8','v':V,'phases':{}}
+    meta={'voice':'en-ie-tutor-2','v':V,'phases':{}}
     os.makedirs(f'{OUT}/{g}',exist_ok=True)
     for k in ks:
         ph=k.split('/')[1]; n=len(d[k]['lines']); starts=[]; t=LEAD

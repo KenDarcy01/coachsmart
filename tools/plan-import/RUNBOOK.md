@@ -163,7 +163,8 @@ spoken and already tidied); words alone are allowed. Limits 20 a week per coach 
   and animation (`game_video` = play.html link), as in NIGHTLY.md steps 2 to 6. Never finish with text only and leave
   the animation to the nightly run; that run now only catches games added by hand outside the queue (it skips any game
   whose `game_video` is already a play.html link). Add the id to `done` in `tools/drills-kit/nightly/state.json`.
-  The same applies to every new game from a plan or games document.
+  The same applies to every new game from a plan or games document. Voiceover is part of the animation step when
+  `website/drills/voice/settings.json` has `"record_new": true`: see `tools/drills-kit/voice/README.md` "Voice for a new game".
 - If the same game is already in the club/public library, still make it (the coach asked to add it) but add a flag
   naming the existing one.
 - Finish: `select public.plan_worker_finish_games(<id>, '<game name>', $f$[...flags...]$f$::jsonb);` (push says
