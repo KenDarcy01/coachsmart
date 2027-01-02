@@ -82,14 +82,19 @@ Deno.serve(async (req) => {
   // Library voiceover (Ken 2027-01-02 "build it", ~$3 approved): speaks only rows of
   // public.drill_voice_lines, always in the older Dublin voice, hard cap $4 (feature "drill-voice").
   // Also returns a Gemini Flash transcript of the audio so every clip can be checked against its script.
-  if (b.action === "line") {
+  // action "line" speaks one step; action "phase" speaks every step of a phase in one call with a
+  // long pause between lines (the caller splits the audio at the pauses), to stay inside Google's
+  // 10 requests a minute.
+  if (b.action === "line" || b.action === "phase") {
+    const whole = b.action === "phase";
     const game = String(b.game || ""), phase = Number(b.phase), step = Number(b.step);
-    if (!/^\d+$/.test(game) || !(phase >= 1) || !(step >= 0)) return json({ error: "bad request" }, 400);
+    if (!/^\d+$/.test(game) || !(phase >= 1) || (!whole && !(step >= 0))) return json({ error: "bad request" }, 400);
     const s = await spent(LIB_FEATURE);
     if (s.usd >= LIB_CAP_USD) return json({ error: "limit reached", ...s }, 429);
-    const lr = await fetch(`${SB}/rest/v1/drill_voice_lines?game=eq.${game}&phase=eq.${phase}&step=eq.${step}&select=line,code`, { headers: sbh });
-    const row = (await lr.json())?.[0];
-    if (!row) return json({ error: "no such line" }, 404);
+    const lr = await fetch(`${SB}/rest/v1/drill_voice_lines?game=eq.${game}&phase=eq.${phase}${whole ? "" : `&step=eq.${step}`}&select=line,code,step&order=step`, { headers: sbh });
+    const rows = await lr.json();
+    if (!rows?.length) return json({ error: "no such line" }, 404);
+    const row = { code: rows[0].code, line: rows.map((x: any) => x.line).join(" <long pause> ") };
     const sport = /camogie/i.test(row.code) ? "camogie" : /hurling/i.test(row.code) ? "hurling" : /soccer/i.test(row.code) ? "soccer" : /rugby/i.test(row.code) ? "rugby" : "Gaelic football";
     const style = `A friendly, relaxed ${sport} coach talking a drill through to a young team at training. Warm, clear, unhurried, natural.`;
     const r = await fetch(URL_TTS, {
@@ -126,7 +131,7 @@ Deno.serve(async (req) => {
       method: "POST", headers: { ...sbh, Prefer: "return=minimal" },
       body: JSON.stringify({ feature: LIB_FEATURE, provider: "google", model: String(j?.modelVersion || MODEL), input_tokens: inp, output_tokens: out, cost_usd: total }),
     }).catch(() => {});
-    return json({ wav_b64: data || null, line: row.line, transcript, out_tokens: out, cost_usd: total, spent_before: s });
+    return json({ wav_b64: data || null, line: row.line, lines: rows.length, transcript, out_tokens: out, cost_usd: total, spent_before: s });
   }
 
   if (b.action === "say") {
