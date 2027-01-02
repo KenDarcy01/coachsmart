@@ -34,7 +34,12 @@ const LINES_722C = [
   "Strike the sliotar into the corner.",
   "Strike the shlitter into the corner.",
 ];
+// Ken 2027-01-02: "sliotar" as written sounds right, so 722d is 722c without the respelling.
+const LINES_722D = LINES_722C.slice(0, 5).map((l) => l.replaceAll("shlitter", "sliotar"));
+const STYLE_CORK = STYLE_722C.replace("A friendly, relaxed camogie coach", "A friendly camogie coach from Cork city, speaking with a strong, sing-song Cork accent,");
 const SCRIPTS: Record<string, { style: string; lines: string[] }> = {
+  "722d": { style: STYLE_722C, lines: LINES_722D },
+  "722cork": { style: STYLE_CORK, lines: LINES_722D },
   "735": { style: STYLE_735, lines: LINES_735 },
   "722c": { style: STYLE_722C, lines: LINES_722C },
 };
