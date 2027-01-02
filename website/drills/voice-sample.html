@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Voiceover sample</title>
+<meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* Animated drill player. Branding follows the game card PDF rule: the viewer's default club
+   (?club=<id>&name=&c=&c2=&c3= from the app), CoachSmart when there is none. "Made with CoachSmart" on all. */
+:root{--acc:#87c232;--accT:#4f8a14}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#fff;font-family:"DM Sans",system-ui,sans-serif;color:#14181b}
+.wrap{height:100%;max-width:520px;margin:0 auto;display:flex;flex-direction:column;padding-bottom:env(safe-area-inset-bottom)}
+.hd{display:flex;align-items:center;gap:12px;padding:calc(14px + env(safe-area-inset-top)) 18px 6px}
+.hd img{width:52px;height:52px;object-fit:contain;flex:none}
+.hd img.cs{border-radius:12px}
+.hd b{display:block;font-size:23px;line-height:1.1}
+.hd span{display:block;font-size:14px;color:var(--accT);font-weight:600;margin-top:2px}
+.tabs{display:flex;gap:6px;padding:6px 16px 0}.tabs:empty{display:none}
+.tabs button{flex:1;min-height:38px;border-radius:19px;border:1px solid #dfe3ea;background:#fff;font:600 14px "DM Sans",system-ui;color:#14181b}
+.tabs button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.pw{flex:1;display:flex;align-items:center;justify-content:center;perspective:1100px;padding:8px 14px 14px;min-height:0;overflow:hidden}
+.pw svg{height:auto;width:auto;max-width:100%;max-height:100%;border-radius:12px;box-shadow:0 12px 26px #0003;transition:transform .5s ease;transform-origin:50% 60%}
+.tilt .pw svg{transform:rotateX(22deg) scale(1.03)}
+.cap{margin:0 14px;background:#f1f4f8;border-radius:16px;padding:10px 14px;display:flex;gap:12px;align-items:center;height:96px}
+.cap i{font-style:normal;flex:none;width:36px;height:36px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-weight:700;font-size:17px}
+.cap div{font-weight:700;font-size:17px;line-height:1.25}
+.cap small{display:block;font-size:14px;color:var(--accT);margin-top:3px}.cap small:empty{display:none}
+.bars{display:flex;gap:5px;padding:10px 16px 4px}.bars s{flex:1;height:4px;border-radius:2px;background:#e3e6ec}.bars s.on{background:var(--acc)}
+.ctl{display:flex;gap:8px;justify-content:center;padding:8px 14px 4px}
+.ctl button{flex:1;min-height:44px;border-radius:22px;border:1px solid #dfe3ea;background:#fff;font:600 15px "DM Sans",system-ui;color:#14181b}
+.ctl button[aria-pressed=true]{background:#14181b;border-color:#14181b;color:#fff}
+.ft{display:flex;justify-content:space-between;align-items:center;padding:6px 18px 12px;font-size:13px;color:#6b7078}
+.ft em{font-style:normal;display:flex;align-items:center;gap:7px;font-weight:600;color:#14181b}.ft em img{width:20px;height:20px;border-radius:5px}
+.x{flex:none;width:44px;height:44px;border-radius:22px;border:0;background:#f1f4f8;font:400 30px/1 system-ui;color:#14181b}
+.err{padding:40px 24px;font-size:17px}
+
+.vp{margin:8px 14px 0;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.vp button{min-height:44px;border-radius:14px;border:1px solid #dfe3ea;background:#fff;font:600 14px "DM Sans",system-ui;color:#14181b;padding:4px 8px;line-height:1.15}
+.vp button small{display:block;font-weight:400;font-size:12px;color:#6b7078}
+.vp button[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}.vp button[aria-pressed=true] small{color:#fff}
+.note{margin:6px 16px 0;font-size:13px;color:#6b7078;text-align:center}
+</style>
+</head>
+<body>
+<!-- One-off voiceover sample for Ken (2027-01-02): Weave and Shoot (735) read by four Dublin-accent
+     Gemini TTS voices. The animation follows the audio: each step starts with its spoken line, plays at
+     half speed, and holds on its last frame until the line ends. Not linked from the app. -->
+<div class="wrap" id="wrap">
+  <div class="hd"><img id="crest" src="cs.png" class="cs" alt=""><div style="flex:1"><b id="title">Weave and Shoot</b><span>Voiceover sample: pick a voice</span></div></div>
+  <div class="vp" id="vp"></div>
+  <div class="pw"><svg id="pitch" role="img" aria-label="Animated drill"></svg></div>
+  <div class="cap"><i id="capn">1</i><div><span id="capt"></span><small id="capd"></small></div></div>
+  <div class="bars" id="bars"></div>
+  <div class="ctl">
+    <button id="play" aria-pressed="false">&#9654; Play with voice</button>
+    <button id="again" style="flex:.5">Restart</button>
+  </div>
+  <div class="note">Sound on, and the silent switch off</div>
+  <div class="ft"><span>CoachSmart drills</span><em><img src="cs.png" alt="">Made with CoachSmart</em></div>
+</div>
+<audio id="au" preload="auto" playsinline></audio>
+<script>
+{
+  const VOICES = [{"id": "en-ie-storyteller-4", "n": "Voice 1", "d": "Woman, relaxed", "starts": [0.3, 9.58, 15.0, 20.51, 26.6, 31.73, 38.81], "total": 45.07}, {"id": "en-ie-podcaster-2", "n": "Voice 2", "d": "Man, laid-back", "starts": [0.3, 11.4, 17.57, 23.11, 28.95, 34.3, 42.2], "total": 49.57}, {"id": "en-ie-training-8", "n": "Voice 3", "d": "Older man, coachy", "starts": [0.3, 9.58, 14.92, 20.24, 26.97, 32.94, 41.78], "total": 48.79}, {"id": "en-ie-training-3", "n": "Voice 4", "d": "Woman, upbeat", "starts": [0.3, 8.68, 14.15, 19.31, 25.13, 31.04, 38.48], "total": 46.21}];
+  const au = document.getElementById('au'), vp = document.getElementById('vp'), playB = document.getElementById('play');
+  const svg = document.getElementById('pitch'), bars = document.getElementById('bars');
+  const capn = document.getElementById('capn'), capt = document.getElementById('capt'), capd = document.getElementById('capd');
+  let d, V = VOICES[0], free = null, last = null;
+  const show = (tt) => {
+    const r = d.renderAt(tt), s = typeof r === 'number' ? r : r.s, k = Math.max(0, s);
+    capn.textContent = (r && r.num) || k + 1; capt.textContent = d.steps[k]; capd.textContent = (r && r.note) || '';
+    [...bars.children].forEach((b, i) => b.classList.toggle('on', i <= s));
+  };
+  // Audio time -> animation time: step k starts with line k, plays at half speed, then holds.
+  const animAt = (a) => {
+    const st = d.stepStart, n = st.length;
+    let k = 0; V.starts.forEach((s, i) => { if (a >= s) k = i; });
+    const end = k + 1 < n ? st[k + 1] - 0.02 : d.duration;
+    return Math.min(st[k] + Math.max(0, a - V.starts[k]) * 0.5, end);
+  };
+  const setVoice = (v) => {
+    V = v; au.src = `voice/735/${v.id}.mp3`;
+    [...vp.children].forEach((b) => b.setAttribute('aria-pressed', b.dataset.id === v.id));
+    free = null; setBtn(false); show(0);
+  };
+  const setBtn = (p) => { playB.innerHTML = p ? 'Pause' : '&#9654; Play with voice'; playB.setAttribute('aria-pressed', p); };
+  vp.innerHTML = VOICES.map((v) => `<button data-id="${v.id}">${v.n}<small>${v.d}</small></button>`).join('');
+  vp.onclick = (e) => { const b = e.target.closest('button'); if (b) { setVoice(VOICES.find((v) => v.id === b.dataset.id)); au.play(); setBtn(true); } };
+  playB.onclick = () => { if (au.paused && free == null) { au.play(); setBtn(true); } else { au.pause(); free = null; setBtn(false); } };
+  document.getElementById('again').onclick = () => { free = null; au.currentTime = 0; au.play(); setBtn(true); };
+  au.onended = () => { free = animAt(au.duration || V.total); };
+  const loop = (now) => {
+    if (d) {
+      if (free != null && last != null) { free += (now - last) / 2000; if (free >= d.duration) { free = null; setBtn(false); show(d.duration - 0.05); } else show(free); }
+      else if (!au.paused) show(animAt(au.currentTime));
+    }
+    last = now; requestAnimationFrame(loop);
+  };
+  const s = document.createElement('script'); s.src = 'engine-735.js';
+  s.onload = () => {
+    const E = window.DrillEngines['735'];
+    d = E.build(svg, { accent: '#87c232' }, E.phases[0].n);
+    bars.innerHTML = d.steps.map(() => '<s></s>').join('');
+    setVoice(VOICES[0]); requestAnimationFrame(loop);
+  };
+  document.head.appendChild(s);
+}
+</script>
+</body>
+</html>
