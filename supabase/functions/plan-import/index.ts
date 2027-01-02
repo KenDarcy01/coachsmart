@@ -128,8 +128,7 @@ async function notify(sb: any, id: number) {
     .select("id, user_id, team_id, status, title, error, event_id, kind, fail_kind, files, progress").eq("id", id).maybeSingle();
   if (!p || !["ready", "saved", "failed"].includes(p.status)) return { sent: 0 };
   if (p.status === "failed") await refused(sb, p).catch((e) => console.warn("refused", id, String(e)));
-  const { data: u } = await sb.from("users").select("fcm_token").eq("user_id", p.user_id).maybeSingle();
-  if (!u?.fcm_token) return { sent: 0, reason: "no token" };
+  const { data: u } = await sb.from("users").select("fcm_token, email, first_name").eq("user_id", p.user_id).maybeSingle();
   let when = "";
   if (p.event_id) {
     const { data: e } = await sb.from("events").select("event_date_time").eq("event_id", p.event_id).maybeSingle();
@@ -159,10 +158,38 @@ async function notify(sb: any, id: number) {
       ? `${p.title || "Your game"} has been updated. Tap to see it. You can undo the change on the game page.`
       : `${p.error || "We couldn't follow the changes."} Your game is unchanged.`;
   }
-  const res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);
-  if (res === "dead") await sb.from("users").update({ fcm_token: null }).eq("user_id", p.user_id);
-  else if (res !== "ok") console.warn("FCM", id, res);
-  return { sent: res === "ok" ? 1 : 0 };
+  // Push first; anyone with no token (web users) or whose push fails gets an email instead (Ken 2027-01-02).
+  let res = "no token";
+  if (u?.fcm_token) {
+    res = await sendPush(String(u.fcm_token), id, title, body).catch((e) => `err ${e}`);
+    if (res === "dead") await sb.from("users").update({ fcm_token: null }).eq("user_id", p.user_id);
+    else if (res !== "ok") console.warn("FCM", id, res);
+  }
+  if (res === "ok") return { sent: 1, via: "push" };
+  const mailed = await notifyEmail(u, id, title, body).catch((e) => `err ${e}`);
+  if (mailed !== "ok") console.warn("notify email", id, mailed);
+  return { sent: mailed === "ok" ? 1 : 0, via: mailed === "ok" ? "email" : "none", push: res };
+}
+
+// The same words as the push, by email, with a button into the app.
+async function notifyEmail(u: any, id: number, title: string, body: string) {
+  const key = Deno.env.get("RESEND_API_KEY");
+  const to = String(u?.email || "").trim();
+  if (!key) return "no key";
+  if (!to.includes("@")) return "no email";
+  const link = "https://coachsmart-v3.web.app/";
+  const hi = u?.first_name ? `Hi ${esc(String(u.first_name))},` : "Hi,";
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1b1f24;max-width:520px">
+    <p style="font-size:18px;font-weight:700;margin:0 0 12px">${esc(title)}</p>
+    <p>${hi}</p>
+    <p>${esc(body.replace(/ Tap to (open it|see it|try again)\./, ""))}</p>
+    <p style="margin:20px 0"><a href="${link}" style="background:#87c232;color:#14181b;text-decoration:none;font-weight:700;padding:12px 20px;border-radius:10px;display:inline-block">Open CoachSmart</a></p>
+    <p style="color:#6b7280;font-size:13px">Or open the CoachSmart app on your phone. Upload ${id}.</p></div>`;
+  const r = await fetch("https://api.resend.com/emails", {
+    method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ from: "CoachSmart <no-reply@coachsmart.app>", to: [to], subject: title, html }),
+  }).catch((e) => ({ ok: false, status: String(e) } as any));
+  return r.ok ? "ok" : `status ${r.status}`;
 }
 
 async function tidy(sb: any) {
