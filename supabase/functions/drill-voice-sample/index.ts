@@ -12,7 +12,7 @@ const URL_TTS = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL
 const OUT_PER_M = 18; // USD per 1M audio output tokens (from 1 Jan 2027)
 const IN_PER_M = 1;   // text input, tiny; generous estimate
 const CAP_USD = 0.20, CAP_CALLS = 80,
-      LIB_CAP_USD = 4.0, LIB_FEATURE = "drill-voice", LIB_VOICE = "en-ie-tutor-2", // Ken 2027-01-02: option 2, soft neutral accent, lite model FEATURE = "drill-voice-sample";
+      LIB_CAP_USD = 4.0, LIB_FEATURE = "drill-voice", LIB_VOICE = "en-ie-tutor-2", FEATURE = "drill-voice-sample"; // library voice: Ken 2027-01-02 option 2, soft neutral accent, lite model
 
 const STYLE_735 = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
 const LINES_735 = [
