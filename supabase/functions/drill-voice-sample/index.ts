@@ -1,20 +1,20 @@
 // drill-voice-sample (Ken 2027-01-02, thread "Add AI voiceover to game animations"):
-// ONE-OFF sample only. Reads a fixed, hard-coded script for game 735 Weave and Shoot
-// in a chosen Gemini TTS voice so Ken can listen and pick a voice. No free text is
-// accepted, and the function stops for good once this feature has spent $0.10 or made
-// 40 calls (Ken's 10 cent limit), counted in ai_usage (feature "drill-voice-sample").
+// ONE-OFF samples only. Reads fixed, hard-coded scripts (735 Weave and Shoot; 722c Out of
+// Corner Shooting as camogie, Ken 2027-01-02) in a chosen Gemini TTS voice so Ken can listen
+// and pick a voice. No free text is accepted, and the function stops for good once this
+// feature has spent $0.20 or made 80 calls, counted in ai_usage (feature "drill-voice-sample").
 // Retire it once a voice is picked.
 //
 // POST { action: "voices", accent?, language_code? }  -> Gemini voice library list (free)
-// POST { action: "say", voice, line }                 -> { wav_b64, seconds, cost_usd }
+// POST { action: "say", voice, line, script? }       -> { wav_b64, cost_usd }  (script "735" default)
 const MODEL = "gemini-3.8-flash-tts";
 const URL_TTS = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
 const OUT_PER_M = 18; // USD per 1M audio output tokens (from 1 Jan 2027)
 const IN_PER_M = 1;   // text input, tiny; generous estimate
-const CAP_USD = 0.10, CAP_CALLS = 40, FEATURE = "drill-voice-sample";
+const CAP_USD = 0.20, CAP_CALLS = 80, FEATURE = "drill-voice-sample";
 
-const STYLE = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
-const LINES = [
+const STYLE_735 = "A friendly, relaxed GAA coach talking a drill through to a girls' under-14 football team at training. Warm, clear, unhurried, natural.";
+const LINES_735 = [
   "Three lines on the forty-five, coaches just outside the twenty-one, and a keeper in goal. The first three go together, and the middle player has the ball.",
   "The middle player passes right, out in front of the runner, then loops round behind.",
   "The ball goes on to the left-hand runner. Always pass it in front, so they take it on the run.",
@@ -23,6 +23,21 @@ const LINES = [
   "The two outside runners take a ball from their coach on the run, and kick a point. One off the left, one off the right.",
   "Then the next three go straight away, and the first three jog back round the outside to the back of a different line.",
 ];
+// "sliotar" is respelt "shlitter" where marked, to test the pronunciation list idea.
+const STYLE_722C = "A friendly, relaxed camogie coach talking a drill through to a girls' under-14 camogie team at training. Warm, clear, unhurried, natural.";
+const LINES_722C = [
+  "The feeder strikes the shlitter long into the corner, and the inside forward runs hard onto it. Think differently about a ball into the corner.",
+  "At the same time, two runners come from the middle, on angled runs round the cones, offering early options.",
+  "The inside forward hand passes to the first runner, who strikes a point on the run.",
+  "The inside forward keeps going, takes a shlitter from the coach, and shoots.",
+  "The deep runner adjusts her run, takes a shlitter from the other coach, and shoots. All three get a shot. Then rotate sides.",
+  "Strike the sliotar into the corner.",
+  "Strike the shlitter into the corner.",
+];
+const SCRIPTS: Record<string, { style: string; lines: string[] }> = {
+  "735": { style: STYLE_735, lines: LINES_735 },
+  "722c": { style: STYLE_722C, lines: LINES_722C },
+};
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -59,15 +74,16 @@ Deno.serve(async (req) => {
   }
 
   if (b.action === "say") {
+    const sc = SCRIPTS[String(b.script || "735")];
     const line = Number(b.line), voice = String(b.voice || "");
-    if (!(line >= 0 && line < LINES.length) || !/^[A-Za-z0-9_\-]{2,80}$/.test(voice)) return json({ error: "bad request" }, 400);
+    if (!sc || !(line >= 0 && line < sc.lines.length) || !/^[A-Za-z0-9_\-]{2,80}$/.test(voice)) return json({ error: "bad request" }, 400);
     const s = await spent();
     if (s.usd >= CAP_USD || s.calls >= CAP_CALLS) return json({ error: "sample limit reached", ...s }, 429);
     const r = await fetch(URL_TTS, {
       method: "POST",
       headers: { "x-goog-api-key": key, "Content-Type": "application/json" },
       body: JSON.stringify({
-        contents: [{ role: "user", parts: [{ text: LINES[line], speech_metadata: { style: STYLE } }] }],
+        contents: [{ role: "user", parts: [{ text: sc.lines[line], speech_metadata: { style: sc.style } }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { voice } } },
       }),
     });

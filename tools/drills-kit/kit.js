@@ -11,6 +11,7 @@
 //   balls: [{ at: id | [x,y], moves: [[from, to, t0, t1, kind]] }]  to = id or [x,y]; kind 'hand' | 'kick' | 'shot' |
 //          'throw' | 'roll' | 'pass' (along the ground, soccer/rugby) | 'solo' (solo/carry moves with no line), label optional as 6th item,
 //   feet: true  ball sits at the player's feet (soccer) instead of in the hand,
+//   sliotar: true  small ball with a seam (hurling/camogie); 'kick' moves are called 'Strike',
 //   knocks: [[coneIndex, t, upAgainAt]], dur, steps, stepStart, lineNo (optional), notes: [[t, 'txt']], flashes: [[t, 'txt']],
 //   phases (optional) [{ n, label, sub, stillAt?, ...overrides }]  stillAt: time the phase's still picture is taken (default 0)
 // }
@@ -158,17 +159,20 @@ const KIT = (S0) => {
       const g = el('g', {}, ballLayer);
       const sh = el('ellipse', { rx: 11, ry: 6, fill: '#000', opacity: .3 }, g);
       const c = el('circle', { r: 12, fill: '#fff', stroke: '#222', 'stroke-width': 2.5 }, g);
+      const seam = S.sliotar ? el('path', { fill: 'none', stroke: '#9aa0a6', 'stroke-width': 1.6 }, g) : null;
       const lines = b.moves.map(([, , , , k]) => k === 'solo' ? null : el('path', { stroke: k === 'shot' ? '#FFD400' : '#FFD400', 'stroke-width': k === 'shot' ? 7 : 5, 'stroke-dasharray': k === 'hand' || k === 'throw' || k === 'roll' ? '16 11' : null, 'marker-end': 'url(#h)', opacity: 0 }, trails));
-      return { b, g, sh, c, lines };
+      return { b, g, sh, c, seam, lines };
     });
     const setBall = (o, p, lift) => {
-      o.c.setAttribute('cx', p.x); o.c.setAttribute('cy', p.y - lift * 26); o.c.setAttribute('r', 12 + lift * 7);
+      const r = (S.sliotar ? 8 : 12) + lift * (S.sliotar ? 5 : 7), cy = p.y - lift * 26;
+      o.c.setAttribute('cx', p.x); o.c.setAttribute('cy', cy); o.c.setAttribute('r', r);
+      if (o.seam) o.seam.setAttribute('d', `M${p.x - r * .7},${cy - r * .55} Q${p.x},${cy + r * .25} ${p.x + r * .7},${cy - r * .55}`);
       o.sh.setAttribute('cx', p.x + 3); o.sh.setAttribute('cy', p.y + 9); o.sh.setAttribute('opacity', 0.3 - lift * 0.15);
     };
     const kindG = el('g', { opacity: 0 }, svg);
     const kindR = el('rect', { height: 40, rx: 20, fill: '#14181b', opacity: .9 }, kindG);
     const kindT = el('text', { 'text-anchor': 'middle', 'font-size': 22, 'font-weight': 700, fill: '#FFD400', 'font-family': 'DM Sans, sans-serif' }, kindG);
-    const NAMES = { pass: 'Pass', hand: 'Hand pass', kick: 'Kick pass', shot: 'Shot', throw: 'Throw', roll: 'Roll it' };
+    const NAMES = { pass: 'Pass', hand: 'Hand pass', kick: S.sliotar ? 'Strike' : 'Kick pass', shot: 'Shot', throw: 'Throw', roll: 'Roll it' };
     const renderBalls = (t, still) => {
       let kind = null;
       for (const o of BL) {
