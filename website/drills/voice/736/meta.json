@@ -1,0 +1,1 @@
+{"voice": "en-ie-tutor-2", "v": 2, "phases": {"1": {"file": "p1.mp3", "starts": [0.3, 8.77, 14.14, 16.79], "total": 21.68, "steps": 4}, "2": {"file": "p2.mp3", "starts": [0.3, 6.8, 11.94, 14.13], "total": 21.17, "steps": 4}, "3": {"file": "p3.mp3", "starts": [0.3, 5.36, 9.72, 12.49], "total": 15.46, "steps": 4}}}
